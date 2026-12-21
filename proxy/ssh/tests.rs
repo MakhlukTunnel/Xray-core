@@ -146,7 +146,7 @@ impl Fixture {
             Some(
                 crate::transport::internet::TlsServer::new(
                     cert.cert.der().to_vec(),
-                    cert.key_pair.serialize_der(),
+                    cert.signing_key.serialize_der(),
                 )
                 .unwrap(),
             )
@@ -518,7 +518,7 @@ async fn http_custom_bridge(
         Some(Arc::new(
             crate::transport::internet::TlsServer::new(
                 cert.cert.der().to_vec(),
-                cert.key_pair.serialize_der(),
+                cert.signing_key.serialize_der(),
             )
             .unwrap(),
         ))

@@ -213,19 +213,19 @@ async fn discover(
         }
         match tokio::time::timeout(remaining, socket.recv_from(&mut buf)).await {
             Ok(Ok((n, _))) => {
-                if let Ok((id, addr)) = parse_stun_binding_response(&buf[..n]) {
-                    if transaction_ids.remove(&id) {
-                        results.push(addr);
-                    }
+                if let Ok((id, addr)) = parse_stun_binding_response(&buf[..n])
+                    && transaction_ids.remove(&id)
+                {
+                    results.push(addr);
                 }
             }
             _ => break,
         }
     }
-    if let Some(mapper) = mapper {
-        if let Some(external) = mapper.external_addr() {
-            results = insert_addr(results, external);
-        }
+    if let Some(mapper) = mapper
+        && let Some(external) = mapper.external_addr()
+    {
+        results = insert_addr(results, external);
     }
     sort_addr_strings(&mut results);
     results
@@ -259,10 +259,10 @@ async fn punch(
                 let Ok(packet) = decode_punch_packet(&buf[..n], meta) else {
                     continue;
                 };
-                if packet.packet_type == PunchPacketType::Hello {
-                    if let Ok(ack) = encode_punch_packet(PunchPacketType::Ack, meta) {
-                        let _ = socket.send_to(&ack, addr).await;
-                    }
+                if packet.packet_type == PunchPacketType::Hello
+                    && let Ok(ack) = encode_punch_packet(PunchPacketType::Ack, meta)
+                {
+                    let _ = socket.send_to(&ack, addr).await;
                 }
                 return Ok(addr);
             }

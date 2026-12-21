@@ -403,12 +403,11 @@ impl crate::common::log::Handler for LogInstance {
             {
                 logger.handle(&self.masked(msg));
             }
-        } else if let Some(general) = any.downcast_ref::<GeneralMessage>() {
-            if general.severity.number() <= self.error_level.number()
-                && let Some(logger) = &self.error_logger
-            {
-                logger.handle(&self.masked(msg));
-            }
+        } else if let Some(general) = any.downcast_ref::<GeneralMessage>()
+            && general.severity.number() <= self.error_level.number()
+            && let Some(logger) = &self.error_logger
+        {
+            logger.handle(&self.masked(msg));
         }
         // Go swallows other message types.
     }

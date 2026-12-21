@@ -34,20 +34,18 @@ pub fn cmd_mldsa65() -> Command {
             let value = if matches!(args[i], "-i" | "--i") && i + 1 < args.len() {
                 i += 1;
                 Some(args[i])
-            } else if let Some(v) = args[i]
-                .strip_prefix("-i=")
-                .or_else(|| args[i].strip_prefix("--i="))
-            {
-                Some(v)
             } else {
-                None
+                args[i]
+                    .strip_prefix("-i=")
+                    .or_else(|| args[i].strip_prefix("--i="))
+                    .map(|v| v)
             };
-            if let Some(value) = value {
-                if !value.is_empty() {
-                    match URL_SAFE_NO_PAD.decode(value) {
-                        Ok(s) if s.len() == 32 => input_seed = Some(s),
-                        _ => return Ok("Invalid length of ML-DSA-65 seed.".into()),
-                    }
+            if let Some(value) = value
+                && !value.is_empty()
+            {
+                match URL_SAFE_NO_PAD.decode(value) {
+                    Ok(s) if s.len() == 32 => input_seed = Some(s),
+                    _ => return Ok("Invalid length of ML-DSA-65 seed.".into()),
                 }
             }
             i += 1;

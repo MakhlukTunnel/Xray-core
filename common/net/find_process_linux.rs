@@ -10,11 +10,8 @@ pub mod linux_impl {
 
     fn format_proc_net_address(bytes: &[u8], port: u16) -> String {
         let mut out = String::with_capacity(bytes.len() * 2 + 5);
-        for chunk in bytes.chunks_exact(4) {
-            out.push_str(&format!(
-                "{:08X}",
-                u32::from_ne_bytes(chunk.try_into().unwrap())
-            ));
+        for chunk in bytes.as_chunks::<4>().0 {
+            out.push_str(&format!("{:08X}", u32::from_ne_bytes(*chunk)));
         }
         out.push_str(&format!(":{port:04X}"));
         out

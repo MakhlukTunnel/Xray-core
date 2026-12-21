@@ -123,10 +123,9 @@ pub fn collect_saved_udp_sizes(items: &[UDPItem]) -> HashMap<String, usize> {
             &item.var,
             item.expr.as_ref(),
             &mut size_ctx,
-        ) {
-            if !item.save.is_empty() {
-                size_ctx.insert(item.save.clone(), item_size);
-            }
+        ) && !item.save.is_empty()
+        {
+            size_ctx.insert(item.save.clone(), item_size);
         }
     }
     size_ctx
@@ -227,7 +226,7 @@ pub fn evaluate_expr(expr: &Expr, ctx: &EvalContext) -> Result<EvalValue> {
             let source = evaluate_expr_arg(&expr.args[0], ctx)?.as_bytes()?;
             let offset = evaluate_expr_arg(&expr.args[1], ctx)?.as_u64()?;
             let length = evaluate_expr_arg(&expr.args[2], ctx)?.as_u64()?;
-            let end = offset.checked_add(length).unwrap_or(u64::MAX);
+            let end = offset.saturating_add(length);
             if end > source.len() as u64 {
                 return Err(Error::Message("slice out of bounds".into()));
             }

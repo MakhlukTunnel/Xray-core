@@ -30,11 +30,21 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 
-fn default_timeout_ms() -> u64 { 5000 }
-fn default_max_inflight() -> usize { 8192 }
-fn default_upstream_sockets() -> usize { 1 }
-fn default_max_packet() -> usize { 4096 }
-fn default_stats_seconds() -> u64 { 30 }
+fn default_timeout_ms() -> u64 {
+    5000
+}
+fn default_max_inflight() -> usize {
+    8192
+}
+fn default_upstream_sockets() -> usize {
+    1
+}
+fn default_max_packet() -> usize {
+    4096
+}
+fn default_stats_seconds() -> u64 {
+    30
+}
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -69,7 +79,9 @@ impl Settings {
         if !(1..=16).contains(&self.upstream_sockets)
             || self.routes.len() * self.upstream_sockets > 128
         {
-            return Err(bad("upstreamSockets must be 1..=16 and routes*sockets <= 128"));
+            return Err(bad(
+                "upstreamSockets must be 1..=16 and routes*sockets <= 128",
+            ));
         }
         if !(100..=60000).contains(&self.timeout_ms) {
             return Err(bad("timeoutMs must be 100..=60000"));
@@ -393,9 +405,7 @@ impl Server {
             }
             crate::common::errors::log_info(format!(
                 "dns-router[{}]: route backend={} sockets={}",
-                self.tag,
-                backend,
-                self.settings.upstream_sockets
+                self.tag, backend, self.settings.upstream_sockets
             ));
             routes.push((wire, backend, sockets, AtomicUsize::new(0)));
         }
@@ -635,7 +645,10 @@ mod tests {
         let (n, end) = question(&p, &mut scratch).unwrap();
         assert_eq!(end, p.len());
         assert!(suffix(&scratch[..n], &domain_wire("t.example").unwrap()));
-        assert!(!suffix(&scratch[..n], &domain_wire("bc.t.example").unwrap()));
+        assert!(!suffix(
+            &scratch[..n],
+            &domain_wire("bc.t.example").unwrap()
+        ));
         assert!(domain_wire("a..example").is_err());
         assert!(domain_wire("").is_err());
     }

@@ -337,10 +337,13 @@ impl DnsOutbound {
                     log_error("can only hijack A/AAAA records");
                 }
                 let response = reject_response(&query, rcode)?;
-                upstream.responses.send(response).await.map_err(|error| {
-                    log_info_inner(&error, "write reject answer");
-                    error
-                })
+                upstream
+                    .responses
+                    .send(response)
+                    .await
+                    .inspect_err(|error| {
+                        log_info_inner(error, "write reject answer");
+                    })
             }
             RuleAction::Hijack => {
                 self.launch(query, upstream.responses.clone(), upstream.closed.clone());
@@ -634,9 +637,8 @@ impl Upstream {
                     reader.close();
                 });
                 Ok::<_,Error>(connection)
-            }).await.map_err(|error| {
-                log_warning_inner(&error, "failed to dial outbound connection");
-                error
+            }).await.inspect_err(|error| {
+                log_warning_inner(error, "failed to dial outbound connection");
             })?;
             connection.send(payload).await
         }=>result};

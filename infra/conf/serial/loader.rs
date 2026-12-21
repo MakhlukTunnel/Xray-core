@@ -12,7 +12,7 @@ pub fn load_config_file<P: AsRef<Path>>(path: P) -> Result<String> {
 /// normalized `XRAY_JSON_STRICT=true`) disables the comment-stripping
 /// reader for JSON configs.
 pub fn use_strict_json() -> bool {
-    crate::common::platform::EnvFlag::new("xray.json.strict").get_value(|| String::new()) == "true"
+    crate::common::platform::EnvFlag::new("xray.json.strict").get_value(String::new) == "true"
 }
 
 /// Translate a serde_json syntax error into Go encoding/json wording
@@ -591,12 +591,12 @@ mod toml {
             if let Ok(int) = cleaned.parse::<i64>() {
                 return Ok(Value::from(int));
             }
-            if let Ok(float) = cleaned.parse::<f64>() {
-                if cleaned.contains(['.', 'e', 'E']) {
-                    return serde_json::Number::from_f64(float)
-                        .map(Value::Number)
-                        .ok_or_else(|| self.err("invalid float"));
-                }
+            if let Ok(float) = cleaned.parse::<f64>()
+                && cleaned.contains(['.', 'e', 'E'])
+            {
+                return serde_json::Number::from_f64(float)
+                    .map(Value::Number)
+                    .ok_or_else(|| self.err("invalid float"));
             }
             // Datetimes and times marshal to JSON strings in go-toml.
             if token.chars().next().is_some_and(|c| c.is_ascii_digit())

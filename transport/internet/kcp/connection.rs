@@ -417,10 +417,10 @@ impl KcpConnection {
                 .next_number
                 .wrapping_add(self.config.receiving_in_flight_size());
             let mut seg = acks.flush(self.conv, rcv_wnd, r_wnd.next_number, current);
-            if let Some(seg) = &mut seg {
-                if self.state() == State::ReadyToClose {
-                    seg.option = OPTION_CLOSE;
-                }
+            if let Some(seg) = &mut seg
+                && self.state() == State::ReadyToClose
+            {
+                seg.option = OPTION_CLOSE;
             }
             seg
         };

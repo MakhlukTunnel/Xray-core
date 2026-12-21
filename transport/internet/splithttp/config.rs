@@ -386,14 +386,13 @@ impl SplitHttpConfig {
                 ..Default::default()
             });
         }
-        if let Some(xmux) = &c.xmux {
-            if xmux.max_connections.is_some_and(|r| r.to > 0)
-                && xmux.max_concurrency.is_some_and(|r| r.to > 0)
-            {
-                return Err(Error::Config(
-                    "XHTTP maxConnections cannot be specified with maxConcurrency".into(),
-                ));
-            }
+        if let Some(xmux) = &c.xmux
+            && xmux.max_connections.is_some_and(|r| r.to > 0)
+            && xmux.max_concurrency.is_some_and(|r| r.to > 0)
+        {
+            return Err(Error::Config(
+                "XHTTP maxConnections cannot be specified with maxConcurrency".into(),
+            ));
         }
         if !c.session_id_table.is_empty() {
             c.session_id_table = match c.session_id_table.as_str() {

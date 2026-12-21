@@ -58,10 +58,10 @@ fn any_tcp_addr() -> SocketAddr {
 /// an IP. Without a peer the address is `0.0.0.0:0`.
 pub fn remote_addr_from_context(ctx: &GrpcPeerContext, trusted: &[String]) -> SocketAddr {
     let mut remote_addr = ctx.remote_addr.unwrap_or_else(any_tcp_addr);
-    if let Some(forwarded) = parse_trusted_x_forwarded_for(ctx, trusted, remote_addr) {
-        if let Some(ip) = forwarded.to_ip() {
-            remote_addr = SocketAddr::new(ip, 0);
-        }
+    if let Some(forwarded) = parse_trusted_x_forwarded_for(ctx, trusted, remote_addr)
+        && let Some(ip) = forwarded.to_ip()
+    {
+        remote_addr = SocketAddr::new(ip, 0);
     }
     remote_addr
 }
@@ -118,7 +118,7 @@ pub fn local_addr_from_context(ctx: &GrpcPeerContext) -> SocketAddr {
 /// where Go yields a domain.
 pub fn parse_address_go(addr: &str) -> Address {
     let mut addr = addr;
-    if addr.len() > 0 && addr.starts_with('[') && addr.ends_with(']') {
+    if !addr.is_empty() && addr.starts_with('[') && addr.ends_with(']') {
         addr = &addr[1..addr.len() - 1];
     }
     if !addr.is_empty() {

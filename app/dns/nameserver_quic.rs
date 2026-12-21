@@ -271,21 +271,19 @@ impl QuicTransport {
         Ok(connection)
     }
     async fn exchange(&self, domain: &str, qtype: u16, batch: &QueryBatch) -> Result<IPRecord> {
-        let query = build_query(domain, qtype, 0, self.client_ip, 0).map_err(|error| {
+        let query = build_query(domain, qtype, 0, self.client_ip, 0).inspect_err(|error| {
             batch.log_once("build", || {
                 log_error_inner(
-                    &error,
+                    error,
                     format!(
                         "failed to build dns query for {}",
                         super::dnscommon::fqdn(domain)
                     ),
                 )
             });
-            error
         })?;
-        let conn = self.connection().await.map_err(|error| {
-            log_error_inner(&error, "failed to open quic connection");
-            error
+        let conn = self.connection().await.inspect_err(|error| {
+            log_error_inner(error, "failed to open quic connection");
         })?;
         let (mut send, mut recv) = conn.open_bi().await.map_err(|error| {
             let error = quic_error(error);
@@ -328,9 +326,8 @@ impl QuicTransport {
                 return Err(error);
             }
         }
-        parse_response(&data).map_err(|error| {
-            log_error_inner(&error, "failed to handle response");
-            error
+        parse_response(&data).inspect_err(|error| {
+            log_error_inner(error, "failed to handle response");
         })
     }
 }

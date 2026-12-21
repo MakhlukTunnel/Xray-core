@@ -132,10 +132,10 @@ pub(crate) fn resolvconf_applied(
     let Some(resolvconf_conf) = resolvconf_conf else {
         return false;
     };
-    if !shell_assignment(resolvconf_conf, "unbound_conf").is_empty() {
-        if let Some(forwarders) = unbound_conf {
-            return has_directive(forwarders, "forward-addr:", addr);
-        }
+    if !shell_assignment(resolvconf_conf, "unbound_conf").is_empty()
+        && let Some(forwarders) = unbound_conf
+    {
+        return has_directive(forwarders, "forward-addr:", addr);
     }
     false
 }

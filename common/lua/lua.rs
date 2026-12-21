@@ -5,7 +5,7 @@
 //! every script compile goes through, mirroring how the Go watchdog
 //! test reaches `gopher-lua/parse.Parse` directly.
 
-use mlua::{ChunkMode, Lua, StdLib};
+use mlua::{Lua, StdLib, prelude::LuaChunkMode as ChunkMode};
 use std::fmt;
 
 /// A Lua syntax error. `line` is the 1-based line the parser reports

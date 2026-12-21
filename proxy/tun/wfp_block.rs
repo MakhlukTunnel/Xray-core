@@ -110,10 +110,10 @@ pub(crate) fn parse_leak(value: &str) -> Option<Leak> {
         if matches!(net, IpNet::V6(_)) != ipv6 {
             return None;
         }
-        if let IpNet::V6(v6) = net {
-            if v6.addr().to_ipv4_mapped().is_some() {
-                return None;
-            }
+        if let IpNet::V6(v6) = net
+            && v6.addr().to_ipv4_mapped().is_some()
+        {
+            return None;
         }
         leak.prefix = Some(net.trunc());
         rest = after;

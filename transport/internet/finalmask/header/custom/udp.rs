@@ -443,14 +443,14 @@ impl UdpCustomStandaloneServer {
         addr: Option<SocketAddr>,
         data: &[u8],
     ) -> Result<Option<Vec<u8>>> {
-        if data.len() == self.read {
-            if let Some(vars) = match_udp_items(&self.client, data, self.read, None) {
-                let mut ctx = EvalContext::with_addrs(local, addr);
-                ctx.vars = clone_vars(&vars);
-                let response = evaluate_udp_items_with_context(&self.server, &mut ctx)?;
-                self.state.set(&udp_state_key(addr), &ctx.vars);
-                return Ok(Some(response));
-            }
+        if data.len() == self.read
+            && let Some(vars) = match_udp_items(&self.client, data, self.read, None)
+        {
+            let mut ctx = EvalContext::with_addrs(local, addr);
+            ctx.vars = clone_vars(&vars);
+            let response = evaluate_udp_items_with_context(&self.server, &mut ctx)?;
+            self.state.set(&udp_state_key(addr), &ctx.vars);
+            return Ok(Some(response));
         }
         Ok(None)
     }

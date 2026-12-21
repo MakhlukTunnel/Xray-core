@@ -3,7 +3,7 @@ use crate::common::{
     errors::{Error, Result},
     platform::filesystem::file::resolve_lua_file,
 };
-use mlua::{ChunkMode, Function, Lua, StdLib, Table, Value};
+use mlua::{Function, Lua, StdLib, Table, Value, prelude::LuaChunkMode as ChunkMode};
 use std::fs;
 
 pub(crate) struct Program {

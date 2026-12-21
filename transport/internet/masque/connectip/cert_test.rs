@@ -50,7 +50,7 @@ fn validity(params: &mut rcgen::CertificateParams) {
 }
 
 /// Go `generateCA`.
-fn generate_ca() -> (rcgen::Certificate, rcgen::KeyPair) {
+fn generate_ca() -> (rcgen::Certificate, rcgen::KeyPair, rcgen::CertificateParams) {
     let key_pair = rsa_key_pair();
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
     params.distinguished_name = rcgen::DistinguishedName::new();
@@ -66,12 +66,12 @@ fn generate_ca() -> (rcgen::Certificate, rcgen::KeyPair) {
         rcgen::ExtendedKeyUsagePurpose::ServerAuth,
     ];
     let cert = params.self_signed(&key_pair).expect("self-sign CA");
-    (cert, key_pair)
+    (cert, key_pair, params)
 }
 
 /// Go `generateLeafCert`.
 fn generate_leaf_cert(
-    ca: &rcgen::Certificate,
+    ca_params: &rcgen::CertificateParams,
     ca_key: &rcgen::KeyPair,
 ) -> (rcgen::Certificate, rcgen::KeyPair) {
     let key_pair = rsa_key_pair();
@@ -90,8 +90,9 @@ fn generate_leaf_cert(
         rcgen::ExtendedKeyUsagePurpose::ClientAuth,
         rcgen::ExtendedKeyUsagePurpose::ServerAuth,
     ];
+    let issuer = rcgen::Issuer::from_params(ca_params, ca_key);
     let cert = params
-        .signed_by(&key_pair, ca, ca_key)
+        .signed_by(&key_pair, &issuer)
         .expect("sign leaf with CA");
     (cert, key_pair)
 }
@@ -100,8 +101,8 @@ fn generate_leaf_cert(
 pub fn test_certs() -> &'static TestCerts {
     static CERTS: OnceLock<TestCerts> = OnceLock::new();
     CERTS.get_or_init(|| {
-        let (ca, ca_key) = generate_ca();
-        let (leaf, leaf_key) = generate_leaf_cert(&ca, &ca_key);
+        let (ca, ca_key, ca_params) = generate_ca();
+        let (leaf, leaf_key) = generate_leaf_cert(&ca_params, &ca_key);
         TestCerts {
             ca_der: ca.der().clone(),
             leaf_der: leaf.der().clone(),

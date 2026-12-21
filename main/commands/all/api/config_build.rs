@@ -510,207 +510,6 @@ pub(super) fn inbound(config: Value) -> Result<config_pb::InboundHandlerConfig> 
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn api_adu_builds_canonical_vless_users_and_inherits_settings() {
-        let users = vless_users(&serde_json::json!({
-            "decryption": "none",
-            "flow": "xtls-rprx-vision",
-            "testseed": [1, 2, 3, 4],
-            "clients": [{
-                "id": "66AD4540-B58C-4AD2-9926-EA63445A9B57",
-                "email": "vless-user",
-                "level": 9,
-                "xorMode": 2,
-                "seconds": 30,
-                "padding": "p",
-                "testpre": 3,
-                "testseed": [8]
-            }]
-        }))
-        .unwrap();
-        assert_eq!(users.len(), 1);
-        let user = &users[0];
-        assert_eq!(user.email, "vless-user");
-        assert_eq!(user.level, 9);
-        let typed = user.account.as_ref().unwrap();
-        assert_eq!(typed.type_name(), "xray.proxy.vless.Account");
-        let account =
-            crate::proxy::vless::account::AccountProto::decode(typed.value.as_slice()).unwrap();
-        assert_eq!(account.id, "66ad4540-b58c-4ad2-9926-ea63445a9b57");
-        assert_eq!(account.flow, "xtls-rprx-vision");
-        assert_eq!(account.xor_mode, 2);
-        assert_eq!(account.seconds, 30);
-        assert_eq!(account.padding, "p");
-        assert_eq!(account.testpre, 3);
-        assert_eq!(account.testseed, vec![1, 2, 3, 4]);
-    }
-
-    #[test]
-    fn api_adu_rejects_unsupported_vless_account_settings() {
-        for settings in [
-            serde_json::json!({"decryption":"none","clients":[{"id":"not-a-uuid"}]}),
-            serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","encryption":"none"}]}),
-            serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","ignored":true}]}),
-        ] {
-            assert!(vless_users(&settings).is_err(), "{settings}");
-        }
-        // Reverse users are supported since increment 181.
-        let users = vless_users(&serde_json::json!({
-            "decryption": "none",
-            "clients": [{
-                "id": "66ad4540-b58c-4ad2-9926-ea63445a9b57",
-                "reverse": {"tag": "portal"}
-            }]
-        }))
-        .unwrap();
-        assert_eq!(users.len(), 1);
-    }
-
-    #[test]
-    fn api_inbound_keeps_port_list_order_ranges_and_duplicates() {
-        let config =
-            inbound(serde_json::json!({"protocol":"http","port":"12345, 10001-10002, 12345"}))
-                .unwrap();
-        let receiver = wire::app::proxyman::ReceiverConfig::decode(
-            config.receiver_settings.unwrap().value.as_slice(),
-        )
-        .unwrap();
-        let ports = receiver
-            .port_list
-            .unwrap()
-            .range
-            .into_iter()
-            .map(|r| (r.from, r.to))
-            .collect::<Vec<_>>();
-        assert_eq!(ports, [(12345, 12345), (10001, 10002), (12345, 12345)]);
-        for port in ["x", "80-", "65536", "1-99999"] {
-            assert!(inbound(serde_json::json!({"protocol":"http","port":port})).is_err());
-        }
-    }
-
-    #[test]
-    fn api_inbound_builders_emit_canonical_handler_messages() {
-        let http = inbound(serde_json::json!({
-            "tag":"http-api","listen":"127.0.0.1","port":12345,"protocol":"http",
-            "settings":{"accounts":[{"user":"u","pass":"p"}],"allowTransparent":true,"userLevel":7}
-        }))
-        .unwrap();
-        let receiver = wire::app::proxyman::ReceiverConfig::decode(
-            http.receiver_settings.unwrap().value.as_slice(),
-        )
-        .unwrap();
-        assert_eq!(receiver.port_list.unwrap().range[0].from, 12345);
-        assert_eq!(
-            http.proxy_settings.as_ref().unwrap().type_name(),
-            "xray.proxy.http.ServerConfig"
-        );
-        let proxy =
-            wire::proxy::http::ServerConfig::decode(http.proxy_settings.unwrap().value.as_slice())
-                .unwrap();
-        assert_eq!(proxy.accounts.get("u").map(String::as_str), Some("p"));
-        assert!(proxy.allow_transparent);
-        assert_eq!(proxy.user_level, 7);
-
-        let ss=inbound(serde_json::json!({"tag":"ss","port":12346,"protocol":"shadowsocks","settings":{"method":"aes-128-gcm","password":"secret","email":"one"}})).unwrap();
-        assert_eq!(
-            ss.proxy_settings.unwrap().type_name(),
-            "xray.proxy.shadowsocks.ServerConfig"
-        );
-        let socks=inbound(serde_json::json!({"tag":"socks","port":12347,"protocol":"socks","settings":{"auth":"password","accounts":[{"user":"u","pass":"p"}],"udp":true}})).unwrap();
-        let socks = wire::proxy::socks::ServerConfig::decode(
-            socks.proxy_settings.unwrap().value.as_slice(),
-        )
-        .unwrap();
-        assert_eq!(socks.auth_type, 1);
-        assert!(socks.udp_enabled);
-        assert_eq!(socks.accounts.get("u").map(String::as_str), Some("p"));
-    }
-
-    #[test]
-    fn api_outbound_builders_emit_canonical_typed_settings_and_refuse_loss() {
-        let freedom = outbound(serde_json::json!({"tag":"direct","protocol":"freedom"})).unwrap();
-        assert_eq!(
-            freedom.proxy_settings.unwrap().type_name(),
-            "xray.proxy.freedom.Config"
-        );
-        let socks = outbound(serde_json::json!({
-            "tag":"socks-api", "protocol":"socks",
-            "settings":{"servers":[{"address":"127.0.0.1","port":1080,"users":[{
-                "user":"api-user","pass":"api-pass","level":7,"email":"api@example.test"
-            }]}]}
-        }))
-        .unwrap();
-        let typed = socks.proxy_settings.unwrap();
-        assert_eq!(typed.type_name(), "xray.proxy.socks.ClientConfig");
-        let config = wire::proxy::socks::ClientConfig::decode(typed.value.as_slice()).unwrap();
-        let user = config.server.unwrap().user.unwrap();
-        assert_eq!(user.level, 7);
-        assert_eq!(user.email, "api@example.test");
-        let account = user.account.unwrap();
-        assert_eq!(account.type_name(), "xray.proxy.socks.Account");
-        let account = wire::proxy::socks::Account::decode(account.value.as_slice()).unwrap();
-        assert_eq!(account.username, "api-user");
-        assert_eq!(account.password, "api-pass");
-        assert!(
-            outbound(
-                serde_json::json!({"protocol":"socks","settings":{"servers":[
-                    {"address":"127.0.0.1","port":1080},{"address":"127.0.0.1","port":1081}
-                ]}})
-            )
-            .is_err()
-        );
-        let socks_slowdns = outbound(serde_json::json!({
-            "tag":"socks-slowdns", "protocol":"socks",
-            "settings":{"address":"127.0.0.1","port":1080},
-            "streamSettings":{"network":"slowdns","slowdnsSettings":{
-                "domain":"t.example","publicKey":"2a".repeat(32),
-                "resolver":"127.0.0.1","qtype":"TXT"
-            }}
-        }))
-        .unwrap();
-        let sender = wire::app::proxyman::SenderConfig::decode(
-            socks_slowdns.sender_settings.unwrap().value.as_slice(),
-        )
-        .unwrap();
-        assert_eq!(
-            sender.stream_settings.unwrap().transport_settings[0]
-                .settings
-                .as_ref()
-                .unwrap()
-                .type_name(),
-            "xray.transport.internet.slowdns.Config"
-        );
-        let ssh=outbound(serde_json::json!({"tag":"ssh","protocol":"ssh","settings":{"address":"127.0.0.1","username":"u","password":"p"},"streamSettings":{"network":"slowdns","slowdnsSettings":{"domain":"t.example","publicKey":"2a".repeat(32),"resolver":"127.0.0.1","qtype":"TXT"}}})).unwrap();
-        let sender = wire::app::proxyman::SenderConfig::decode(
-            ssh.sender_settings.unwrap().value.as_slice(),
-        )
-        .unwrap();
-        assert_eq!(
-            sender.stream_settings.unwrap().transport_settings[0]
-                .settings
-                .as_ref()
-                .unwrap()
-                .type_name(),
-            "xray.transport.internet.slowdns.Config"
-        );
-        assert_eq!(
-            ssh.proxy_settings.unwrap().type_name(),
-            ssh::config::OUTBOUND_TYPE_URL
-        );
-        assert!(outbound(
-            serde_json::json!({"tag":"x","protocol":"freedom","streamSettings":{"network":"ws"}})
-        )
-        .is_err());
-        assert!(inbound(serde_json::json!({"tag":"x","port":1234,"protocol":"http","streamSettings":{"network":"tcp","tlsSettings":{}}})).is_err());
-        assert!(inbound(serde_json::json!({"tag":"x","port":1234,"protocol":"shadowsocks","settings":{"method":"aes-128-gcm","password":"p","unmodeled":true}})).is_err());
-        assert!(outbound(serde_json::json!({"tag":"x","protocol":"shadowsocks","settings":{"address":"127.0.0.1","port":1234,"method":"aes-128-gcm","password":"p","uot":true}})).is_err());
-    }
-}
-
 fn target_strategy(value: Option<&Value>) -> Result<i32> {
     let strategy = value
         .and_then(Value::as_str)
@@ -965,4 +764,205 @@ pub(super) fn outbound(config: Value) -> Result<config_pb::OutboundHandlerConfig
         expire: 0,
         comment: String::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn api_adu_builds_canonical_vless_users_and_inherits_settings() {
+        let users = vless_users(&serde_json::json!({
+            "decryption": "none",
+            "flow": "xtls-rprx-vision",
+            "testseed": [1, 2, 3, 4],
+            "clients": [{
+                "id": "66AD4540-B58C-4AD2-9926-EA63445A9B57",
+                "email": "vless-user",
+                "level": 9,
+                "xorMode": 2,
+                "seconds": 30,
+                "padding": "p",
+                "testpre": 3,
+                "testseed": [8]
+            }]
+        }))
+        .unwrap();
+        assert_eq!(users.len(), 1);
+        let user = &users[0];
+        assert_eq!(user.email, "vless-user");
+        assert_eq!(user.level, 9);
+        let typed = user.account.as_ref().unwrap();
+        assert_eq!(typed.type_name(), "xray.proxy.vless.Account");
+        let account =
+            crate::proxy::vless::account::AccountProto::decode(typed.value.as_slice()).unwrap();
+        assert_eq!(account.id, "66ad4540-b58c-4ad2-9926-ea63445a9b57");
+        assert_eq!(account.flow, "xtls-rprx-vision");
+        assert_eq!(account.xor_mode, 2);
+        assert_eq!(account.seconds, 30);
+        assert_eq!(account.padding, "p");
+        assert_eq!(account.testpre, 3);
+        assert_eq!(account.testseed, vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn api_adu_rejects_unsupported_vless_account_settings() {
+        for settings in [
+            serde_json::json!({"decryption":"none","clients":[{"id":"not-a-uuid"}]}),
+            serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","encryption":"none"}]}),
+            serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","ignored":true}]}),
+        ] {
+            assert!(vless_users(&settings).is_err(), "{settings}");
+        }
+        // Reverse users are supported since increment 181.
+        let users = vless_users(&serde_json::json!({
+            "decryption": "none",
+            "clients": [{
+                "id": "66ad4540-b58c-4ad2-9926-ea63445a9b57",
+                "reverse": {"tag": "portal"}
+            }]
+        }))
+        .unwrap();
+        assert_eq!(users.len(), 1);
+    }
+
+    #[test]
+    fn api_inbound_keeps_port_list_order_ranges_and_duplicates() {
+        let config =
+            inbound(serde_json::json!({"protocol":"http","port":"12345, 10001-10002, 12345"}))
+                .unwrap();
+        let receiver = wire::app::proxyman::ReceiverConfig::decode(
+            config.receiver_settings.unwrap().value.as_slice(),
+        )
+        .unwrap();
+        let ports = receiver
+            .port_list
+            .unwrap()
+            .range
+            .into_iter()
+            .map(|r| (r.from, r.to))
+            .collect::<Vec<_>>();
+        assert_eq!(ports, [(12345, 12345), (10001, 10002), (12345, 12345)]);
+        for port in ["x", "80-", "65536", "1-99999"] {
+            assert!(inbound(serde_json::json!({"protocol":"http","port":port})).is_err());
+        }
+    }
+
+    #[test]
+    fn api_inbound_builders_emit_canonical_handler_messages() {
+        let http = inbound(serde_json::json!({
+            "tag":"http-api","listen":"127.0.0.1","port":12345,"protocol":"http",
+            "settings":{"accounts":[{"user":"u","pass":"p"}],"allowTransparent":true,"userLevel":7}
+        }))
+        .unwrap();
+        let receiver = wire::app::proxyman::ReceiverConfig::decode(
+            http.receiver_settings.unwrap().value.as_slice(),
+        )
+        .unwrap();
+        assert_eq!(receiver.port_list.unwrap().range[0].from, 12345);
+        assert_eq!(
+            http.proxy_settings.as_ref().unwrap().type_name(),
+            "xray.proxy.http.ServerConfig"
+        );
+        let proxy =
+            wire::proxy::http::ServerConfig::decode(http.proxy_settings.unwrap().value.as_slice())
+                .unwrap();
+        assert_eq!(proxy.accounts.get("u").map(String::as_str), Some("p"));
+        assert!(proxy.allow_transparent);
+        assert_eq!(proxy.user_level, 7);
+
+        let ss=inbound(serde_json::json!({"tag":"ss","port":12346,"protocol":"shadowsocks","settings":{"method":"aes-128-gcm","password":"secret","email":"one"}})).unwrap();
+        assert_eq!(
+            ss.proxy_settings.unwrap().type_name(),
+            "xray.proxy.shadowsocks.ServerConfig"
+        );
+        let socks=inbound(serde_json::json!({"tag":"socks","port":12347,"protocol":"socks","settings":{"auth":"password","accounts":[{"user":"u","pass":"p"}],"udp":true}})).unwrap();
+        let socks = wire::proxy::socks::ServerConfig::decode(
+            socks.proxy_settings.unwrap().value.as_slice(),
+        )
+        .unwrap();
+        assert_eq!(socks.auth_type, 1);
+        assert!(socks.udp_enabled);
+        assert_eq!(socks.accounts.get("u").map(String::as_str), Some("p"));
+    }
+
+    #[test]
+    fn api_outbound_builders_emit_canonical_typed_settings_and_refuse_loss() {
+        let freedom = outbound(serde_json::json!({"tag":"direct","protocol":"freedom"})).unwrap();
+        assert_eq!(
+            freedom.proxy_settings.unwrap().type_name(),
+            "xray.proxy.freedom.Config"
+        );
+        let socks = outbound(serde_json::json!({
+            "tag":"socks-api", "protocol":"socks",
+            "settings":{"servers":[{"address":"127.0.0.1","port":1080,"users":[{
+                "user":"api-user","pass":"api-pass","level":7,"email":"api@example.test"
+            }]}]}
+        }))
+        .unwrap();
+        let typed = socks.proxy_settings.unwrap();
+        assert_eq!(typed.type_name(), "xray.proxy.socks.ClientConfig");
+        let config = wire::proxy::socks::ClientConfig::decode(typed.value.as_slice()).unwrap();
+        let user = config.server.unwrap().user.unwrap();
+        assert_eq!(user.level, 7);
+        assert_eq!(user.email, "api@example.test");
+        let account = user.account.unwrap();
+        assert_eq!(account.type_name(), "xray.proxy.socks.Account");
+        let account = wire::proxy::socks::Account::decode(account.value.as_slice()).unwrap();
+        assert_eq!(account.username, "api-user");
+        assert_eq!(account.password, "api-pass");
+        assert!(
+            outbound(
+                serde_json::json!({"protocol":"socks","settings":{"servers":[
+                    {"address":"127.0.0.1","port":1080},{"address":"127.0.0.1","port":1081}
+                ]}})
+            )
+            .is_err()
+        );
+        let socks_slowdns = outbound(serde_json::json!({
+            "tag":"socks-slowdns", "protocol":"socks",
+            "settings":{"address":"127.0.0.1","port":1080},
+            "streamSettings":{"network":"slowdns","slowdnsSettings":{
+                "domain":"t.example","publicKey":"2a".repeat(32),
+                "resolver":"127.0.0.1","qtype":"TXT"
+            }}
+        }))
+        .unwrap();
+        let sender = wire::app::proxyman::SenderConfig::decode(
+            socks_slowdns.sender_settings.unwrap().value.as_slice(),
+        )
+        .unwrap();
+        assert_eq!(
+            sender.stream_settings.unwrap().transport_settings[0]
+                .settings
+                .as_ref()
+                .unwrap()
+                .type_name(),
+            "xray.transport.internet.slowdns.Config"
+        );
+        let ssh=outbound(serde_json::json!({"tag":"ssh","protocol":"ssh","settings":{"address":"127.0.0.1","username":"u","password":"p"},"streamSettings":{"network":"slowdns","slowdnsSettings":{"domain":"t.example","publicKey":"2a".repeat(32),"resolver":"127.0.0.1","qtype":"TXT"}}})).unwrap();
+        let sender = wire::app::proxyman::SenderConfig::decode(
+            ssh.sender_settings.unwrap().value.as_slice(),
+        )
+        .unwrap();
+        assert_eq!(
+            sender.stream_settings.unwrap().transport_settings[0]
+                .settings
+                .as_ref()
+                .unwrap()
+                .type_name(),
+            "xray.transport.internet.slowdns.Config"
+        );
+        assert_eq!(
+            ssh.proxy_settings.unwrap().type_name(),
+            ssh::config::OUTBOUND_TYPE_URL
+        );
+        assert!(outbound(
+            serde_json::json!({"tag":"x","protocol":"freedom","streamSettings":{"network":"ws"}})
+        )
+        .is_err());
+        assert!(inbound(serde_json::json!({"tag":"x","port":1234,"protocol":"http","streamSettings":{"network":"tcp","tlsSettings":{}}})).is_err());
+        assert!(inbound(serde_json::json!({"tag":"x","port":1234,"protocol":"shadowsocks","settings":{"method":"aes-128-gcm","password":"p","unmodeled":true}})).is_err());
+        assert!(outbound(serde_json::json!({"tag":"x","protocol":"shadowsocks","settings":{"address":"127.0.0.1","port":1234,"method":"aes-128-gcm","password":"p","uot":true}})).is_err());
+    }
 }

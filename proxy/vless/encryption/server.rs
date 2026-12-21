@@ -238,7 +238,7 @@ impl ServerInstance {
                 nfs_aead.open(None, &encrypted_length, &[])?
             }
         };
-        if let Some(fallback) = fallback.as_deref_mut() {
+        if let Some(fallback) = fallback {
             fallback.clear();
         }
         let length = decode_length(&decrypted_length);
@@ -383,7 +383,7 @@ impl ServerInstance {
         let sealed = c.aead.seal(None, &padding_plain, &[]);
         server_hello[padding_start + 18..padding_start + padding_length].copy_from_slice(&sealed);
 
-        padding_lens[0] = pfs_key_exchange_length + encrypted_ticket_length + padding_lens[0];
+        padding_lens[0] += pfs_key_exchange_length + encrypted_ticket_length;
         // Sends padding in a fragmented way, to create a variable
         // traffic pattern, before the inner VLESS flow takes control.
         let mut rest: &[u8] = &server_hello;

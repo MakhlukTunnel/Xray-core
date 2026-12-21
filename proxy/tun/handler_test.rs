@@ -10,7 +10,7 @@ fn udp_packet(src: IpAddr, dst: IpAddr, payload: &[u8]) -> Vec<u8> {
     udp[2..4].copy_from_slice(&53u16.to_be_bytes());
     udp[4..6].copy_from_slice(&((8 + payload.len()) as u16).to_be_bytes());
     udp[8..].copy_from_slice(payload);
-    let c = transport_checksum(&b[..n].to_vec(), PROTO_UDP, &b[n..n + 8].to_vec(), payload);
+    let c = transport_checksum(&b[..n], PROTO_UDP, &b[n..n + 8], payload);
     b[n + 6..n + 8].copy_from_slice(&c.to_be_bytes());
     b.truncate(n + 8 + payload.len());
     let total = b.len();

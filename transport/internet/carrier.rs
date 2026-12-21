@@ -266,30 +266,25 @@ impl ClientTransport {
                 }
             };
             let stream = super::kcp::client_stream(conn, remote, config);
-            let sni = self
-                .sni
-                .as_deref()
-                .unwrap_or_else(|| match &self.server.address {
-                    Address::Domain(domain) => domain.as_str(),
-                    _ => "localhost",
-                });
+            let sni = self.sni.as_deref().unwrap_or(match &self.server.address {
+                Address::Domain(domain) => domain.as_str(),
+                _ => "localhost",
+            });
             return match &self.tls {
                 Some(tls) => tls.connect(sni, stream).await,
                 None => Ok(stream),
             };
         }
-        if let ClientUpgrade::WebSocket { early_data, .. } = &self.upgrade {
-            if *early_data > 0 {
-                let (transport, owner, session) = (self.clone(), owner.to_owned(), session.clone());
-                let dial_fn: super::websocket::DialWsFn = Arc::new(move |ed| {
-                    let (transport, owner, session) =
-                        (transport.clone(), owner.clone(), session.clone());
-                    Box::pin(
-                        async move { transport.connect(&owner, &session, ed.as_deref()).await },
-                    )
-                });
-                return Ok(Box::pin(DelayDialConn::new(dial_fn, *early_data)));
-            }
+        if let ClientUpgrade::WebSocket { early_data, .. } = &self.upgrade
+            && *early_data > 0
+        {
+            let (transport, owner, session) = (self.clone(), owner.to_owned(), session.clone());
+            let dial_fn: super::websocket::DialWsFn = Arc::new(move |ed| {
+                let (transport, owner, session) =
+                    (transport.clone(), owner.clone(), session.clone());
+                Box::pin(async move { transport.connect(&owner, &session, ed.as_deref()).await })
+            });
+            return Ok(Box::pin(DelayDialConn::new(dial_fn, *early_data)));
         }
         self.connect(owner, session, None).await
     }
@@ -312,13 +307,10 @@ impl ClientTransport {
                 }
                 _ => self.proxy.dial(owner, session, &self.server).await?,
             };
-            let sni = self
-                .sni
-                .as_deref()
-                .unwrap_or_else(|| match &self.server.address {
-                    Address::Domain(domain) => domain.as_str(),
-                    _ => "localhost",
-                });
+            let sni = self.sni.as_deref().unwrap_or(match &self.server.address {
+                Address::Domain(domain) => domain.as_str(),
+                _ => "localhost",
+            });
             let stream = if let Some(tls) = &self.tls {
                 tls.connect(sni, stream).await?
             } else {

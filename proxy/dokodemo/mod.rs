@@ -59,11 +59,7 @@ impl Server {
         if config.allowed_networks.is_empty() {
             return Err(Error::Config("no network specified".into()));
         }
-        if config
-            .allowed_networks
-            .iter()
-            .any(|n| !matches!(n, 2 | 3 | 4))
-        {
+        if config.allowed_networks.iter().any(|n| !matches!(n, 2..=4)) {
             return Err(Error::Unsupported(
                 "dokodemo listener network beyond TCP/UDP/UNIX".into(),
             ));
@@ -210,10 +206,7 @@ impl InboundHandler for Server {
         &self.tag
     }
     fn supports_stream(&self) -> bool {
-        self.config
-            .allowed_networks
-            .iter()
-            .any(|network| *network == 2)
+        self.config.allowed_networks.contains(&2)
     }
     fn supports_unix(&self) -> bool {
         self.config

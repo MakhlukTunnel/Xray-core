@@ -11510,3 +11510,14 @@ windows-gnu all-targets -D warnings
 EXIT 0 di VPS, suite Linux VPS -j 3
 1.700/0/90. Runtime windows/macos +
 build msvc/darwin menunggu Actions.
+
+Increment 246 (2026-12-21): merge
+dependabot (rcgen 0.14.12, chacha20poly1305
+0.11.0, mlua 0.12.3, base64 0.23.1, ipnet
+2.12.3) API break diperbaiki + CI hijau:
+fmt bersih, clippy all-targets EXIT 0
+(17 lint struktur-Go di-allow spesifik),
+windows-gnu check -D warnings EXIT 0,
+cargo test --locked penuh VPS -j 3
+1.700/0/90. Runtime windows/macos
+menunggu Actions.

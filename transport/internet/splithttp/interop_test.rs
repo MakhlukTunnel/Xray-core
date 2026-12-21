@@ -106,7 +106,7 @@ async fn independent_go_xhttp_modes_metadata_padding_and_http_versions() {
     tokio::time::timeout(Duration::from_secs(240),async {
     let dir=std::env::temp_dir().join(format!("xray-xhttp-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
     let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
-    let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.key_pair.serialize_pem()).unwrap();
+    let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.signing_key.serialize_pem()).unwrap();
     let mut total=0;
     for variant in ["base","query","header","cookie","padding-header","padding-query","padding-cookie","padding-tokenish","data-header","data-cookie"] {
      for mode in ["packet-up","stream-up","stream-one"] {
@@ -119,7 +119,7 @@ async fn independent_go_xhttp_modes_metadata_padding_and_http_versions() {
         "data-header"|"data-cookie"=>{settings["uplinkDataPlacement"]=serde_json::json!(variant.strip_prefix("data-").unwrap());settings["uplinkChunkSize"]=serde_json::json!(1024);},_=>{}
        }
        let cfg:SplitHttpConfig=serde_json::from_value(settings.clone()).unwrap();let alpn=if transport=="tls-h2"{"h2"}else{"http/1.1"};
-       let server_tls=if transport=="plain"{None}else{Some(Arc::new(TlsServer::from_pem(cert.cert.pem().as_bytes(),cert.key_pair.serialize_pem().as_bytes(),vec![alpn.as_bytes().to_vec()]).unwrap()))};
+       let server_tls=if transport=="plain"{None}else{Some(Arc::new(TlsServer::from_pem(cert.cert.pem().as_bytes(),cert.signing_key.serialize_pem().as_bytes(),vec![alpn.as_bytes().to_vec()]).unwrap()))};
        let client_tls=if transport=="plain"{None}else{Some(Arc::new(TlsClient::new_with_fingerprint_and_roots(false,vec![alpn.as_bytes().to_vec()],"",&[cert.cert.pem().into_bytes()]).unwrap()))};
        let mut server_json=serde_json::json!({"xhttpSettings":settings});let mut client_json=server_json.clone();
        if transport!="plain"{server_json["tlsSettings"]=serde_json::json!({"alpn":[alpn],"certificates":[{"certificateFile":certificate,"keyFile":key}]});client_json["tlsSettings"]=serde_json::json!({"serverName":"server.example","alpn":[alpn],"certificates":[{"certificateFile":certificate,"usage":"verify"}]});}
@@ -155,7 +155,7 @@ async fn independent_go_xhttp_protocols_both_directions() {
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let cert = rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();
         let certificate = dir.join("cert.pem"); let key = dir.join("key.pem");
-        std::fs::write(&certificate, cert.cert.pem()).unwrap(); std::fs::write(&key, cert.key_pair.serialize_pem()).unwrap();
+        std::fs::write(&certificate, cert.cert.pem()).unwrap(); std::fs::write(&key, cert.signing_key.serialize_pem()).unwrap();
         let id = "b80fb645-a097-4c29-b4c9-4cfe37e4bd64";
         let mut total = 0;
         for protocol in ["vmess", "vless", "trojan", "shadowsocks", "socks"] {
@@ -436,7 +436,7 @@ async fn independent_go_xhttp_physical_reuse_and_concurrent_flows() {
     tokio::time::timeout(Duration::from_secs(120),async {
         let dir=std::env::temp_dir().join(format!("xray-inc52-reuse-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
-        let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.key_pair.serialize_pem()).unwrap();
+        let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.signing_key.serialize_pem()).unwrap();
         let mut total=0;
         for transport in ["plain","tls-h2"] {for mode in ["packet-up","stream-up","stream-one"] {for variant in ["one","default","concurrency","reuse","requests"] {
             let xmux=match variant {"one"=>serde_json::json!({"maxConnections":1}),"default"=>serde_json::json!({}),"concurrency"=>serde_json::json!({"maxConcurrency":2}),"reuse"=>serde_json::json!({"cMaxReuseTimes":2}),_=>serde_json::json!({"maxConnections":1,"hMaxRequestTimes":2})};
@@ -444,7 +444,7 @@ async fn independent_go_xhttp_physical_reuse_and_concurrent_flows() {
             let mut server_json=serde_json::json!({"xhttpSettings":settings});let mut client_json=server_json.clone();
             let (server_tls,client_tls)=if transport=="plain" {(None,None)}else{
                 server_json["tlsSettings"]=serde_json::json!({"alpn":["h2"],"certificates":[{"certificateFile":certificate,"keyFile":key}]});client_json["tlsSettings"]=serde_json::json!({"alpn":["h2"],"serverName":"server.example","certificates":[{"certificateFile":certificate,"usage":"verify"}]});
-                (Some(Arc::new(TlsServer::from_pem(cert.cert.pem().as_bytes(),cert.key_pair.serialize_pem().as_bytes(),vec![b"h2".to_vec()]).unwrap())),Some(Arc::new(TlsClient::new_with_fingerprint_and_roots(false,vec![b"h2".to_vec()],"",&[cert.cert.pem().into_bytes()]).unwrap())))
+                (Some(Arc::new(TlsServer::from_pem(cert.cert.pem().as_bytes(),cert.signing_key.serialize_pem().as_bytes(),vec![b"h2".to_vec()]).unwrap())),Some(Arc::new(TlsClient::new_with_fingerprint_and_roots(false,vec![b"h2".to_vec()],"",&[cert.cert.pem().into_bytes()]).unwrap())))
             };
             let server_path=dir.join("server.json");let client_path=dir.join("client.json");std::fs::write(&server_path,serde_json::to_vec(&server_json).unwrap()).unwrap();std::fs::write(&client_path,serde_json::to_vec(&client_json).unwrap()).unwrap();
             let mut observed=Vec::new();

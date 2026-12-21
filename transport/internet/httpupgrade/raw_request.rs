@@ -764,7 +764,7 @@ mod tests {
             let certificate = dir.join("cert.pem");
             let key = dir.join("key.pem");
             std::fs::write(&certificate, cert.cert.pem()).unwrap();
-            std::fs::write(&key, cert.key_pair.serialize_pem()).unwrap();
+            std::fs::write(&key, cert.signing_key.serialize_pem()).unwrap();
             let id = "b80fb645-a097-4c29-b4c9-4cfe37e4bd64";
             for rust_server in [false, true] {
             for protocol in ["vmess", "vless", "trojan", "shadowsocks", "socks"] {

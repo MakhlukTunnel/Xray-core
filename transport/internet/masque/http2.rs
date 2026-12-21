@@ -89,33 +89,33 @@ impl Http2ClientConn {
                 close_notify.notify_waiters();
             });
         }
-        if !keep_alive_period.is_zero() {
-            if let Some(mut ping_pong) = ping_pong.take() {
-                let closed = closed.clone();
-                let close_notify = close_notify.clone();
-                tokio::spawn(async move {
-                    // Go keepAlive: ping after a quiet period, fail
-                    // the connection when no frame arrives within
-                    // the idle timeout / ping goes unanswered.
-                    let mut ticker = tokio::time::interval(keep_alive_period);
+        if !keep_alive_period.is_zero()
+            && let Some(mut ping_pong) = ping_pong.take()
+        {
+            let closed = closed.clone();
+            let close_notify = close_notify.clone();
+            tokio::spawn(async move {
+                // Go keepAlive: ping after a quiet period, fail
+                // the connection when no frame arrives within
+                // the idle timeout / ping goes unanswered.
+                let mut ticker = tokio::time::interval(keep_alive_period);
+                ticker.tick().await;
+                loop {
                     ticker.tick().await;
-                    loop {
-                        ticker.tick().await;
-                        if closed.load(Ordering::SeqCst) {
+                    if closed.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let ping = h2::Ping::opaque();
+                    match tokio::time::timeout(HTTP2_PING_TIMEOUT, ping_pong.ping(ping)).await {
+                        Ok(Ok(_pong)) => {}
+                        _ => {
+                            closed.store(true, Ordering::SeqCst);
+                            close_notify.notify_waiters();
                             return;
                         }
-                        let ping = h2::Ping::opaque();
-                        match tokio::time::timeout(HTTP2_PING_TIMEOUT, ping_pong.ping(ping)).await {
-                            Ok(Ok(_pong)) => {}
-                            _ => {
-                                closed.store(true, Ordering::SeqCst);
-                                close_notify.notify_waiters();
-                                return;
-                            }
-                        }
                     }
-                });
-            }
+                }
+            });
         }
         Ok(Arc::new(Self {
             send_request,

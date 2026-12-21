@@ -111,7 +111,7 @@ fn material(dir: &Path, role: &str) -> (PathBuf, PathBuf) {
     let ca = dir.join(format!("{role}.pem"));
     let key = dir.join(format!("{role}.key"));
     std::fs::write(&ca, cert.cert.pem()).unwrap();
-    std::fs::write(&key, cert.key_pair.serialize_pem()).unwrap();
+    std::fs::write(&key, cert.signing_key.serialize_pem()).unwrap();
     (ca, key)
 }
 async fn echo(socks: u16) {
@@ -343,9 +343,10 @@ async fn empty_download_server() -> (u16, tokio::task::JoinHandle<()>) {
         let mut peers = tokio::task::JoinSet::new();
         loop {
             tokio::select! {
-             accepted=listener.accept()=>{let (tcp,_)=accepted.unwrap();peers.spawn(async move {let mut tcp=BufReader::new(tcp);loop {let mut line=String::new();if tcp.read_line(&mut line).await.unwrap_or(0)==0{return;}if line=="\r\n"{break;}}let _=tcp.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;});},
-             result=peers.join_next(),if !peers.is_empty()=>{result.unwrap().unwrap();}
-            }
+                         accepted=listener.accept()=>{let (tcp,_)=accepted.unwrap();peers.spawn(async move {let mut tcp=BufReader::new(tcp);loop {let mut line=String::new();if tcp.read_line(&mut line).await.unwrap_or(0)==0{return;}
+            if line=="\r\n"{break;}}let _=tcp.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").await;});},
+                         result=peers.join_next(),if !peers.is_empty()=>{result.unwrap().unwrap();}
+                        }
         }
     });
     (port, task)

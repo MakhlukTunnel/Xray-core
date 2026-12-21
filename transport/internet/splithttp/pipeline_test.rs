@@ -187,8 +187,8 @@ pub(super) async fn pipeline_server(
             });
             // Continue driving until caller disconnects, including queued data.
         }
-        let result = packets.lock().unwrap().clone();
-        result
+
+        packets.lock().unwrap().clone()
     });
     (addr, task)
 }
@@ -293,7 +293,7 @@ async fn independent_go_h2_upload_pipeline_before_responses() {
         let result=tokio::process::Command::new(&exe).arg("split").arg(&split_file).kill_on_drop(true).output().await.unwrap();assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
         let go:Vec<Vec<usize>>=serde_json::from_slice(&result.stdout).unwrap();assert_eq!(go,expected);eprintln!("Go/Rust upload buffer split scenarios matched: {}",cases.len());
         let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let pem=cert.cert.pem();let certificate=dir.join("cert.pem");std::fs::write(&certificate,&pem).unwrap();
-        let server_tls=Arc::new(crate::transport::internet::TlsServer::from_pem(pem.as_bytes(),cert.key_pair.serialize_pem().as_bytes(),vec![b"h2".to_vec()]).unwrap());
+        let server_tls=Arc::new(crate::transport::internet::TlsServer::from_pem(pem.as_bytes(),cert.signing_key.serialize_pem().as_bytes(),vec![b"h2".to_vec()]).unwrap());
         let cfg=serde_json::json!({"host":"server.example","path":"/pipe","mode":"packet-up","scMaxEachPostBytes":1024,"scMinPostsIntervalMs":1,"xmux":{"maxConnections":1}});
         let file=dir.join("client.json");std::fs::write(&file,serde_json::to_vec(&serde_json::json!({"xhttpSettings":cfg,"tlsSettings":{"alpn":["h2"],"serverName":"server.example","certificates":[{"certificateFile":certificate,"usage":"verify"}]}})).unwrap()).unwrap();
         for go in [true,false] {

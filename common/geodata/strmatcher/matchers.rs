@@ -60,17 +60,17 @@ impl RegexMatcher {
             tail: Vec::new(),
             rest: None,
         };
-        if let Ok(hir) = regex_syntax::Parser::new().parse(&translated) {
-            if let Some(re) = Re::from_hir(&hir) {
-                let mut literals = Vec::new();
-                required_literals(&re, &mut literals);
-                // Go slices.SortStableFunc by descending byte length.
-                literals.sort_by_key(|l| std::cmp::Reverse(l.len()));
-                m.literals = literals;
-                let (tail, rest) = tail_guard(&re);
-                m.tail = tail;
-                m.rest = rest;
-            }
+        if let Ok(hir) = regex_syntax::Parser::new().parse(&translated)
+            && let Some(re) = Re::from_hir(&hir)
+        {
+            let mut literals = Vec::new();
+            required_literals(&re, &mut literals);
+            // Go slices.SortStableFunc by descending byte length.
+            literals.sort_by_key(|l| std::cmp::Reverse(l.len()));
+            m.literals = literals;
+            let (tail, rest) = tail_guard(&re);
+            m.tail = tail;
+            m.rest = rest;
         }
         Ok(m)
     }
@@ -281,10 +281,11 @@ fn required_literals(re: &Re, dst: &mut Vec<String>) {
             }
         }
         Re::Alternate(subs) => {
-            if let Some(prefix) = common_leading_literal(subs) {
-                if !prefix.is_empty() && !prefix.contains('\u{fffd}') {
-                    dst.push(prefix);
-                }
+            if let Some(prefix) = common_leading_literal(subs)
+                && !prefix.is_empty()
+                && !prefix.contains('\u{fffd}')
+            {
+                dst.push(prefix);
             }
         }
         _ => {}

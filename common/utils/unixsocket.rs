@@ -49,24 +49,7 @@ pub fn resolve_socket_path(path: &str) -> String {
 /// `filepath.IsAbs` for the target platform: a leading `/` on Unix, and
 /// on Windows also a leading `\` or a drive-letter prefix (`C:\`, `C:/`).
 fn filepath_is_abs(path: &str) -> bool {
-    if path.starts_with('/') {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        let bytes = path.as_bytes();
-        if path.starts_with('\\') {
-            return true;
-        }
-        if bytes.len() >= 3
-            && bytes[0].is_ascii_alphabetic()
-            && bytes[1] == b':'
-            && (bytes[2] == b'\\' || bytes[2] == b'/')
-        {
-            return true;
-        }
-    }
-    false
+    path.starts_with('/')
 }
 
 /// Splits a target into an HTTP URL and an optional Unix socket path.

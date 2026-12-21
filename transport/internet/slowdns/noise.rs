@@ -157,11 +157,11 @@ impl AsyncWrite for NoiseStream {
 }
 
 fn record_failure(failure: &Failure, direction: &str, error: io::Error) {
-    if let Ok(mut first) = failure.lock() {
-        if first.is_none() {
-            let message = format!("SlowDNS Noise {direction}: {error}");
-            *first = Some((error.kind(), message));
-        }
+    if let Ok(mut first) = failure.lock()
+        && first.is_none()
+    {
+        let message = format!("SlowDNS Noise {direction}: {error}");
+        *first = Some((error.kind(), message));
     }
 }
 

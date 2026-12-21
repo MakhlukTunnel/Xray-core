@@ -73,10 +73,8 @@ pub fn parse_stun_binding_response(
                     return Ok((id, addr));
                 }
             }
-            0x0001 => {
-                if mapped.is_none() {
-                    mapped = parse_mapped_address(value, false, &id);
-                }
+            0x0001 if mapped.is_none() => {
+                mapped = parse_mapped_address(value, false, &id);
             }
             _ => {}
         }
@@ -170,10 +168,10 @@ pub async fn resolve_stun_servers(
             continue;
         };
         for addr in ips.by_ref() {
-            if let Some(v4) = want_v4 {
-                if addr.is_ipv4() != v4 {
-                    continue;
-                }
+            if let Some(v4) = want_v4
+                && addr.is_ipv4() != v4
+            {
+                continue;
             }
             if seen.insert(addr) {
                 addrs.push(addr);

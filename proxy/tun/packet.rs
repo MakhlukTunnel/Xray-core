@@ -342,7 +342,7 @@ impl Reassembly {
         } else {
             u16::MAX as usize
         };
-        if p.payload.is_empty() || end > most || (p.more && p.payload.len() % 8 != 0) {
+        if p.payload.is_empty() || end > most || (p.more && !p.payload.len().is_multiple_of(8)) {
             return None;
         }
         let key = Fragments {
@@ -360,11 +360,10 @@ impl Reassembly {
             packets.remove(&key);
         }
         if !packets.contains_key(&key) {
-            if packets.len() >= FRAGMENTS_MOST {
-                if let Some(longest) = packets.iter().min_by_key(|(_, f)| f.since).map(|(k, _)| *k)
-                {
-                    packets.remove(&longest);
-                }
+            if packets.len() >= FRAGMENTS_MOST
+                && let Some(longest) = packets.iter().min_by_key(|(_, f)| f.since).map(|(k, _)| *k)
+            {
+                packets.remove(&longest);
             }
             packets.insert(
                 key,

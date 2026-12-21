@@ -579,10 +579,10 @@ fn response_complete(buffer: &[u8]) -> bool {
             || buffer[head_end + 4..].starts_with(b"0\r\n\r\n");
     }
     for line in head.lines() {
-        if let Some(value) = line.strip_prefix("content-length:") {
-            if let Ok(length) = value.trim().parse::<usize>() {
-                return buffer.len() >= head_end + 4 + length;
-            }
+        if let Some(value) = line.strip_prefix("content-length:")
+            && let Ok(length) = value.trim().parse::<usize>()
+        {
+            return buffer.len() >= head_end + 4 + length;
         }
     }
     false

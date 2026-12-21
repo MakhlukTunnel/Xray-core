@@ -210,7 +210,7 @@ async fn independent_go_protocol_clients_use_dialer_proxy() {
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&executable).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/shadowsocks/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let cert=rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         let certificate=dir.join("cert.pem");let key=dir.join("key.pem");
-        std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.key_pair.serialize_pem()).unwrap();
+        std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.signing_key.serialize_pem()).unwrap();
         let user_id="b80fb645-a097-4c29-b4c9-4cfe37e4bd64";
         for (protocol,tls,network) in [
             ("shadowsocks",true,"raw"),
@@ -393,7 +393,7 @@ async fn tls_configured_ca_still_verifies_peer_identity_and_rejects_untrusted_ce
         (false, "wrong.invalid", true, true),
     ] {
         let server =
-            TlsServer::new(cert.cert.der().to_vec(), cert.key_pair.serialize_der()).unwrap();
+            TlsServer::new(cert.cert.der().to_vec(), cert.signing_key.serialize_der()).unwrap();
         let roots = if trust {
             vec![cert.cert.pem().into_bytes()]
         } else {

@@ -124,17 +124,16 @@ impl UdpNameServer {
 
     async fn query_qtype(&self, clean: &str, qtype: u16, batch: &QueryBatch) -> Result<IPRecord> {
         let id = self.state.next_id();
-        let message = build_query(clean, qtype, id, self.client_ip, 0).map_err(|error| {
+        let message = build_query(clean, qtype, id, self.client_ip, 0).inspect_err(|error| {
             batch.log_once("build", || {
                 log_error_inner(
-                    &error,
+                    error,
                     format!(
                         "failed to build dns query for {}",
                         super::dnscommon::fqdn(clean)
                     ),
                 )
             });
-            error
         })?;
         let operation = async {
             let connection = self.connection().await?;

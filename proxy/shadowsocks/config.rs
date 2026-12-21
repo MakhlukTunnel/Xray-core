@@ -6,6 +6,7 @@ use aes_gcm::{
 };
 use chacha20poly1305::{
     ChaCha20Poly1305, Key as ChaChaKey, Nonce as ChaChaNonce, XChaCha20Poly1305, XNonce,
+    aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit},
 };
 use hkdf::Hkdf;
 use md5::{Digest, Md5};
@@ -112,10 +113,19 @@ impl Account {
             CipherType::Aes256Gcm => Aes256Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
                 .encrypt(AesNonce::from_slice(&nonce[..12]), plain),
-            CipherType::ChaCha20Poly1305 => ChaCha20Poly1305::new(ChaChaKey::from_slice(key))
-                .encrypt(ChaChaNonce::from_slice(&nonce[..12]), plain),
-            CipherType::XChaCha20Poly1305 => XChaCha20Poly1305::new(ChaChaKey::from_slice(key))
-                .encrypt(XNonce::from_slice(nonce), plain),
+            CipherType::ChaCha20Poly1305 => {
+                ChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
+                    .encrypt(
+                        &ChaChaNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                        plain,
+                    )
+                    .map_err(|_| aes_gcm::aead::Error)
+            }
+            CipherType::XChaCha20Poly1305 => {
+                XChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
+                    .encrypt(&XNonce::try_from(nonce).expect("24-byte nonce"), plain)
+                    .map_err(|_| aes_gcm::aead::Error)
+            }
             CipherType::Unknown => {
                 return Err(Error::Config("unknown Shadowsocks cipher".into()));
             }
@@ -130,10 +140,19 @@ impl Account {
             CipherType::Aes256Gcm => Aes256Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
                 .decrypt(AesNonce::from_slice(&nonce[..12]), cipher),
-            CipherType::ChaCha20Poly1305 => ChaCha20Poly1305::new(ChaChaKey::from_slice(key))
-                .decrypt(ChaChaNonce::from_slice(&nonce[..12]), cipher),
-            CipherType::XChaCha20Poly1305 => XChaCha20Poly1305::new(ChaChaKey::from_slice(key))
-                .decrypt(XNonce::from_slice(nonce), cipher),
+            CipherType::ChaCha20Poly1305 => {
+                ChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
+                    .decrypt(
+                        &ChaChaNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                        cipher,
+                    )
+                    .map_err(|_| aes_gcm::aead::Error)
+            }
+            CipherType::XChaCha20Poly1305 => {
+                XChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
+                    .decrypt(&XNonce::try_from(nonce).expect("24-byte nonce"), cipher)
+                    .map_err(|_| aes_gcm::aead::Error)
+            }
             CipherType::Unknown => {
                 return Err(Error::Config("unknown Shadowsocks cipher".into()));
             }

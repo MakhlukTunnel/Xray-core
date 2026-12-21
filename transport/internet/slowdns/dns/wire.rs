@@ -190,15 +190,15 @@ pub fn parse_query(buf: &[u8]) -> io::Result<DnsQuery> {
     let mut edns_version = 0u8;
     for section in 0..(an + ns + ar) {
         let (next, opt) = skip_rr(buf, pos)?;
-        if let Some((size, version)) = opt {
-            if section >= an + ns {
-                has_opt = true;
-                if opt_count == 0 {
-                    edns_payload = size;
-                    edns_version = version;
-                }
-                opt_count += 1;
+        if let Some((size, version)) = opt
+            && section >= an + ns
+        {
+            has_opt = true;
+            if opt_count == 0 {
+                edns_payload = size;
+                edns_version = version;
             }
+            opt_count += 1;
         }
         pos = next;
     }
@@ -235,11 +235,11 @@ fn encode_name<'a>(
         ));
     }
     for i in 0..labels.len() {
-        if let Some(&pointer) = cache.get(&labels[i..]) {
-            if pointer <= 0x3fff {
-                out.extend_from_slice(&(0xc000 | pointer as u16).to_be_bytes());
-                return Ok(());
-            }
+        if let Some(&pointer) = cache.get(&labels[i..])
+            && pointer <= 0x3fff
+        {
+            out.extend_from_slice(&(0xc000 | pointer as u16).to_be_bytes());
+            return Ok(());
         }
         cache.insert(&labels[i..], out.len());
         out.push(labels[i].len() as u8);

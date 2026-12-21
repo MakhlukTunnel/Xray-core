@@ -180,13 +180,13 @@ impl CacheController {
         let counterpart =
             counterpart(record).or_else(|| counterpart(entries.migrating.as_ref()?.get(domain)?));
         drop(entries);
-        if let Some(counterpart) = counterpart {
-            if counterpart.signed_ttl() > 0 {
-                let _ = self.events.publish(
-                    &format!("{domain}{}", if qtype == 1 { 6 } else { 4 }),
-                    counterpart,
-                );
-            }
+        if let Some(counterpart) = counterpart
+            && counterpart.signed_ttl() > 0
+        {
+            let _ = self.events.publish(
+                &format!("{domain}{}", if qtype == 1 { 6 } else { 4 }),
+                counterpart,
+            );
         }
         log_info(format!(
             "{} got answer: {domain} {req_type} -> [{}], rtt: {}, lock: {}",

@@ -90,32 +90,29 @@ impl Client {
             }
             loop {
                 let target = server.strip_prefix("dns:///").unwrap_or(server);
-                match tokio::net::TcpStream::connect(target).await {
-                    Ok(stream) => {
-                        let _ = stream.set_nodelay(true);
-                        if let Ok((sender, connection)) = h2::client::Builder::new()
-                            .initial_max_send_streams(0)
-                            .handshake(stream)
+                if let Ok(stream) = tokio::net::TcpStream::connect(target).await {
+                    let _ = stream.set_nodelay(true);
+                    if let Ok((sender, connection)) = h2::client::Builder::new()
+                        .initial_max_send_streams(0)
+                        .handshake(stream)
+                        .await
+                    {
+                        let driver = tokio::spawn(async move {
+                            let _ = connection.await;
+                        });
+                        // Wait for the peer's initial SETTINGS before a
+                        // blocking dial is considered established.
+                        let mut client = Self {
+                            sender,
+                            driver,
+                            authority: target.to_owned(),
+                            deadline,
+                        };
+                        futures::future::poll_fn(|cx| client.sender.poll_ready(cx))
                             .await
-                        {
-                            let driver = tokio::spawn(async move {
-                                let _ = connection.await;
-                            });
-                            // Wait for the peer's initial SETTINGS before a
-                            // blocking dial is considered established.
-                            let mut client = Self {
-                                sender,
-                                driver,
-                                authority: target.to_owned(),
-                                deadline,
-                            };
-                            futures::future::poll_fn(|cx| client.sender.poll_ready(cx))
-                                .await
-                                .map_err(|_| ())?;
-                            return Ok(client);
-                        }
+                            .map_err(|_| ())?;
+                        return Ok(client);
                     }
-                    Err(_) => {}
                 }
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
@@ -248,15 +245,16 @@ fn percent_decode(value: &[u8]) -> String {
     let mut result = Vec::new();
     let mut index = 0;
     while index < value.len() {
-        if value[index] == b'%' && index + 2 < value.len() {
-            if let (Some(high), Some(low)) = (
+        if value[index] == b'%'
+            && index + 2 < value.len()
+            && let (Some(high), Some(low)) = (
                 (value[index + 1] as char).to_digit(16),
                 (value[index + 2] as char).to_digit(16),
-            ) {
-                result.push((high * 16 + low) as u8);
-                index += 3;
-                continue;
-            }
+            )
+        {
+            result.push((high * 16 + low) as u8);
+            index += 3;
+            continue;
         }
         result.push(value[index]);
         index += 1;

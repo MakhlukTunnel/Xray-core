@@ -528,15 +528,14 @@ impl DohNameServer {
                 super::dnscommon::fqdn(domain)
             ))
         });
-        let uri = self.uri().map_err(|error| {
+        let uri = self.uri().inspect_err(|error| {
             log_error_inner(
-                &error,
+                error,
                 format!(
                     "failed to retrieve response for {}",
                     super::dnscommon::fqdn(domain)
                 ),
             );
-            error
         })?;
         let host = uri
             .host()
@@ -566,65 +565,60 @@ impl DohNameServer {
             0
         };
         let query = super::dnscommon::build_query(clean, qtype, 0, self.client_ip, padding)
-            .map_err(|error| {
+            .inspect_err(|error| {
                 batch.log_once("build", || {
                     log_error_inner(
-                        &error,
+                        error,
                         format!(
                             "failed to build dns query for {}",
                             super::dnscommon::fqdn(clean)
                         ),
                     )
                 });
-                error
             })?;
         if is_h2 {
             let body = self
                 .send_h2_query(&host, port, uri, &query)
                 .await
-                .map_err(|error| {
+                .inspect_err(|error| {
                     log_error_inner(
-                        &error,
+                        error,
                         format!(
                             "failed to retrieve response for {}",
                             super::dnscommon::fqdn(clean)
                         ),
                     );
-                    error
                 })?;
-            return super::dnscommon::parse_response(&body).map_err(|error| {
+            return super::dnscommon::parse_response(&body).inspect_err(|error| {
                 log_error_inner(
-                    &error,
+                    error,
                     format!(
                         "failed to handle DOH response for {}",
                         super::dnscommon::fqdn(clean)
                     ),
                 );
-                error
             });
         }
         let body = self
             .exchange_http1(&host, port, &uri, &query)
             .await
-            .map_err(|error| {
+            .inspect_err(|error| {
                 log_error_inner(
-                    &error,
+                    error,
                     format!(
                         "failed to retrieve response for {}",
                         super::dnscommon::fqdn(clean)
                     ),
                 );
-                error
             })?;
-        super::dnscommon::parse_response(&body).map_err(|error| {
+        super::dnscommon::parse_response(&body).inspect_err(|error| {
             log_error_inner(
-                &error,
+                error,
                 format!(
                     "failed to handle DOH response for {}",
                     super::dnscommon::fqdn(clean)
                 ),
             );
-            error
         })
     }
     async fn exchange_http1(
@@ -649,7 +643,7 @@ impl DohNameServer {
         );
         pingora_timeout::timeout(self.timeout, async {
             stream.write_all(req.as_bytes()).await?;
-            stream.write_all(&query).await?;
+            stream.write_all(query).await?;
             stream.flush().await
         })
         .await

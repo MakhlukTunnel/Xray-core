@@ -17,9 +17,9 @@ pub fn find_process(
 ) -> Result<(u32, String, String)> {
     #[cfg(all(target_os = "linux", not(target_os = "android")))]
     {
-        return super::find_process_linux::linux_impl::find_process(
+        super::find_process_linux::linux_impl::find_process(
             network, src_ip, src_port, dest_ip, dest_port,
-        );
+        )
     }
     #[cfg(target_os = "android")]
     {

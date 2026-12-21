@@ -224,12 +224,12 @@ impl StreamBuffer {
                         std::io::ErrorKind::BrokenPipe,
                     )));
                 }
-                if let Some(deadline) = state.write_deadline {
-                    if Instant::now() >= deadline {
-                        return Err(Error::Io(std::io::Error::from(
-                            std::io::ErrorKind::TimedOut,
-                        )));
-                    }
+                if let Some(deadline) = state.write_deadline
+                    && Instant::now() >= deadline
+                {
+                    return Err(Error::Io(std::io::Error::from(
+                        std::io::ErrorKind::TimedOut,
+                    )));
                 }
                 if state.buf.len() < MAX_STREAM_BUFFER {
                     state.buf.extend_from_slice(data);

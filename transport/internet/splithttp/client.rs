@@ -476,7 +476,7 @@ impl DialerClient for DefaultDialerClient {
             Ok::<_, std::io::Error>(response.into_body())
         };
         let reader: Reader = Box::pin(LazyReader {
-            waiting: Box::pin(async move { waiting.await }),
+            waiting: Box::pin(waiting),
             inner: None,
         });
         let reader: Reader = Box::pin(CancelReader {

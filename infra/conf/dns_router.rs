@@ -40,8 +40,7 @@ pub fn build_inbound(
         let backend = SocketAddr::new(route.address.parse().expect("validated"), route.port);
         if backend.port() == bind_addr.port()
             && (backend.ip() == bind_addr.ip()
-                || bind_addr.ip().is_unspecified()
-                    && bind_addr.is_ipv4() == backend.is_ipv4())
+                || bind_addr.ip().is_unspecified() && bind_addr.is_ipv4() == backend.is_ipv4())
         {
             return Err(Error::Config(
                 "dns-router backend points to the router listener".into(),

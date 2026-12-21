@@ -216,7 +216,7 @@ impl ClientInstance {
         let sealed = nfs_aead.seal(None, &padding_plain, &[]);
         client_hello[padding_start + 18..padding_start + padding_length].copy_from_slice(&sealed);
 
-        padding_lens[0] = iv_and_relays_length + pfs_key_exchange_length + padding_lens[0];
+        padding_lens[0] += iv_and_relays_length + pfs_key_exchange_length;
         // Sends padding in a fragmented way, to create a variable
         // traffic pattern, before the inner VLESS flow takes control.
         let mut rest: &[u8] = &client_hello;

@@ -18,7 +18,7 @@ use crate::transport::internet::tls::{TlsClient, TlsServer};
 
 pub(crate) fn test_cert() -> (Vec<u8>, Vec<u8>) {
     let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
-    (cert.cert.der().to_vec(), cert.key_pair.serialize_der())
+    (cert.cert.der().to_vec(), cert.signing_key.serialize_der())
 }
 
 pub(crate) fn echo_handler() -> ConnHandler {

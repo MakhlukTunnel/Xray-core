@@ -89,7 +89,7 @@ pub fn format_dns_log(domain: &str, ip: &str, rtt_ms: u64) -> String {
 /// Go `time.Duration.String()` (e.g. `23ms`, `1.2s`, `1m0.5s`,
 /// `500µs`, `0s`).
 pub fn go_duration(d: Duration) -> String {
-    let mut ns = d.as_nanos() as u128;
+    let mut ns = d.as_nanos();
     if ns == 0 {
         return "0s".to_string();
     }

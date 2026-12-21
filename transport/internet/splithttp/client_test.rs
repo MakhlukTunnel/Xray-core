@@ -211,10 +211,10 @@ async fn xhttp_h1_packets_send_before_any_response_on_one_tcp_socket() {
                     if line == "\r\n" {
                         break;
                     }
-                    if let Some((name, value)) = line.split_once(':') {
-                        if name.eq_ignore_ascii_case("content-length") {
-                            length = value.trim().parse::<usize>().unwrap();
-                        }
+                    if let Some((name, value)) = line.split_once(':')
+                        && name.eq_ignore_ascii_case("content-length")
+                    {
+                        length = value.trim().parse::<usize>().unwrap();
                     }
                 }
                 let mut data = vec![0; length];

@@ -136,12 +136,14 @@ pub fn parse_ech_config(config: &[u8]) -> Option<EchConfigContents> {
     let public_key = take(&mut pos, pk_len)?.to_vec();
     let suites_len = take(&mut pos, 2)?;
     let suites_len = u16::from_be_bytes([suites_len[0], suites_len[1]]) as usize;
-    if suites_len % 4 != 0 {
+    if !suites_len.is_multiple_of(4) {
         return None;
     }
     let suites_bytes = take(&mut pos, suites_len)?;
     let suites = suites_bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| {
             (
                 u16::from_be_bytes([c[0], c[1]]),
@@ -435,10 +437,20 @@ impl HpkeContext {
                 .map_err(|_| hpke_error("hpke: bad key"))?
                 .encrypt((&nonce).into(), payload)
                 .map_err(|_| hpke_error("hpke: seal failed")),
-            _ => chacha20poly1305::ChaCha20Poly1305::new_from_slice(&self.key)
-                .map_err(|_| hpke_error("hpke: bad key"))?
-                .encrypt((&nonce).into(), payload)
-                .map_err(|_| hpke_error("hpke: seal failed")),
+            _ => {
+                use chacha20poly1305::aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit};
+                chacha20poly1305::ChaCha20Poly1305::new_from_slice(&self.key)
+                    .map_err(|_| hpke_error("hpke: bad key"))?
+                    .encrypt(
+                        &chacha20poly1305::Nonce::try_from(nonce.as_slice())
+                            .expect("12-byte nonce"),
+                        chacha20poly1305::aead::Payload {
+                            msg: plaintext,
+                            aad,
+                        },
+                    )
+                    .map_err(|_| hpke_error("hpke: seal failed"))
+            }
         }
     }
     fn open(&mut self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, RustlsError> {
@@ -458,10 +470,20 @@ impl HpkeContext {
                 .map_err(|_| hpke_error("hpke: bad key"))?
                 .decrypt((&nonce).into(), payload)
                 .map_err(|_| hpke_error("hpke: open failed")),
-            _ => chacha20poly1305::ChaCha20Poly1305::new_from_slice(&self.key)
-                .map_err(|_| hpke_error("hpke: bad key"))?
-                .decrypt((&nonce).into(), payload)
-                .map_err(|_| hpke_error("hpke: open failed")),
+            _ => {
+                use chacha20poly1305::aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit};
+                chacha20poly1305::ChaCha20Poly1305::new_from_slice(&self.key)
+                    .map_err(|_| hpke_error("hpke: bad key"))?
+                    .decrypt(
+                        &chacha20poly1305::Nonce::try_from(nonce.as_slice())
+                            .expect("12-byte nonce"),
+                        chacha20poly1305::aead::Payload {
+                            msg: ciphertext,
+                            aad,
+                        },
+                    )
+                    .map_err(|_| hpke_error("hpke: open failed"))
+            }
         }
     }
 }
@@ -714,11 +736,11 @@ fn query_record(
                 .clone()
         };
         let record = entry.record.lock().unwrap().clone();
-        if let Some((config, expire)) = &record {
-            if *expire > Instant::now() {
-                crate::common::errors::log_debug(format!("Cache hit for domain: {domain}"));
-                return Ok(config.clone());
-            }
+        if let Some((config, expire)) = &record
+            && *expire > Instant::now()
+        {
+            crate::common::errors::log_debug(format!("Cache hit for domain: {domain}"));
+            return Ok(config.clone());
         }
         let stale_too_old = match &record {
             None => true,
@@ -761,13 +783,13 @@ async fn update_record_locked(
     sockopt: Option<&crate::transport::internet::SocketOptions>,
 ) -> Result<Vec<u8>, String> {
     let cached = entry.record.lock().unwrap().clone();
-    if let Some((config, expire)) = cached {
-        if expire > Instant::now() {
-            crate::common::errors::log_debug(format!(
-                "Cache hit for domain after double check: {domain}"
-            ));
-            return Ok(config);
-        }
+    if let Some((config, expire)) = cached
+        && expire > Instant::now()
+    {
+        crate::common::errors::log_debug(format!(
+            "Cache hit for domain after double check: {domain}"
+        ));
+        return Ok(config);
     }
     crate::common::errors::log_debug(format!(
         "Trying to query ECH config for domain: {domain} with ECH server: {server}"
@@ -898,19 +920,19 @@ fn parse_dns_ech_response(msg: &[u8], domain: &str) -> Result<(Vec<u8>, u32), St
         }
         if rtype == 65 && name.eq_ignore_ascii_case(&fqdn) {
             // SVCB: priority(2) target(name) params...
-            if rdata.len() >= 2 {
-                if let Some(target_end) = dns_skip_name(msg, pos + 2) {
-                    let params_at = target_end - pos;
-                    if params_at <= rdata.len() {
-                        if let Some(ech) = parse_svcb_ech_param(&rdata[params_at..]) {
-                            crate::common::errors::log_debug(format!(
-                                "Get ECH config:{} TTL:{}",
-                                base64::engine::general_purpose::STANDARD.encode(&ech),
-                                first_ttl
-                            ));
-                            return Ok((ech, ttl));
-                        }
-                    }
+            if rdata.len() >= 2
+                && let Some(target_end) = dns_skip_name(msg, pos + 2)
+            {
+                let params_at = target_end - pos;
+                if params_at <= rdata.len()
+                    && let Some(ech) = parse_svcb_ech_param(&rdata[params_at..])
+                {
+                    crate::common::errors::log_debug(format!(
+                        "Get ECH config:{} TTL:{}",
+                        base64::engine::general_purpose::STANDARD.encode(&ech),
+                        first_ttl
+                    ));
+                    return Ok((ech, ttl));
                 }
             }
         }
@@ -972,10 +994,10 @@ async fn udp_query(
         .await
         .map_err(|err| err.to_string())?;
     #[cfg(target_os = "linux")]
-    if let Some(options) = sockopt {
-        if options.mark != 0 {
-            let _ = socket2::SockRef::from(&socket).set_mark(options.mark);
-        }
+    if let Some(options) = sockopt
+        && options.mark != 0
+    {
+        let _ = socket2::SockRef::from(&socket).set_mark(options.mark);
     }
     let _ = sockopt;
     tokio::time::timeout(Duration::from_secs(5), socket.connect(addr))
@@ -1045,10 +1067,10 @@ async fn doh_query(
                     .await
                     .map_err(|err| err.to_string())?;
                 #[cfg(target_os = "linux")]
-                if let Some(options) = sockopt {
-                    if options.mark != 0 {
-                        let _ = socket2::SockRef::from(&tcp).set_mark(options.mark);
-                    }
+                if let Some(options) = sockopt
+                    && options.mark != 0
+                {
+                    let _ = socket2::SockRef::from(&tcp).set_mark(options.mark);
                 }
                 let stream: crate::common::net::BoxStream = if h2c {
                     Box::pin(tcp)

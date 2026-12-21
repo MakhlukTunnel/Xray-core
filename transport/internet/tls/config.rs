@@ -143,7 +143,7 @@ impl TlsConfig {
                 Ok(g) => {
                     let cert = Certificate::new(
                         g.cert.pem().into_bytes(),
-                        g.key_pair.serialize_pem().into_bytes(),
+                        g.signing_key.serialize_pem().into_bytes(),
                         CertificateUsage::Encipherment,
                     );
                     cache.lock().unwrap().insert(sni.to_string(), cert.clone());

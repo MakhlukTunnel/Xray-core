@@ -210,10 +210,10 @@ impl NoiseConn {
             key,
             Instant::now() + Duration::from_secs(reset.max(0) as u64),
         );
-        Ok(self.sink.send_to(payload, addr).await?)
+        self.sink.send_to(payload, addr).await
     }
 
     pub async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
-        Ok(self.sink.recv_from(buf).await?)
+        self.sink.recv_from(buf).await
     }
 }

@@ -450,15 +450,15 @@ impl TcpLightweightConn {
         if s.flags & TCP_ACK != 0 {
             self.acknowledge(s);
         }
-        if !s.payload.is_empty() || s.flags & TCP_FIN != 0 {
-            if self.receive(s) {
-                out.push(self.send_ack());
-            }
+        if (!s.payload.is_empty() || s.flags & TCP_FIN != 0) && self.receive(s) {
+            out.push(self.send_ack());
         }
-        if self.state == TcpState::FinWait && self.snd_fin && self.snd_una == self.snd_nxt {
-            if self.rcv_fin {
-                self.state = TcpState::Closed;
-            }
+        if self.state == TcpState::FinWait
+            && self.snd_fin
+            && self.snd_una == self.snd_nxt
+            && self.rcv_fin
+        {
+            self.state = TcpState::Closed;
         }
         out
     }
@@ -498,7 +498,7 @@ impl TcpLightweightConn {
                     break;
                 }
                 if kind == 5 {
-                    for block in value.chunks_exact(8) {
+                    for block in value.as_chunks::<8>().0 {
                         let start = u32::from_be_bytes(block[..4].try_into().unwrap());
                         let end = u32::from_be_bytes(block[4..].try_into().unwrap());
                         if seq_before(start, end) && !self.sacked.contains(&(start, end)) {

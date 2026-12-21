@@ -46,7 +46,7 @@ mod tests {
         // Go log.Ldate|Ltime|Lmicroseconds prefix + [Severity] content.
         let line = content.trim_end();
         let bytes = line.as_bytes();
-        assert_eq!(bytes.len() > 27, true, "line: {line}");
+        assert!(bytes.len() > 27, "line: {line}");
         assert_eq!(&line[4..5], "/");
         assert_eq!(&line[7..8], "/");
         assert_eq!(&line[10..11], " ");

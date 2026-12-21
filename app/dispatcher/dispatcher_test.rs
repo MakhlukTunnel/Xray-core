@@ -547,11 +547,8 @@ mod tests {
                 None,
             )
             .unwrap(),
-            &crate::common::geodata::rule_parser::parse_ip_rules(
-                &["203.0.113.0/24".into()],
-                None,
-            )
-            .unwrap(),
+            &crate::common::geodata::rule_parser::parse_ip_rules(&["203.0.113.0/24".into()], None)
+                .unwrap(),
             false,
             false,
         )

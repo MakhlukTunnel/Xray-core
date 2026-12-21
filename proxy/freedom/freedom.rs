@@ -594,13 +594,13 @@ impl Handler {
         } else {
             let (s, peer, local) =
                 TcpDialer::dial_for_relay(&dial_dest, self.tls.is_none() && use_splice()).await?;
-            if dest.address.is_domain() && (!self.firewall.is_empty() || default.is_some()) {
-                if let Some(rule) =
+            if dest.address.is_domain()
+                && (!self.firewall.is_empty() || default.is_some())
+                && let Some(rule) =
                     blocking_rule(&self.firewall, default, 2, &peer.ip().into(), peer.port())
-                {
-                    drop(s);
-                    return Ok(super::firewall_io::blackhole_stream(rule.clone()));
-                }
+            {
+                drop(s);
+                return Ok(super::firewall_io::blackhole_stream(rule.clone()));
             }
             crate::common::errors::log_info(format!(
                 "connection opened to {}, local endpoint {}, remote endpoint {}",

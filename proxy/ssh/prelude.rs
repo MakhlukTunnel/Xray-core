@@ -467,10 +467,10 @@ impl Handshake {
             }
             parsed.method = Some(request.method.to_owned());
             parsed.path = Some(request.path.to_owned());
-            if proxy_addr.is_none() {
-                if let Some(ip) = request.client_ip {
-                    parsed.addr = SocketAddr::new(ip, peer.port());
-                }
+            if proxy_addr.is_none()
+                && let Some(ip) = request.client_ip
+            {
+                parsed.addr = SocketAddr::new(ip, peer.port());
             }
         } else if payload.starts_with(b"SSH-") {
             parsed.method = Some("SSH".into());
@@ -1340,7 +1340,7 @@ fn validate_close(payload: &[u8]) -> Result<(), (u16, &'static str)> {
         return Ok(());
     }
     let code = u16::from_be_bytes([payload[0], payload[1]]);
-    let valid = (1000..=1014).contains(&code) && !matches!(code, 1004 | 1005 | 1006)
+    let valid = (1000..=1014).contains(&code) && !matches!(code, 1004..=1006)
         || (3000..=4999).contains(&code);
     if !valid {
         return Err((1002, "invalid WebSocket close code"));

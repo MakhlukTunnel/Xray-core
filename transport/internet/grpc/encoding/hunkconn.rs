@@ -265,22 +265,20 @@ impl AsyncRead for GrpcHunkStream {
                 return match self.recv.as_mut().expect("recv set").poll_trailers(cx) {
                     Poll::Ready(Ok(trailers)) => {
                         self.trailers_done = true;
-                        if let Some(trailers) = trailers {
-                            if let Some(status) = trailers
+                        if let Some(trailers) = trailers
+                            && let Some(status) = trailers
                                 .get("grpc-status")
                                 .and_then(|v| v.to_str().ok())
                                 .and_then(|v| v.parse::<i32>().ok())
-                            {
-                                if status != 0 {
-                                    let message = trailers
-                                        .get("grpc-message")
-                                        .and_then(|v| v.to_str().ok())
-                                        .unwrap_or_default();
-                                    return Poll::Ready(Err(io::Error::other(format!(
-                                        "gRPC status {status}: {message}"
-                                    ))));
-                                }
-                            }
+                            && status != 0
+                        {
+                            let message = trailers
+                                .get("grpc-message")
+                                .and_then(|v| v.to_str().ok())
+                                .unwrap_or_default();
+                            return Poll::Ready(Err(io::Error::other(format!(
+                                "gRPC status {status}: {message}"
+                            ))));
                         }
                         Poll::Ready(Ok(())) // EOF
                     }

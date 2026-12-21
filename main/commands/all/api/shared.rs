@@ -119,16 +119,16 @@ async fn fetch(target: &str) -> Result<Vec<u8>, String> {
             .send_request(request)
             .await
             .map_err(|_| format!("failed to dial to {target}"))?;
-        if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
-            if let Some(location) = response.headers().get("location") {
-                if redirect >= 9 {
-                    return Err("stopped after 10 redirects".into());
-                }
-                url = url
-                    .join(location.to_str().map_err(|error| error.to_string())?)
-                    .map_err(|error| error.to_string())?;
-                continue;
+        if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308)
+            && let Some(location) = response.headers().get("location")
+        {
+            if redirect >= 9 {
+                return Err("stopped after 10 redirects".into());
             }
+            url = url
+                .join(location.to_str().map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?;
+            continue;
         }
         if response.status() != 200 {
             return Err(format!(

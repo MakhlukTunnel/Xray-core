@@ -178,10 +178,10 @@ pub async fn client_handshake_with_addrs<S: AsyncRead + AsyncWrite + Unpin>(
     state: Option<&StateStore>,
 ) -> Result<()> {
     let mut ctx = EvalContext::with_addrs(local, remote);
-    if let Some(state) = state {
-        if let Some(vars) = state.get(&tcp_state_key(local, remote)) {
-            ctx.vars = clone_vars(&vars);
-        }
+    if let Some(state) = state
+        && let Some(vars) = state.get(&tcp_state_key(local, remote))
+    {
+        ctx.vars = clone_vars(&vars);
     }
     client_handshake_ctx(stream, config, &mut ctx)
         .await
@@ -200,10 +200,10 @@ pub async fn server_handshake_with_addrs<S: AsyncRead + AsyncWrite + Unpin>(
     state: Option<&StateStore>,
 ) -> Result<()> {
     let mut ctx = EvalContext::with_addrs(local, remote);
-    if let Some(state) = state {
-        if let Some(vars) = state.get(&tcp_state_key(local, remote)) {
-            ctx.vars = clone_vars(&vars);
-        }
+    if let Some(state) = state
+        && let Some(vars) = state.get(&tcp_state_key(local, remote))
+    {
+        ctx.vars = clone_vars(&vars);
     }
     server_handshake_ctx(stream, config, &mut ctx)
         .await

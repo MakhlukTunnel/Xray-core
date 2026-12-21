@@ -178,7 +178,7 @@ pub(crate) fn default_route_interface_v6(route: &str, tun_name: &str) -> Option<
     let mut best: Option<(u32, String)> = None;
     for line in route.lines() {
         let f: Vec<&str> = line.split_whitespace().collect();
-        if f.len() < 10 || f[0].trim_start_matches('0') != "" || f[1] != "00" {
+        if f.len() < 10 || !f[0].trim_start_matches('0').is_empty() || f[1] != "00" {
             continue;
         }
         let iface = f[9];

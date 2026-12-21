@@ -82,80 +82,81 @@ pub(super) async fn dns_send_loop(
         };
 
         payload.clear();
-        if record.response.rcode == RCODE_NOERROR && record.response.extended_rcode == 0 {
-            if let Some(client_id) = record.client_id {
-                let capacity = capacity_by_qtype
-                    .get(&record.response.query.qtype())
-                    .copied()
-                    .unwrap_or(0);
-                let deadline = tokio::time::Instant::now() + RESPONSE_DELAY;
-                loop {
-                    // Register the notification before checking the queue to avoid
-                    // losing a wake-up between the check and select!.
-                    let notified = notify.notified();
-                    let packet = {
-                        let mut map = queues.lock().await;
-                        map.get_mut(&client_id).and_then(|q| q.pop_front())
-                    };
+        if record.response.rcode == RCODE_NOERROR
+            && record.response.extended_rcode == 0
+            && let Some(client_id) = record.client_id
+        {
+            let capacity = capacity_by_qtype
+                .get(&record.response.query.qtype())
+                .copied()
+                .unwrap_or(0);
+            let deadline = tokio::time::Instant::now() + RESPONSE_DELAY;
+            loop {
+                // Register the notification before checking the queue to avoid
+                // losing a wake-up between the check and select!.
+                let notified = notify.notified();
+                let packet = {
+                    let mut map = queues.lock().await;
+                    map.get_mut(&client_id).and_then(|q| q.pop_front())
+                };
 
-                    if let Some(packet) = packet {
-                        let framed_len = packet.len() + 2;
-                        if framed_len > capacity || payload.len() + framed_len > capacity {
-                            let mut map = queues.lock().await;
-                            map.entry(client_id).or_default().push_front(packet);
-                            if framed_len > capacity {
-                                crate::common::errors::log_debug(format!(
-                                    "SlowDNS client {} KCP packet {} framed bytes exceeds QTYPE {} capacity {}; check first-carrier MTU",
-                                    client_id,
-                                    framed_len,
-                                    record.response.query.qtype(),
-                                    capacity
-                                ));
-                            } else {
-                                crate::common::errors::log_debug(format!(
-                                    "SlowDNS client {} QTYPE {} response full: used {}, next {}, capacity {}; packet retained for next response",
-                                    client_id,
-                                    record.response.query.qtype(),
-                                    payload.len(),
-                                    framed_len,
-                                    capacity
-                                ));
-                            }
-                            break;
-                        }
-                        if packet.len() > u16::MAX as usize {
-                            crate::common::errors::log_warning(format!(
-                                "SlowDNS dropped oversized KCP packet: {} bytes",
-                                packet.len()
+                if let Some(packet) = packet {
+                    let framed_len = packet.len() + 2;
+                    if framed_len > capacity || payload.len() + framed_len > capacity {
+                        let mut map = queues.lock().await;
+                        map.entry(client_id).or_default().push_front(packet);
+                        if framed_len > capacity {
+                            crate::common::errors::log_debug(format!(
+                                "SlowDNS client {} KCP packet {} framed bytes exceeds QTYPE {} capacity {}; check first-carrier MTU",
+                                client_id,
+                                framed_len,
+                                record.response.query.qtype(),
+                                capacity
                             ));
-                            continue;
+                        } else {
+                            crate::common::errors::log_debug(format!(
+                                "SlowDNS client {} QTYPE {} response full: used {}, next {}, capacity {}; packet retained for next response",
+                                client_id,
+                                record.response.query.qtype(),
+                                payload.len(),
+                                framed_len,
+                                capacity
+                            ));
                         }
-                        payload.extend_from_slice(&(packet.len() as u16).to_be_bytes());
-                        payload.extend_from_slice(&packet);
-                        // As in the Go implementation, after the first packet we
-                        // only bundle packets that are already immediately queued.
+                        break;
+                    }
+                    if packet.len() > u16::MAX as usize {
+                        crate::common::errors::log_warning(format!(
+                            "SlowDNS dropped oversized KCP packet: {} bytes",
+                            packet.len()
+                        ));
                         continue;
                     }
+                    payload.extend_from_slice(&(packet.len() as u16).to_be_bytes());
+                    payload.extend_from_slice(&packet);
+                    // As in the Go implementation, after the first packet we
+                    // only bundle packets that are already immediately queued.
+                    continue;
+                }
 
-                    if !payload.is_empty() || tokio::time::Instant::now() >= deadline {
+                if !payload.is_empty() || tokio::time::Instant::now() >= deadline {
+                    break;
+                }
+
+                // While waiting for the first downstream packet, an incoming
+                // DNS poll from the same or another client forces this query
+                // to be answered empty instead of blocking the whole response
+                // loop for the full one-second delay.
+                tokio::select! {
+                    _ = notified => {},
+                    _ = tokio::time::sleep_until(deadline) => break,
+                    incoming = records.recv() => {
+                        next_record = incoming;
                         break;
                     }
-
-                    // While waiting for the first downstream packet, an incoming
-                    // DNS poll from the same or another client forces this query
-                    // to be answered empty instead of blocking the whole response
-                    // loop for the full one-second delay.
-                    tokio::select! {
-                        _ = notified => {},
-                        _ = tokio::time::sleep_until(deadline) => break,
-                        incoming = records.recv() => {
-                            next_record = incoming;
-                            break;
-                        }
-                    }
-                    if next_record.is_some() {
-                        break;
-                    }
+                }
+                if next_record.is_some() {
+                    break;
                 }
             }
         }

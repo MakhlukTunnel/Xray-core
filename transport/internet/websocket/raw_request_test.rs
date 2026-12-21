@@ -174,7 +174,7 @@ async fn independent_go_websocket_raw_request_frames() {
         let certificate = dir.join("cert.pem");
         let key = dir.join("key.pem");
         std::fs::write(&certificate, cert.cert.pem()).unwrap();
-        std::fs::write(&key, cert.key_pair.serialize_pem()).unwrap();
+        std::fs::write(&key, cert.signing_key.serialize_pem()).unwrap();
         for tls in [false, true] {
             for enhanced in [false, true] {
                 for ed in [false, true] {

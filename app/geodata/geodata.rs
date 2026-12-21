@@ -35,13 +35,7 @@ impl Instance {
     /// Go New(ctx, config): the dispatcher feature is required only
     /// when assets are configured.
     pub fn new(config: &Config, dispatcher: Option<Arc<dyn Dispatcher>>) -> Result<Arc<Self>> {
-        Self::with_parts(
-            config,
-            dispatcher,
-            Arc::new(|file| resolve_asset(file)),
-            None,
-            None,
-        )
+        Self::with_parts(config, dispatcher, Arc::new(resolve_asset), None, None)
     }
 
     pub(crate) fn with_parts(

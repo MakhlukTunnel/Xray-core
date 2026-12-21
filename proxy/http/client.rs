@@ -1149,7 +1149,7 @@ mod tests {
         let tls_server = Arc::new(
             TlsServer::from_pem(
                 cert_pem.as_bytes(),
-                cert.key_pair.serialize_pem().as_bytes(),
+                cert.signing_key.serialize_pem().as_bytes(),
                 vec![b"h2".to_vec()],
             )
             .unwrap(),
@@ -1285,7 +1285,7 @@ mod tests {
         let tls_server = Arc::new(
             TlsServer::from_pem(
                 cert_pem.as_bytes(),
-                cert.key_pair.serialize_pem().as_bytes(),
+                cert.signing_key.serialize_pem().as_bytes(),
                 vec![b"h2".to_vec()],
             )
             .unwrap(),
@@ -1355,7 +1355,7 @@ mod tests {
         let tls_server = Arc::new(
             TlsServer::from_pem(
                 cert_pem.as_bytes(),
-                cert.key_pair.serialize_pem().as_bytes(),
+                cert.signing_key.serialize_pem().as_bytes(),
                 vec![b"h2".to_vec()],
             )
             .unwrap(),

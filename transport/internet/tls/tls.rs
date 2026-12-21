@@ -1251,7 +1251,7 @@ impl TlsClient {
             let groups: Vec<u16> = preferences
                 .iter()
                 .copied()
-                .filter(|id| tls13 || !matches!(id, 0x11eb | 0x11ec | 0x11ed))
+                .filter(|id| tls13 || !matches!(id, 0x11eb..=0x11ed))
                 .collect();
             for ext in &mut profile.extensions {
                 match ext {
@@ -1291,13 +1291,13 @@ impl TlsClient {
         min_version: &str,
         max_version: &str,
     ) -> Self {
-        if !server_keys.is_empty() {
-            if let Err(err) = super::ech::convert_to_ech_keys(server_keys) {
-                crate::common::errors::log_error(format!(
-                    "transport/internet/tls: Failed to unmarshal ECHKeySetList: {err}"
-                ));
-                return self;
-            }
+        if !server_keys.is_empty()
+            && let Err(err) = super::ech::convert_to_ech_keys(server_keys)
+        {
+            crate::common::errors::log_error(format!(
+                "transport/internet/tls: Failed to unmarshal ECHKeySetList: {err}"
+            ));
+            return self;
         }
         let name = self.fingerprint.trim().to_ascii_lowercase();
         if name == "unsafe" {
@@ -1510,30 +1510,31 @@ impl TlsClient {
         // Only the native `unsafe` client keeps version bounds
         // (copyConfig drops them for uTLS); shape its hello to
         // the bound like Go's makeClientHello.
-        if fingerprint.eq_ignore_ascii_case("unsafe") && versions.len() == 1 {
-            if let Some(profile) = &mut profile {
-                use rustls::client::UtlsExtension;
-                if versions[0].version == rustls::ProtocolVersion::TLSv1_2 {
-                    profile
-                        .hello
-                        .ciphers
-                        .retain(|c| !(0x1301..=0x1303).contains(c));
-                    profile.hello.extensions.retain(|ext| {
-                        !matches!(
-                            ext,
-                            UtlsExtension::Versions(_) | UtlsExtension::KeyShares(_)
-                        ) && !matches!(ext, UtlsExtension::Raw(0x002d, _))
-                    });
-                    profile.tls13 = false;
-                } else {
-                    profile
-                        .hello
-                        .ciphers
-                        .retain(|c| (0x1301..=0x1303).contains(c));
-                    for ext in &mut profile.hello.extensions {
-                        if let UtlsExtension::Versions(offered) = ext {
-                            *offered = vec![0x0304];
-                        }
+        if fingerprint.eq_ignore_ascii_case("unsafe")
+            && versions.len() == 1
+            && let Some(profile) = &mut profile
+        {
+            use rustls::client::UtlsExtension;
+            if versions[0].version == rustls::ProtocolVersion::TLSv1_2 {
+                profile
+                    .hello
+                    .ciphers
+                    .retain(|c| !(0x1301..=0x1303).contains(c));
+                profile.hello.extensions.retain(|ext| {
+                    !matches!(
+                        ext,
+                        UtlsExtension::Versions(_) | UtlsExtension::KeyShares(_)
+                    ) && !matches!(ext, UtlsExtension::Raw(0x002d, _))
+                });
+                profile.tls13 = false;
+            } else {
+                profile
+                    .hello
+                    .ciphers
+                    .retain(|c| (0x1301..=0x1303).contains(c));
+                for ext in &mut profile.hello.extensions {
+                    if let UtlsExtension::Versions(offered) = ext {
+                        *offered = vec![0x0304];
                     }
                 }
             }
@@ -1644,14 +1645,14 @@ impl TlsClient {
         let mut connect_error = fingerprint_connect_error(fingerprint);
         if matches!(name.as_str(), "unsafe" | "hellogolang") || profile.is_none() {
             connect_error = Some("REALITY: failed to get fingerprint".to_string());
-        } else if let Some(profile) = &profile {
-            if !profile.tls13 {
-                let (client, version) =
-                    super::fingerprint::client_version(&name).unwrap_or(("Randomized", "0"));
-                connect_error = Some(format!(
-                    "Current fingerprint {client} {version} does not support TLS 1.3, REALITY handshake cannot establish."
-                ));
-            }
+        } else if let Some(profile) = &profile
+            && !profile.tls13
+        {
+            let (client, version) =
+                super::fingerprint::client_version(&name).unwrap_or(("Randomized", "0"));
+            connect_error = Some(format!(
+                "Current fingerprint {client} {version} does not support TLS 1.3, REALITY handshake cannot establish."
+            ));
         }
         let mut config = ClientConfig::builder_with_provider(Arc::new(provider))
             .with_protocol_versions(rustls::DEFAULT_VERSIONS)
@@ -1983,7 +1984,7 @@ fn verify_real_certificate(
     )
     .map_err(|error| match error {
         RustlsError::InvalidCertificate(rustls::CertificateError::Expired) => {
-            format!("certificate has expired or is not yet valid")
+            "certificate has expired or is not yet valid".to_string()
         }
         RustlsError::InvalidCertificate(rustls::CertificateError::UnknownIssuer) => {
             "certificate signed by unknown authority".to_string()

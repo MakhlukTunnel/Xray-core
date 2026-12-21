@@ -1003,7 +1003,7 @@ pub(crate) fn validate_dest_server_hello(record: &[u8]) -> bool {
     }
     vers == 0x0303
         && supported_version == 0x0304
-        && matches!(cipher, 0x1301 | 0x1302 | 0x1303)
+        && matches!(cipher, 0x1301..=0x1303)
         && ((share_group == 0x001d && share_len == 32)
             || (share_group == 0x11ec && share_len == 1088 + 32))
 }
@@ -1148,7 +1148,7 @@ impl RealityServer {
         // MaxTimeDiff = time.Duration(c.MaxTimeDiff) * Millisecond).
         let max_time_diff_sec = match config.max_time_diff {
             Some(0) | None => 60,
-            Some(ms) => ((ms + 999) / 1000).max(1) as u32,
+            Some(ms) => ms.div_ceil(1000).max(1) as u32,
         };
         // Go infra/conf: mldsa65Seed must differ from privateKey
         // and decode (RawURLEncoding) to exactly 32 bytes.

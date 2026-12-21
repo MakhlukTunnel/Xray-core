@@ -1755,10 +1755,7 @@ pub(crate) fn outbound_with_policy(
                         ),
                         _ => return Err(unsupported("sender via address")),
                     };
-                    crate::features::outbound::SendThrough::ViaCidr(
-                        ip,
-                        sender.via_cidr.clone(),
-                    )
+                    crate::features::outbound::SendThrough::ViaCidr(ip, sender.via_cidr.clone())
                 }
                 _ => return Err(unsupported("sender via address")),
             }),
@@ -2317,16 +2314,14 @@ pub(crate) fn outbound_with_policy(
                     ));
                 }
                 let sniffing = match reverse.sniffing.as_ref().filter(|s| s.enabled) {
-                    Some(sniffing) => {
-                        Some(crate::app::proxyman::config::build_sniffing_request(
-                            true,
-                            sniffing.destination_override.clone(),
-                            &sniffing.domains_excluded,
-                            &sniffing.ips_excluded,
-                            sniffing.metadata_only,
-                            sniffing.route_only,
-                        )?)
-                    }
+                    Some(sniffing) => Some(crate::app::proxyman::config::build_sniffing_request(
+                        true,
+                        sniffing.destination_override.clone(),
+                        &sniffing.domains_excluded,
+                        &sniffing.ips_excluded,
+                        sniffing.metadata_only,
+                        sniffing.route_only,
+                    )?),
                     None => None,
                 };
                 client = client.with_reverse(crate::proxy::vless::outbound::ReverseConfig {
@@ -2427,11 +2422,7 @@ pub(crate) fn outbound_with_policy(
                 decode(proxy, proxy.type_name())?;
             // Go loopback init: BuildSniffingRequest only when
             // enabled.
-            let sniffing = sniffing_request(
-                settings
-                    .sniffing
-                    .filter(|sniffing| sniffing.enabled),
-            )?;
+            let sniffing = sniffing_request(settings.sniffing.filter(|sniffing| sniffing.enabled))?;
             Arc::new(crate::proxy::loopback::LoopbackOutbound::new(
                 &config.tag,
                 settings.inbound_tag,

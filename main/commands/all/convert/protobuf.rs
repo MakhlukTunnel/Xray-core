@@ -1190,9 +1190,7 @@ fn split_early_data(path: &str) -> (String, u32) {
     (path.to_owned(), 0)
 }
 
-fn sniffing_pb(
-    value: &Option<Value>,
-) -> Result<Option<wire::app::proxyman::SniffingConfig>> {
+fn sniffing_pb(value: &Option<Value>) -> Result<Option<wire::app::proxyman::SniffingConfig>> {
     // Go SniffingConfig.Build: destOverride normalized, excluded
     // lists parsed as geodata rules (bare domain = keyword).
     let Some(value) = value.as_ref().filter(|v| !v.is_null()) else {

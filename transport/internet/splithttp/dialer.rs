@@ -191,14 +191,14 @@ impl SplitHttpDialer {
                             if !splitting.load(std::sync::atomic::Ordering::SeqCst) {
                                 break;
                             }
-                            if interval.from > 0 {
-                                if let Some(last) = last {
-                                    let deadline = last
-                                        + std::time::Duration::from_millis(
-                                            interval.rand().max(0) as u64
-                                        );
-                                    tokio::time::sleep_until(deadline).await;
-                                }
+                            if interval.from > 0
+                                && let Some(last) = last
+                            {
+                                let deadline = last
+                                    + std::time::Duration::from_millis(
+                                        interval.rand().max(0) as u64
+                                    );
+                                tokio::time::sleep_until(deadline).await;
                             }
                             last = Some(tokio::time::Instant::now());
                             let sequence = seq.to_string();

@@ -210,7 +210,7 @@ pub async fn run() -> Result<()> {
                         .map(|value| value.to_string_lossy())
                         .collect::<Vec<_>>()
                         .join(" ");
-                    eprint!("xray help {rest}: unknown help topic. Run 'xray help {topic}'.\n");
+                    eprintln!("xray help {rest}: unknown help topic. Run 'xray help {topic}'.");
                     exit_with(2);
                 }
                 _ if KNOWN_COMMANDS.contains(&topic.as_str()) => {
@@ -223,7 +223,7 @@ pub async fn run() -> Result<()> {
                         .map(|value| value.to_string_lossy())
                         .collect::<Vec<_>>()
                         .join(" ");
-                    eprint!("xray help {rest}: unknown help topic. Run 'xray help'.\n");
+                    eprintln!("xray help {rest}: unknown help topic. Run 'xray help'.");
                     exit_with(2);
                 }
             }

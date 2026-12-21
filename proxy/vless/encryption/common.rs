@@ -4,7 +4,10 @@ use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce as AesNonce};
-use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
+use chacha20poly1305::{
+    ChaCha20Poly1305, Nonce as ChaChaNonce,
+    aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit, Payload as ChaChaPayload},
+};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -125,7 +128,13 @@ impl AeadConn {
                 .encrypt(AesNonce::from_slice(&nonce), payload)
                 .expect("AEAD seal cannot fail for in-memory buffers"),
             Cipher::ChaCha(c) => c
-                .encrypt(ChaChaNonce::from_slice(&nonce), payload)
+                .encrypt(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    ChaChaPayload {
+                        msg: plaintext,
+                        aad,
+                    },
+                )
                 .expect("AEAD seal cannot fail for in-memory buffers"),
         }
     }
@@ -144,7 +153,15 @@ impl AeadConn {
         };
         let result = match &self.cipher {
             Cipher::Aes(c) => c.decrypt(AesNonce::from_slice(&nonce), payload),
-            Cipher::ChaCha(c) => c.decrypt(ChaChaNonce::from_slice(&nonce), payload),
+            Cipher::ChaCha(c) => c
+                .decrypt(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    ChaChaPayload {
+                        msg: ciphertext,
+                        aad,
+                    },
+                )
+                .map_err(|_| aes_gcm::aead::Error),
         };
         // Go cipher.AEAD.Open error text.
         result.map_err(|_| Error::Crypto("cipher: message authentication failed".into()))
@@ -535,7 +552,7 @@ impl AsyncWrite for CommonConn {
         let mut frame = vec![0u8; 5 + chunk.len() + 16];
         encode_header(&mut frame, chunk.len() + 16);
         let max = self.aead.nonce == MAX_NONCE;
-        let sealed = self.aead.seal(None, chunk, &frame[..5].to_vec());
+        let sealed = self.aead.seal(None, chunk, &frame[..5]);
         frame[5..].copy_from_slice(&sealed);
         if max {
             self.aead = AeadConn::new(&frame, &self.united_key, self.use_aes);

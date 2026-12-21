@@ -71,7 +71,12 @@ pub fn parse_random_ip(addr: IpAddr, prefix: &str) -> IpAddr {
                 return addr;
             }
             let host_bits = 32 - prefix;
-            let network = u32::from(ip) & if prefix == 0 { 0 } else { u32::MAX << host_bits };
+            let network = u32::from(ip)
+                & if prefix == 0 {
+                    0
+                } else {
+                    u32::MAX << host_bits
+                };
             let offset = if host_bits == 0 {
                 0
             } else {
@@ -84,7 +89,12 @@ pub fn parse_random_ip(addr: IpAddr, prefix: &str) -> IpAddr {
                 return addr;
             }
             let host_bits = 128 - prefix;
-            let network = u128::from(ip) & if prefix == 0 { 0 } else { u128::MAX << host_bits };
+            let network = u128::from(ip)
+                & if prefix == 0 {
+                    0
+                } else {
+                    u128::MAX << host_bits
+                };
             let offset = if host_bits == 0 {
                 0
             } else {

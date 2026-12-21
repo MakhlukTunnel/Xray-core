@@ -38,11 +38,11 @@ impl HeaderTemplate {
                 before = before.trim_start_matches(is_go_space);
             }
             let mut action = &rest[open + 2..];
-            if let Some(trimmed) = action.strip_prefix('-') {
-                if trimmed.starts_with(is_go_space) {
-                    before = before.trim_end_matches(is_go_space);
-                    action = trimmed;
-                }
+            if let Some(trimmed) = action.strip_prefix('-')
+                && trimmed.starts_with(is_go_space)
+            {
+                before = before.trim_end_matches(is_go_space);
+                action = trimmed;
             }
             push_text(&mut parts, before);
             let (body, after, trims) = split_action(action)?;
@@ -78,7 +78,7 @@ impl HeaderTemplate {
                     };
                     match field {
                         Field::Destination => {
-                            value.push_str(&network_prefix(network));
+                            value.push_str(network_prefix(network));
                             value.push_str(&address);
                             value.push(':');
                             value.push_str(&port.to_string());
@@ -137,10 +137,10 @@ fn split_action(action: &str) -> Result<(&str, &str, bool), ()> {
         .ok_or(())?;
     let body = &action[..close];
     let after = &action[close + 2..];
-    if let Some(trimmed) = body.strip_suffix('-') {
-        if trimmed.ends_with(is_go_space) {
-            return Ok((trimmed, after, true));
-        }
+    if let Some(trimmed) = body.strip_suffix('-')
+        && trimmed.ends_with(is_go_space)
+    {
+        return Ok((trimmed, after, true));
     }
     Ok((body, after, false))
 }

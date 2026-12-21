@@ -61,16 +61,15 @@ impl SystemListener {
         addr: SocketAddr,
         sockopt: Option<&SocketOptions>,
     ) -> Result<TcpListener> {
-        if let Some(opts) = sockopt {
-            if opts
+        if let Some(opts) = sockopt
+            && opts
                 .tcp_keep_alive_idle
                 .wrapping_mul(opts.tcp_keep_alive_interval)
                 < 0
-            {
-                return Err(Error::Config(
-                    "invalid TcpKeepAliveIdle or TcpKeepAliveInterval value".into(),
-                ));
-            }
+        {
+            return Err(Error::Config(
+                "invalid TcpKeepAliveIdle or TcpKeepAliveInterval value".into(),
+            ));
         }
         let domain = if addr.is_ipv6() {
             socket2::Domain::IPV6
@@ -81,17 +80,16 @@ impl SystemListener {
             socket2::Socket::new(domain, socket2::Type::STREAM, Some(socket2::Protocol::TCP))
                 .map_err(Error::Io)?;
         let _ = socket.set_reuse_address(true);
-        if let Some(opts) = sockopt {
-            if let Err(error) =
+        if let Some(opts) = sockopt
+            && let Err(error) =
                 crate::transport::internet::sockopt_linux::apply_inbound_socket_options(
                     &addr, &socket, opts,
                 )
-            {
-                crate::common::errors::log_info_inner(
-                    &error,
-                    "failed to apply socket options to incoming connection",
-                );
-            }
+        {
+            crate::common::errors::log_info_inner(
+                &error,
+                "failed to apply socket options to incoming connection",
+            );
         }
         set_reuse_port(&socket);
         socket
@@ -114,17 +112,16 @@ impl SystemListener {
         };
         let socket =
             socket2::Socket::new(domain, socket2::Type::DGRAM, Some(socket2::Protocol::UDP))?;
-        if let Some(opts) = sockopt {
-            if let Err(error) =
+        if let Some(opts) = sockopt
+            && let Err(error) =
                 crate::transport::internet::sockopt_linux::apply_inbound_socket_options(
                     &addr, &socket, opts,
                 )
-            {
-                crate::common::errors::log_info_inner(
-                    &error,
-                    "failed to apply socket options to incoming connection",
-                );
-            }
+        {
+            crate::common::errors::log_info_inner(
+                &error,
+                "failed to apply socket options to incoming connection",
+            );
         }
         set_reuse_port(&socket);
         socket

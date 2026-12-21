@@ -202,19 +202,18 @@ fn lua_log_severity() {
         .into_iter()
         .filter(|severity| severity.number() <= level.number())
         .collect();
-        let script = format!(
-            r##"
+        let script = r##"
 local log = require("xray.log")
 local calls = 0
-local value = setmetatable({{}}, {{
+local value = setmetatable({}, {
     __tostring = function() calls = calls + 1; return "message" end
-}})
-for _, write in ipairs({{log.Error, log.Warning, log.Info, log.Debug}}) do
+})
+for _, write in ipairs({log.Error, log.Warning, log.Info, log.Debug}) do
     assert(select("#", write(value)) == 0)
 end
 return calls
-"##,
-        );
+"##
+        .to_string();
         let mut last = Vec::new();
         let mut passed = false;
         for _ in 0..20 {

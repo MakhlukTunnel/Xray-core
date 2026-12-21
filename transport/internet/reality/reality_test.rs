@@ -202,10 +202,7 @@ mod tests {
             <[u8; 32]>::try_from(seed.as_slice()).unwrap(),
         ));
         let encode = |bytes: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
-        (
-            encode(&seed),
-            encode(&key.verifying_key().encode().to_vec()),
-        )
+        (encode(&seed), encode(&key.verifying_key().encode()))
     }
 
     #[tokio::test]
@@ -222,8 +219,7 @@ mod tests {
             let key = SigningKey::<MlDsa65>::from_seed(&Seed::from(
                 <[u8; 32]>::try_from(seed.as_slice()).unwrap(),
             ));
-            base64::engine::general_purpose::URL_SAFE_NO_PAD
-                .encode(key.verifying_key().encode().to_vec())
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.verifying_key().encode())
         };
         for (verify_key, should_pass) in [(verify, true), (wrong_verify, false)] {
             let server_secret = StaticSecret::random_from_rng(rand::thread_rng());

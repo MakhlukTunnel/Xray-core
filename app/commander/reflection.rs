@@ -199,7 +199,7 @@ fn file_symbols(file: &[u8]) -> Vec<String> {
         match number {
             2 => package = text(bytes),
             // message_type=4, enum_type=5, service=6
-            4 | 5 | 6 => top.push((number, bytes)),
+            4..=6 => top.push((number, bytes)),
             _ => {}
         }
     }
@@ -211,7 +211,7 @@ fn file_symbols(file: &[u8]) -> Vec<String> {
                 1 => name = text(bytes),
                 // nested_type=3, enum_type=4 (DescriptorProto),
                 // method=2 (ServiceDescriptorProto)
-                2 | 3 | 4 => nested.push((number, bytes)),
+                2..=4 => nested.push((number, bytes)),
                 _ => {}
             }
         }

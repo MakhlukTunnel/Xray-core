@@ -824,7 +824,7 @@ pub(crate) fn build_optional_tls(
         .clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| addr.to_string());
-    let alpn = resolve_alpn(&ss.effective_network(), cfg.alpn.clone());
+    let alpn = resolve_alpn(ss.effective_network(), cfg.alpn.clone());
     let websocket_alpn = matches!(
         ss.effective_network().to_ascii_lowercase().as_str(),
         "ws" | "websocket" | "httpupgrade" | "tcp" | "raw"
@@ -1128,8 +1128,7 @@ fn parse_sniffing(
         &str_list("domainsExcluded"),
         None,
     )?;
-    let ips =
-        crate::common::geodata::rule_parser::parse_ip_rules(&str_list("ipsExcluded"), None)?;
+    let ips = crate::common::geodata::rule_parser::parse_ip_rules(&str_list("ipsExcluded"), None)?;
     Ok(Some(crate::app::proxyman::config::build_sniffing_request(
         enabled,
         protocols,
@@ -1138,7 +1137,9 @@ fn parse_sniffing(
         v.get("metadataOnly")
             .and_then(|b| b.as_bool())
             .unwrap_or(false),
-        v.get("routeOnly").and_then(|b| b.as_bool()).unwrap_or(false),
+        v.get("routeOnly")
+            .and_then(|b| b.as_bool())
+            .unwrap_or(false),
     )?))
 }
 fn parse_client_uuids(clients: &[UserConfig]) -> Result<Vec<Uuid>> {
@@ -1189,10 +1190,7 @@ pub struct BuiltConfig {
 impl Config {
     fn validate_excluded_features(&self) -> Result<()> {
         fn is_excluded_proxy(protocol: &str) -> bool {
-            let normalized = protocol
-                .to_ascii_lowercase()
-                .replace('-', "")
-                .replace('_', "");
+            let normalized = protocol.to_ascii_lowercase().replace(['-', '_'], "");
             matches!(
                 normalized.as_str(),
                 "wireguard" | "shadowsocks2022" | "ss2022"
@@ -1404,13 +1402,13 @@ impl Config {
                     other => other,
                 })?;
             }
-            if stream.effective_network().eq_ignore_ascii_case("masque") {
-                if !protocol.eq_ignore_ascii_case("masque") {
-                    return Err(Error::Config(format!(
-                        "the masque transport can only be used by the masque {}",
-                        if is_outbound { "outbound" } else { "inbound" }
-                    )));
-                }
+            if stream.effective_network().eq_ignore_ascii_case("masque")
+                && !protocol.eq_ignore_ascii_case("masque")
+            {
+                return Err(Error::Config(format!(
+                    "the masque transport can only be used by the masque {}",
+                    if is_outbound { "outbound" } else { "inbound" }
+                )));
             }
             // Go builds method settings at config time; invalid
             // values fail startup there.
@@ -1657,48 +1655,46 @@ impl Config {
                     out_cfg.protocol.to_lowercase().as_str(),
                     "freedom" | "direct"
                 )
+                && let Some(stream) = &out_cfg.stream_settings
             {
-                if let Some(stream) = &out_cfg.stream_settings {
-                    let supports_http_upgrade = matches!(
-                        out_cfg.protocol.to_ascii_lowercase().as_str(),
-                        "vmess" | "vless" | "trojan" | "shadowsocks" | "socks" | "socks5" | "http"
-                    );
-                    let network = stream.effective_network().to_ascii_lowercase();
-                    let ws =
-                        supports_http_upgrade && matches!(network.as_str(), "ws" | "websocket");
-                    let upgrade = supports_http_upgrade && network == "httpupgrade";
-                    if (stream.ws_settings.is_some() && !ws)
-                        || (stream.httpupgrade_settings.is_some() && !upgrade)
-                        || stream.grpc_settings.is_some()
-                        || stream.xhttp_settings.is_some()
-                        || stream.slowdns_settings.is_some()
-                        || stream.httpcustom_settings.is_some()
-                        || stream.reality_settings.is_some()
-                    {
-                        return Err(Error::Unsupported(
-                            "dialerProxy with additional transport settings".into(),
-                        ));
+                let supports_http_upgrade = matches!(
+                    out_cfg.protocol.to_ascii_lowercase().as_str(),
+                    "vmess" | "vless" | "trojan" | "shadowsocks" | "socks" | "socks5" | "http"
+                );
+                let network = stream.effective_network().to_ascii_lowercase();
+                let ws = supports_http_upgrade && matches!(network.as_str(), "ws" | "websocket");
+                let upgrade = supports_http_upgrade && network == "httpupgrade";
+                if (stream.ws_settings.is_some() && !ws)
+                    || (stream.httpupgrade_settings.is_some() && !upgrade)
+                    || stream.grpc_settings.is_some()
+                    || stream.xhttp_settings.is_some()
+                    || stream.slowdns_settings.is_some()
+                    || stream.httpcustom_settings.is_some()
+                    || stream.reality_settings.is_some()
+                {
+                    return Err(Error::Unsupported(
+                        "dialerProxy with additional transport settings".into(),
+                    ));
+                }
+                if !(matches!(network.as_str(), "" | "tcp" | "raw") || ws || upgrade)
+                    || !match stream.security.as_deref().unwrap_or("none") {
+                        "" | "none" => true,
+                        "tls" => matches!(
+                            out_cfg.protocol.to_lowercase().as_str(),
+                            "vmess"
+                                | "vless"
+                                | "trojan"
+                                | "shadowsocks"
+                                | "socks"
+                                | "socks5"
+                                | "http"
+                        ),
+                        _ => false,
                     }
-                    if !(matches!(network.as_str(), "" | "tcp" | "raw") || ws || upgrade)
-                        || !match stream.security.as_deref().unwrap_or("none") {
-                            "" | "none" => true,
-                            "tls" => matches!(
-                                out_cfg.protocol.to_lowercase().as_str(),
-                                "vmess"
-                                    | "vless"
-                                    | "trojan"
-                                    | "shadowsocks"
-                                    | "socks"
-                                    | "socks5"
-                                    | "http"
-                            ),
-                            _ => false,
-                        }
-                    {
-                        return Err(Error::Unsupported(
-                            "dialerProxy with unsupported transport/security".into(),
-                        ));
-                    }
+                {
+                    return Err(Error::Unsupported(
+                        "dialerProxy with unsupported transport/security".into(),
+                    ));
                 }
             }
             let carrier = build_stream_carrier(out_cfg.stream_settings.as_ref())?;
@@ -1801,7 +1797,7 @@ impl Config {
                     let settings = super::ssh::build_outbound_settings(out_cfg.settings)?;
                     if let Some(stream) = &out_cfg.stream_settings {
                         super::ssh::validate_outbound_stream(
-                            &stream.effective_network(),
+                            stream.effective_network(),
                             stream.security.as_deref(),
                         )?;
                     }
@@ -2315,8 +2311,7 @@ impl Config {
                     in_cfg
                         .stream_settings
                         .as_ref()
-                        .map(|stream| stream.effective_network())
-                        .as_deref(),
+                        .map(|stream| stream.effective_network()),
                     in_cfg
                         .stream_settings
                         .as_ref()
@@ -2330,8 +2325,7 @@ impl Config {
                     in_cfg
                         .stream_settings
                         .as_ref()
-                        .map(|stream| stream.effective_network())
-                        .as_deref(),
+                        .map(|stream| stream.effective_network()),
                     in_cfg
                         .stream_settings
                         .as_ref()
@@ -2346,8 +2340,7 @@ impl Config {
                     in_cfg
                         .stream_settings
                         .as_ref()
-                        .map(|stream| stream.effective_network())
-                        .as_deref(),
+                        .map(|stream| stream.effective_network()),
                     in_cfg
                         .stream_settings
                         .as_ref()

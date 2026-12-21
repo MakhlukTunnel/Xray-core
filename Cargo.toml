@@ -188,6 +188,27 @@ rust_2024_compatibility = { level = "deny", priority = -1 }
 all = { level = "deny", priority = -1 }
 module_inception = "allow"
 type_complexity = "allow"
+# The port mirrors Go structure and call shapes; these lints would force
+# restructuring away from the reference layout (large config enums,
+# Go-shaped constructor argument lists, index loops over packet buffers,
+# test child processes reaped by the harness). Everything else stays deny.
+await_holding_lock = "allow"
+chunks_exact_to_as_chunks = "allow"
+doc_lazy_continuation = "allow"
+enum_variant_names = "allow"
+field_reassign_with_default = "allow"
+large_enum_variant = "allow"
+manual_checked_ops = "allow"
+manual_clamp = "allow"
+map_identity = "allow"
+match_like_matches_macro = "allow"
+needless_range_loop = "allow"
+needless_update = "allow"
+never_loop = "allow"
+new_ret_no_self = "allow"
+too_many_arguments = "allow"
+while_let_loop = "allow"
+zombie_processes = "allow"
 
 [dev-dependencies]
 tokio = { version = "1.40", default-features = false, features = ["test-util"] }

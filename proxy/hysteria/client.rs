@@ -99,16 +99,16 @@ impl UDPWriter {
             address: addr,
             data: data.to_vec(),
         };
-        if let Some(max) = self.conn.max_datagram_size() {
-            if msg.size() > max {
-                // Go reacts to DatagramTooLargeError by
-                // fragmenting with a random packet ID.
-                msg.packet_id = rand::thread_rng().gen_range(1..=0xFFFF);
-                for frag in frag_udp_message(&msg, max) {
-                    self.send_message(&frag)?;
-                }
-                return Ok(());
+        if let Some(max) = self.conn.max_datagram_size()
+            && msg.size() > max
+        {
+            // Go reacts to DatagramTooLargeError by
+            // fragmenting with a random packet ID.
+            msg.packet_id = rand::thread_rng().gen_range(1..=0xFFFF);
+            for frag in frag_udp_message(&msg, max) {
+                self.send_message(&frag)?;
             }
+            return Ok(());
         }
         self.send_message(&msg)
     }
@@ -367,10 +367,10 @@ impl HysteriaClient {
     }
     async fn client(&self) -> Result<Arc<TransportClient>> {
         let mut cached = self.cached.lock().await;
-        if let Some(client) = cached.as_ref() {
-            if !client.is_closed() {
-                return Ok(client.clone());
-            }
+        if let Some(client) = cached.as_ref()
+            && !client.is_closed()
+        {
+            return Ok(client.clone());
         }
         let client = dial(&self.server, &self.settings).await?;
         *cached = Some(client.clone());

@@ -457,10 +457,10 @@ async fn filter_interop_go() {
         let echo = tokio::spawn(async move {
             let mut buf = [0u8; 64];
             let (n, src, err) = conn.read_from(&mut buf).await;
-            if err.is_none() {
-                if let Some(src) = src {
-                    let _ = conn.write_to(&buf[..n], src).await;
-                }
+            if err.is_none()
+                && let Some(src) = src
+            {
+                let _ = conn.write_to(&buf[..n], src).await;
             }
         });
         let out = tokio::task::spawn_blocking(move || {

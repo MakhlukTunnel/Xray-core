@@ -257,10 +257,10 @@ impl GrpcListener {
                         // A failed connection is logged by the
                         // carrier error path, not surfaced as an
                         // accept failure (Go Serve just ends).
-                        if let Ok(pair) = item {
-                            if tx.send(Ok(pair)).await.is_err() {
-                                return;
-                            }
+                        if let Ok(pair) = item
+                            && tx.send(Ok(pair)).await.is_err()
+                        {
+                            return;
                         }
                     }
                 });

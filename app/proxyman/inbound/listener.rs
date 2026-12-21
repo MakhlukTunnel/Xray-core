@@ -84,7 +84,7 @@ async fn accept_proxy_protocol(
     conn.proxy_header().await?;
     let remote = conn.remote_addr().unwrap_or(remote);
     let local = conn.local_addr().unwrap_or(local);
-    let (stream, leftover) = conn.into_ready_parts().ok_or_else(|| Error::Closed)?;
+    let (stream, leftover) = conn.into_ready_parts().ok_or(Error::Closed)?;
     let stream: BoxStream = if leftover.is_empty() {
         stream
     } else {
@@ -455,9 +455,8 @@ impl ListeningInbound {
                             // outbound dialing. Preserve receive order so the
                             // first authenticated packet owns the source ray.
                             let result = crate::common::ctx::scope_session_id(session_id, handler.handle_datagram_with_destination(payload, remote, original, reply_socket.clone(), packet_dispatcher.clone())).await;
-                            if let Err(error) = result {
-                                if !matches!(error, Error::Closed) { log_connection_ends(error); }
-                            }
+                            if let Err(error) = result
+                                && !matches!(error, Error::Closed) { log_connection_ends(error); }
                         }
                     }
                 }

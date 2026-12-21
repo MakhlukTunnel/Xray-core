@@ -69,7 +69,7 @@ impl Server {
                 .as_ref()
                 .map_or_else(String::new, |u| u.account.password.clone()),
             validator: Some(Arc::new(validator)),
-            udp_enabled: config.network.iter().any(|network| *network == 3),
+            udp_enabled: config.network.contains(&3),
             config: Some(config),
             udp_workers: Default::default(),
             udp_shutdown: Arc::new(std::sync::Mutex::new(CancellationToken::new())),

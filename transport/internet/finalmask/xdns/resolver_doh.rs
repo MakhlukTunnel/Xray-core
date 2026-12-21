@@ -30,7 +30,7 @@ struct DohConfig {
 fn parse_url(url: &str) -> Result<(String, u16, String)> {
     let rest = url
         .strip_prefix("https://")
-        .ok_or_else(|| Error::Message(format!("unsupported protocol scheme \"\"")))?;
+        .ok_or_else(|| Error::Message("unsupported protocol scheme \"\"".to_string()))?;
     let (authority, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
         None => (rest, "/"),

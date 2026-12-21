@@ -194,7 +194,7 @@ impl JsonSettings {
             ));
         }
         let mut key = [0; 32];
-        for (i, pair) in text.as_bytes().chunks_exact(2).enumerate() {
+        for (i, pair) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
         }
         let domain = self.domain.trim_end_matches('.').to_ascii_lowercase();
@@ -237,7 +237,7 @@ impl JsonSettings {
             ));
         }
         let mut key = [0u8; 32];
-        for (i, pair) in key_text.as_bytes().chunks_exact(2).enumerate() {
+        for (i, pair) in key_text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
         }
         let entries: Vec<&str> = match &self.resolver {

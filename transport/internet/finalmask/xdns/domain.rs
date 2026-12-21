@@ -179,7 +179,7 @@ impl Domain {
         }
         let total = encoded_len(cap);
         let mut len_max = name_len + 1 + total + total / label_limit;
-        if total % label_limit > 0 {
+        if !total.is_multiple_of(label_limit) {
             len_max += 1;
         }
         Ok(Self {

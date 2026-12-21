@@ -91,7 +91,7 @@ async fn dual_quic_lookup_shares_session_and_caches_each_family() {
     .with_no_client_auth()
     .with_single_cert(
         vec![cert.cert.der().clone()],
-        rustls::pki_types::PrivatePkcs8KeyDer::from(cert.key_pair.serialize_der()).into(),
+        rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der()).into(),
     )
     .unwrap();
     tls.alpn_protocols = vec![b"doq".to_vec()];

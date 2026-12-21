@@ -199,7 +199,9 @@ impl SendThroughHandler {
     }
 
     fn gateway(&self, session: &SessionContext) -> Option<std::net::IpAddr> {
-        self.active.then(|| self.send_through.gateway(session)).flatten()
+        self.active
+            .then(|| self.send_through.gateway(session))
+            .flatten()
     }
 }
 

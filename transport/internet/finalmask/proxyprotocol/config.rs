@@ -688,24 +688,22 @@ impl<S> ProxyConn<S> {
 
     /// Go `Conn.RemoteAddr` (header source for PROXY, else socket).
     pub fn remote_addr(&self) -> Option<SocketAddr> {
-        if let ProxyState::Ready { header, .. } = &self.state {
-            if !header.command.is_local() {
-                if let Some(addr) = header.source.as_ref().and_then(Addr::socket_addr) {
-                    return Some(addr);
-                }
-            }
+        if let ProxyState::Ready { header, .. } = &self.state
+            && !header.command.is_local()
+            && let Some(addr) = header.source.as_ref().and_then(Addr::socket_addr)
+        {
+            return Some(addr);
         }
         self.remote
     }
 
     /// Go `Conn.LocalAddr` (header destination for PROXY).
     pub fn local_addr(&self) -> Option<SocketAddr> {
-        if let ProxyState::Ready { header, .. } = &self.state {
-            if !header.command.is_local() {
-                if let Some(addr) = header.destination.as_ref().and_then(Addr::socket_addr) {
-                    return Some(addr);
-                }
-            }
+        if let ProxyState::Ready { header, .. } = &self.state
+            && !header.command.is_local()
+            && let Some(addr) = header.destination.as_ref().and_then(Addr::socket_addr)
+        {
+            return Some(addr);
         }
         self.local
     }

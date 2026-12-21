@@ -26,11 +26,11 @@ impl StateStore {
     pub fn get(&self, key: &str) -> Option<Vars> {
         let mut entries = self.entries.lock().unwrap();
         let entry = entries.get(key)?;
-        if let Some(expires_at) = entry.expires_at {
-            if Instant::now() > expires_at {
-                entries.remove(key);
-                return None;
-            }
+        if let Some(expires_at) = entry.expires_at
+            && Instant::now() > expires_at
+        {
+            entries.remove(key);
+            return None;
         }
         Some(clone_vars(&entry.vars))
     }

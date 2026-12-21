@@ -240,10 +240,10 @@ async fn drain_marker<R: tokio::io::AsyncRead + Unpin>(
     if !matches!(result, Ok(Ok(()))) && pending.len() >= 6 && MARKER.starts_with(pending) {
         return Err(Error::Protocol("incomplete enhanced marker".into()));
     }
-    if let Ok(Err(error)) = result {
-        if error.kind() != std::io::ErrorKind::UnexpectedEof || pending.is_empty() {
-            return Err(error.into());
-        }
+    if let Ok(Err(error)) = result
+        && (error.kind() != std::io::ErrorKind::UnexpectedEof || pending.is_empty())
+    {
+        return Err(error.into());
     }
     Ok(())
 }

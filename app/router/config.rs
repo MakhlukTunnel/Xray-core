@@ -215,7 +215,7 @@ impl CompiledCondition {
         self.domains.as_ref().is_none_or(|domains| {
             ctx.get_target_domain().is_some_and(|d| {
                 !d.is_empty()
-                    && domains.match_any(&crate::common::geodata::strmatcher::lowercase(&d))
+                    && domains.match_any(&crate::common::geodata::strmatcher::lowercase(d))
             })
         })
     }

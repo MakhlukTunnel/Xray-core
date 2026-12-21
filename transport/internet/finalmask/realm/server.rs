@@ -184,10 +184,10 @@ impl ServerInner {
             }
         }
         drop(rx);
-        if let Some(mapper) = &self.mapper {
-            if let Some(external) = mapper.external_addr() {
-                results = insert_addr(results, external);
-            }
+        if let Some(mapper) = &self.mapper
+            && let Some(external) = mapper.external_addr()
+        {
+            results = insert_addr(results, external);
         }
         sort_addr_strings(&mut results);
         results
@@ -202,25 +202,22 @@ impl ServerInner {
                     .map(|t| t.elapsed() > DEFAULT_STUN_CACHE_TTL)
                     .unwrap_or(true)
         };
-        if stale {
-            if let Ok(local) = self.socket.local_addr() {
+        if stale && let Ok(local) = self.socket.local_addr() {
+            let start = Instant::now();
+            let servers = resolve_stun_servers(local.ip(), &self.stun_servers, self.family).await;
+            crate::common::errors::log_debug(format!(
+                "[realm] update stun servers {servers:?} with {:?}",
+                start.elapsed()
+            ));
+            if !servers.is_empty() {
                 let start = Instant::now();
-                let servers =
-                    resolve_stun_servers(local.ip(), &self.stun_servers, self.family).await;
+                let locals = self.discover(&servers).await;
                 crate::common::errors::log_debug(format!(
-                    "[realm] update stun servers {servers:?} with {:?}",
+                    "[realm] update stun locals {locals:?} with {:?}",
                     start.elapsed()
                 ));
-                if !servers.is_empty() {
-                    let start = Instant::now();
-                    let locals = self.discover(&servers).await;
-                    crate::common::errors::log_debug(format!(
-                        "[realm] update stun locals {locals:?} with {:?}",
-                        start.elapsed()
-                    ));
-                    if !locals.is_empty() {
-                        *self.locals.lock().unwrap() = (locals, Some(Instant::now()));
-                    }
+                if !locals.is_empty() {
+                    *self.locals.lock().unwrap() = (locals, Some(Instant::now()));
                 }
             }
         }
@@ -269,11 +266,10 @@ impl ServerInner {
                 }
                 event = rx.recv() => {
                     let Some(event) = event else { break };
-                    if event.packet.packet_type == PunchPacketType::Hello {
-                        if let Ok(ack) = encode_punch_packet(PunchPacketType::Ack, &meta) {
+                    if event.packet.packet_type == PunchPacketType::Hello
+                        && let Ok(ack) = encode_punch_packet(PunchPacketType::Ack, &meta) {
                             let _ = self.socket.send_to(&ack, event.addr).await;
                         }
-                    }
                     crate::common::errors::log_debug(format!(
                         "[realm] punch {} SUCCESS {} with {:?}",
                         meta.nonce,

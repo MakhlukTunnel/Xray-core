@@ -20,13 +20,11 @@ pub fn cmd_wg() -> Command {
             let value = if matches!(args[i], "-i" | "--i") && i + 1 < args.len() {
                 i += 1;
                 Some(args[i])
-            } else if let Some(v) = args[i]
-                .strip_prefix("-i=")
-                .or_else(|| args[i].strip_prefix("--i="))
-            {
-                Some(v)
             } else {
-                None
+                args[i]
+                    .strip_prefix("-i=")
+                    .or_else(|| args[i].strip_prefix("--i="))
+                    .map(|v| v)
             };
             if let Some(value) = value
                 && !value.is_empty()

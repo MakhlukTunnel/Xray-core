@@ -97,17 +97,16 @@ impl TcpNameServer {
             self.client_ip,
             0,
         )
-        .map_err(|error| {
+        .inspect_err(|error| {
             batch.log_once("build", || {
                 log_error_inner(
-                    &error,
+                    error,
                     format!(
                         "failed to build dns query for {}",
                         super::dnscommon::fqdn(clean)
                     ),
                 )
             });
-            error
         })?;
         let dial: Result<BoxStream> = async {
             if let Some(routing) = &self.routing {
@@ -131,9 +130,8 @@ impl TcpNameServer {
             }
         }
         .await;
-        let mut stream: BoxStream = dial.map_err(|error| {
-            log_error_inner(&error, "failed to dial namesever");
-            error
+        let mut stream: BoxStream = dial.inspect_err(|error| {
+            log_error_inner(error, "failed to dial namesever");
         })?;
         pingora_timeout::timeout(self.timeout, async {
             stream
@@ -143,29 +141,25 @@ impl TcpNameServer {
         })
         .await
         .map_err(|_| Error::Timeout)?
-        .map_err(|error| {
-            log_error_inner(&error, "failed to send query");
-            error
+        .inspect_err(|error| {
+            log_error_inner(error, "failed to send query");
         })?;
         let mut resp_len_buf = [0u8; 2];
         pingora_timeout::timeout(self.timeout, stream.read_exact(&mut resp_len_buf))
             .await
             .map_err(|_| Error::Timeout)?
-            .map_err(|error| {
-                log_error_inner(&error, "failed to read response length");
-                error
+            .inspect_err(|error| {
+                log_error_inner(error, "failed to read response length");
             })?;
         let mut resp = vec![0u8; u16::from_be_bytes(resp_len_buf) as usize];
         pingora_timeout::timeout(self.timeout, stream.read_exact(&mut resp))
             .await
             .map_err(|_| Error::Timeout)?
-            .map_err(|error| {
-                log_error_inner(&error, "failed to read response length");
-                error
+            .inspect_err(|error| {
+                log_error_inner(error, "failed to read response length");
             })?;
-        super::dnscommon::parse_response(&resp).map_err(|error| {
-            log_error_inner(&error, "failed to parse DNS over TCP response");
-            error
+        super::dnscommon::parse_response(&resp).inspect_err(|error| {
+            log_error_inner(error, "failed to parse DNS over TCP response");
         })
     }
 }

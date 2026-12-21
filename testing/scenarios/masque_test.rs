@@ -45,7 +45,7 @@ mod tests {
         Cert {
             cert_pem: cert.cert.pem().lines().map(str::to_string).collect(),
             key_pem: cert
-                .key_pair
+                .signing_key
                 .serialize_pem()
                 .lines()
                 .map(str::to_string)
@@ -401,7 +401,7 @@ mod tests {
                 false,
                 alpn.iter().map(|p| p.as_bytes().to_vec()).collect(),
                 "",
-                &[cert.der.clone()],
+                std::slice::from_ref(&cert.der),
             )
             .unwrap();
             let conn = dial(

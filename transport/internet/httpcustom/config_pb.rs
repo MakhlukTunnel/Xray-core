@@ -70,7 +70,7 @@ impl Config {
                 self.path
             },
             host: self.host,
-            raw_request: (!self.raw_request_template.is_empty()).then(|| {
+            raw_request: (!self.raw_request_template.is_empty()).then_some({
                 RawRequest::Options(RequestOptions {
                     template: self.raw_request_template,
                     response_timeout_ms: if self.response_timeout_ms == 0 {

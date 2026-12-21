@@ -96,9 +96,7 @@ impl VlessReverseConfig {
                         None,
                     )
                     .map_err(|e| {
-                        Error::Config(format!(
-                            "VLESS reverse: invalid \"sniffing\" config > {e}"
-                        ))
+                        Error::Config(format!("VLESS reverse: invalid \"sniffing\" config > {e}"))
                     })?,
                     metadata_only: object
                         .get("metadataOnly")
@@ -113,9 +111,7 @@ impl VlessReverseConfig {
                         None,
                     )
                     .map_err(|e| {
-                        Error::Config(format!(
-                            "VLESS reverse: invalid \"sniffing\" config > {e}"
-                        ))
+                        Error::Config(format!("VLESS reverse: invalid \"sniffing\" config > {e}"))
                     })?,
                 })
             }

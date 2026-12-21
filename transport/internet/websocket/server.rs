@@ -261,7 +261,7 @@ impl AsyncRead for EnhancedMarkerStream {
                 return Poll::Ready(Ok(()));
             }
             if this.filled == MARKER.len() {
-                if &this.prefix != MARKER {
+                if this.prefix != MARKER {
                     return Poll::Ready(Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         "WebSocket invalid enhanced marker",

@@ -301,19 +301,20 @@ impl Handler {
     pub fn select_fallback(&self, name: &str, alpn: &str, first: &[u8]) -> Result<&Fallback> {
         let mut name = name.to_lowercase();
         let mut alpn = alpn.to_lowercase();
-        if self.fallback_map.len() > 1 || !self.fallback_map.contains_key("") {
-            if !name.is_empty() && !self.fallback_map.contains_key(&name) {
-                let mut matched = "";
-                for candidate in self.fallback_map.keys() {
-                    if !candidate.is_empty()
-                        && name.contains(candidate.as_str())
-                        && candidate.len() > matched.len()
-                    {
-                        matched = candidate;
-                    }
+        if (self.fallback_map.len() > 1 || !self.fallback_map.contains_key(""))
+            && !name.is_empty()
+            && !self.fallback_map.contains_key(&name)
+        {
+            let mut matched = "";
+            for candidate in self.fallback_map.keys() {
+                if !candidate.is_empty()
+                    && name.contains(candidate.as_str())
+                    && candidate.len() > matched.len()
+                {
+                    matched = candidate;
                 }
-                name = matched.to_string();
             }
+            name = matched.to_string();
         }
         if !self.fallback_map.contains_key(&name) {
             name = String::new();
@@ -329,31 +330,27 @@ impl Handler {
             .get(&alpn)
             .ok_or_else(|| Error::Config("failed to find the default \"alpn\" config".into()))?;
         let mut path = String::new();
-        if pfb.len() > 1 || !pfb.contains_key("") {
-            if first.len() >= 18 && first[4] != b'*' {
-                for i in 4..=8usize {
-                    if first[i] == b'/' && first[i - 1] == b' ' {
-                        let search = first.len().min(64);
-                        for j in i + 1..search {
-                            match first[j] {
-                                b'\r' | b'\n' => break,
-                                b'?' | b' ' => {
-                                    if let Ok(parsed) = std::str::from_utf8(&first[i..j]) {
-                                        path = parsed.to_string();
-                                        crate::common::errors::log_info(format!(
-                                            "realPath ={path}"
-                                        ));
-                                        if !pfb.contains_key(&path) {
-                                            path = String::new();
-                                        }
+        if (pfb.len() > 1 || !pfb.contains_key("")) && first.len() >= 18 && first[4] != b'*' {
+            for i in 4..=8usize {
+                if first[i] == b'/' && first[i - 1] == b' ' {
+                    let search = first.len().min(64);
+                    for j in i + 1..search {
+                        match first[j] {
+                            b'\r' | b'\n' => break,
+                            b'?' | b' ' => {
+                                if let Ok(parsed) = std::str::from_utf8(&first[i..j]) {
+                                    path = parsed.to_string();
+                                    crate::common::errors::log_info(format!("realPath ={path}"));
+                                    if !pfb.contains_key(&path) {
+                                        path = String::new();
                                     }
-                                    break;
                                 }
-                                _ => {}
+                                break;
                             }
+                            _ => {}
                         }
-                        break;
                     }
+                    break;
                 }
             }
         }
@@ -771,7 +768,10 @@ mod tests {
             "127.0.0.1:8081"
         );
         assert_eq!(
-            handler.select_fallback("", "h2", b"PRI * HTTP/2.0\r\n\r\n").unwrap().dest,
+            handler
+                .select_fallback("", "h2", b"PRI * HTTP/2.0\r\n\r\n")
+                .unwrap()
+                .dest,
             "127.0.0.1:8443"
         );
         assert_eq!(

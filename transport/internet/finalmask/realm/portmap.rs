@@ -171,13 +171,12 @@ impl PortMapper {
 async fn discover_gateway(timeout: Duration) -> Result<Gateway> {
     // NAT-PMP first (cheap unicast to the default gateway), then
     // UPnP SSDP multicast, mirroring go-nat's combined discovery.
-    if let Some(gw) = default_gateway_ipv4() {
-        if natpmp_external_address(gw, timeout.min(Duration::from_secs(2)))
+    if let Some(gw) = default_gateway_ipv4()
+        && natpmp_external_address(gw, timeout.min(Duration::from_secs(2)))
             .await
             .is_ok()
-        {
-            return Ok(Gateway::NatPmp { gateway: gw });
-        }
+    {
+        return Ok(Gateway::NatPmp { gateway: gw });
     }
     upnp_discover(timeout).await
 }
@@ -315,12 +314,12 @@ async fn upnp_discover(timeout: Duration) -> Result<Gateway> {
     }
 }
 
-fn header_value<'a>(text: &'a str, name: &str) -> Option<String> {
+fn header_value(text: &str, name: &str) -> Option<String> {
     for line in text.lines() {
-        if let Some((k, v)) = line.split_once(':') {
-            if k.trim().eq_ignore_ascii_case(name) {
-                return Some(v.trim().to_string());
-            }
+        if let Some((k, v)) = line.split_once(':')
+            && k.trim().eq_ignore_ascii_case(name)
+        {
+            return Some(v.trim().to_string());
         }
     }
     None
@@ -334,14 +333,14 @@ async fn upnp_fetch_description(location: &str, timeout: Duration) -> Result<Gat
         "urn:schemas-upnp-org:service:WANPPPConnection:1",
         "urn:schemas-upnp-org:service:WANIPConnection:2",
     ] {
-        if let Some(pos) = body.find(service_type) {
-            if let Some(control) = xml_tag_after(&body[pos..], "controlURL") {
-                let control_url = resolve_url(location, &control);
-                return Ok(Gateway::Upnp {
-                    control_url,
-                    service_type: service_type.to_string(),
-                });
-            }
+        if let Some(pos) = body.find(service_type)
+            && let Some(control) = xml_tag_after(&body[pos..], "controlURL")
+        {
+            let control_url = resolve_url(location, &control);
+            return Ok(Gateway::Upnp {
+                control_url,
+                service_type: service_type.to_string(),
+            });
         }
     }
     Err(Error::Message(

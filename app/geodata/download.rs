@@ -63,7 +63,7 @@ impl Downloader {
                 outbound,
                 roots: Vec::new(),
             }),
-            resolve: Arc::new(|file| resolve_asset(file)),
+            resolve: Arc::new(resolve_asset),
         }
     }
 

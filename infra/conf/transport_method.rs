@@ -245,11 +245,11 @@ fn extract_ed(path: &str) -> (String, u32) {
     let mut ed = 0u32;
     let mut kept = Vec::new();
     for pair in query.split('&') {
-        if let Some(v) = pair.strip_prefix("ed=") {
-            if !v.is_empty() {
-                ed = v.parse::<i64>().unwrap_or(0).max(0) as u32;
-                continue;
-            }
+        if let Some(v) = pair.strip_prefix("ed=")
+            && !v.is_empty()
+        {
+            ed = v.parse::<i64>().unwrap_or(0).max(0) as u32;
+            continue;
         }
         if !pair.is_empty() {
             kept.push(pair);

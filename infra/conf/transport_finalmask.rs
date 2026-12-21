@@ -125,7 +125,7 @@ fn json_kind(v: &Value) -> &'static str {
 }
 
 pub fn hex_decode(s: &str) -> std::result::Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return Err("odd length hex string".into());
     }
     (0..s.len())
@@ -140,7 +140,7 @@ pub fn hex_decode(s: &str) -> std::result::Result<Vec<u8>, String> {
 fn base64_decode(s: &str) -> std::result::Result<Vec<u8>, String> {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let clean: Vec<u8> = s.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
-    if clean.len() % 4 != 0 {
+    if !clean.len().is_multiple_of(4) {
         return Err("input length is not a multiple of 4".into());
     }
     let mut out = Vec::new();

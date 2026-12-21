@@ -883,7 +883,7 @@ async fn server_idle_timeout_ignores_control_frames_and_partial_metadata() {
         if partial {
             peer.write_all(&[0]).await.unwrap();
             consumed
-                .wait_for(|count| *count >= wire.len() + 1)
+                .wait_for(|count| *count > wire.len())
                 .await
                 .unwrap();
         }

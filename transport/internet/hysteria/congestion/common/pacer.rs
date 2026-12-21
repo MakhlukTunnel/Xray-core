@@ -72,7 +72,7 @@ impl Pacer {
         let diff = 1_000_000_000u128 * (self.max_datagram_size - self.budget_at_last_sent) as u128;
         let bw = (self.bandwidth as u128).max(1);
         let mut d = diff / bw;
-        if diff % bw > 0 {
+        if !diff.is_multiple_of(bw) {
             d += 1;
         }
         let last = self.last_sent_time.unwrap_or(now);

@@ -503,7 +503,7 @@ impl Conn {
                 .collect(),
         };
         if let Err(e) = self.inner.send_address_assignment(&capsule, true) {
-            if !matches!(self.inner.is_closed(), Some(_)) {
+            if !self.inner.is_closed().is_some() {
                 let _ = self.close().await;
             }
             return Err(e);
@@ -617,12 +617,12 @@ impl Conn {
             }
         };
         let state = self.inner.state.lock().unwrap();
-        if let Some(peer_addresses) = &state.peer_addresses {
-            if !peer_addresses.iter().any(|p| p.contains(src)) {
-                return Err(Error::Message(format!(
-                    "connect-ip: datagram source address not allowed: {src}"
-                )));
-            }
+        if let Some(peer_addresses) = &state.peer_addresses
+            && !peer_addresses.iter().any(|p| p.contains(src))
+        {
+            return Err(Error::Message(format!(
+                "connect-ip: datagram source address not allowed: {src}"
+            )));
         }
         let mut allowed = state.assigned_addresses.iter().any(|p| p.contains(dst));
         if !allowed {
@@ -951,10 +951,10 @@ async fn writer_task<S: CapsuleSendStream>(mut send: S, inner: Arc<Inner>) {
         }
     };
     let closing = inner.is_closed().is_some();
-    if let Err(e) = &result {
-        if !closing {
-            crate::common::errors::log_info_inner(e, "writing capsules failed");
-        }
+    if let Err(e) = &result
+        && !closing
+    {
+        crate::common::errors::log_info_inner(e, "writing capsules failed");
     }
     if result.is_err() && !closing {
         inner.set_close(true);

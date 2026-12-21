@@ -29,10 +29,10 @@ impl FakeConn {
 #[async_trait]
 impl DatagramConn for FakeConn {
     fn send_datagram(&self, msg: &[u8]) -> Result<()> {
-        if let Some(max) = self.max {
-            if msg.len() > max {
-                return Err(Error::Message(format!("datagram too large: max {max}")));
-            }
+        if let Some(max) = self.max
+            && msg.len() > max
+        {
+            return Err(Error::Message(format!("datagram too large: max {max}")));
         }
         self.sent.lock().unwrap().push(msg.to_vec());
         self.queue.lock().unwrap().push_back(msg.to_vec());

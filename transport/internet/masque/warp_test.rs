@@ -165,7 +165,7 @@ async fn dial_warp_http2_and_wrong_pin() {
                     false,
                     vec![b"h2".to_vec()],
                     "",
-                    &[cert_der.clone()],
+                    std::slice::from_ref(&cert_der),
                 )
                 .unwrap(),
             )

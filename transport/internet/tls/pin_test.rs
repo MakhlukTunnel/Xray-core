@@ -144,9 +144,10 @@ mod verification {
         customize(&mut root);
         let key = KeyPair::generate().unwrap();
         let ca = root.self_signed(&key).unwrap();
+        let issuer = rcgen::Issuer::from_params(&root, &key);
         let leaf = CertificateParams::new(vec!["localhost".into(), "127.0.0.1".into()])
             .unwrap()
-            .signed_by(&KeyPair::generate().unwrap(), &ca, &key)
+            .signed_by(&KeyPair::generate().unwrap(), &issuer)
             .unwrap();
         (leaf.der().clone(), ca.der().clone())
     }

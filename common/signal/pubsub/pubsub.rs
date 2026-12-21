@@ -76,24 +76,24 @@ impl<T: Clone + Send + Sync + 'static> Service<T> {
                 sender,
                 done: done.clone(),
             });
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            if !self.topics.cleaning.swap(true, Ordering::SeqCst) {
-                let topics = Arc::downgrade(&self.topics);
-                runtime.spawn(async move {
-                    loop {
-                        tokio::time::sleep(Duration::from_secs(30)).await;
-                        let Some(topics) = topics.upgrade() else {
-                            return;
-                        };
-                        let mut listeners = topics.listeners.write().unwrap();
-                        if listeners.is_empty() {
-                            topics.cleaning.store(false, Ordering::SeqCst);
-                            return;
-                        }
-                        cleanup(&mut listeners);
+        if let Ok(runtime) = tokio::runtime::Handle::try_current()
+            && !self.topics.cleaning.swap(true, Ordering::SeqCst)
+        {
+            let topics = Arc::downgrade(&self.topics);
+            runtime.spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    let Some(topics) = topics.upgrade() else {
+                        return;
+                    };
+                    let mut listeners = topics.listeners.write().unwrap();
+                    if listeners.is_empty() {
+                        topics.cleaning.store(false, Ordering::SeqCst);
+                        return;
                     }
-                });
-            }
+                    cleanup(&mut listeners);
+                }
+            });
         }
         Subscriber { rx, done }
     }

@@ -85,7 +85,7 @@ pub fn apply_outbound_socket_options(
 ) -> Result<()> {
     let _ = socket.set_nodelay(true);
     if opts.mark != 0 {
-        let _ = socket.set_mark(opts.mark as u32);
+        let _ = socket.set_mark(opts.mark);
     }
     Ok(())
 }

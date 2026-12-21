@@ -5024,3 +5024,30 @@ API traffic tak diprobe terpisah.
   -D warnings: 1.700/0/90 EXIT 0.
 - Risiko sisa: test runtime windows/macos dan
   build msvc/darwin baru terbukti saat Actions jalan.
+
+## Increment 246 — merge dependabot + fix CI hijau (2026-12-21)
+
+- Dependabot merge main 4fe0609: rcgen 0.14.12,
+  ipnet 2.12.3, chacha20poly1305 0.11.0,
+  mlua 0.12.3, base64 0.23.1. API break
+  diperbaiki: rcgen CertifiedKey.key_pair ->
+  signing_key (20 file) + signed_by Issuer
+  from_params; chacha aead 0.6 trait alias
+  terpisah dari aes_gcm aead lama, Key/Nonce
+  TryFrom + &nonce; mlua ChunkMode ->
+  prelude::LuaChunkMode.
+- CI run #14 merah: fmt 11 file, clippy 228
+  error. cargo fmt --all bersih; clippy --fix
+  menerapkan mayoritas, sisa 17 lint
+  non-autofix di-allow spesifik di
+  Cargo.toml [lints.clippy] dengan alasan
+  struktur cermin Go (deny lain tetap).
+- Verifikasi VPS: fmt --check OK, clippy
+  --locked --all-targets -j 3 EXIT 0,
+  check windows-gnu all-targets -D warnings
+  EXIT 0, cargo test --locked penuh -j 3
+  -D warnings 1.700/0/90 EXIT 0 (run pertama
+  OOM SIGKILL compile, retry incremental
+  debuginfo=0 -j 3 hijau).
+- Runtime test windows/macos + build
+  msvc/darwin menunggu Actions run push ini.

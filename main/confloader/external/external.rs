@@ -134,18 +134,18 @@ pub fn fetch_http_content(target: &str) -> Result<Vec<u8>> {
     for redirect in 0..=10 {
         let response = fetch_once(&url, &socket_path, deadline)
             .map_err(|e| Error::Message(format!("failed to dial to {target} > {e}")))?;
-        if [301, 302, 303, 307, 308].contains(&response.status) {
-            if let Some(location) = response.header("location") {
-                if redirect == 10 {
-                    return Err(Error::Message(format!(
-                        "failed to dial to {target} > stopped after 10 redirects"
-                    )));
-                }
-                url = url
-                    .join(location)
-                    .map_err(|e| Error::Message(format!("failed to dial to {target} > {e}")))?;
-                continue;
+        if [301, 302, 303, 307, 308].contains(&response.status)
+            && let Some(location) = response.header("location")
+        {
+            if redirect == 10 {
+                return Err(Error::Message(format!(
+                    "failed to dial to {target} > stopped after 10 redirects"
+                )));
             }
+            url = url
+                .join(location)
+                .map_err(|e| Error::Message(format!("failed to dial to {target} > {e}")))?;
+            continue;
         }
         if response.status != 200 {
             return Err(Error::Message(format!(
