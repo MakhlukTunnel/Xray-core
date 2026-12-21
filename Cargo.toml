@@ -107,7 +107,7 @@ p256 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc"
 p384 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 p521 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 hkdf = "0.12"
-tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 md-5 = "0.10"
 regex = "1.10"
 regex-syntax = "0.8"
