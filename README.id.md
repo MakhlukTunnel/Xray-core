@@ -30,9 +30,9 @@ binary statis tunggal, dan `#![forbid(unsafe_code)]` di crate inti.
 | Protokol | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD), SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | Transport | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop) |
 | Security | TLS (fingerprint uTLS: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
-| Ekstensi | SSH client+server (network tcp / httpcustom prelude / slowdns), carrier SlowDNS, HTTP-custom, UDPGW |
+| Ekstensi | SSH client+server (network tcp / httpcustom prelude / slowdns), carrier SlowDNS, HTTP-custom, UDPGW, dns-router |
 | Core | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
-| Config | Kompatibilitas config JSON penuh, 164 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Kompatibilitas config JSON penuh, 282 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
 Pengecualian eksplisit (ditolak dengan error jelas, sesuai scope
 proyek): WireGuard, Shadowsocks 2022, XDrive, dan finalmask
@@ -51,14 +51,15 @@ diterima (CertificateVerify tetap diverifikasi asli).
   (client Rust ↔ server Go dan client Go ↔ server Rust) untuk
   protokol wire: REALITY, ECH, bentuk ClientHello uTLS (JA3
   identik), enkripsi VLESS, XUDP/GlobalID, prelude SSH, carrier
-  finalmask, API gRPC, matrix config (328/328 JSON + roundtrip
-  protobuf).
-- Suite tes: **1.683 lulus / 0 gagal / 90 ignored** (Linux).
+  finalmask, API gRPC, matrix config (564/564 JSON run-test,
+  563/564 roundtrip protobuf — satu pengecualiannya deviasi
+  sadar `allowInsecure`, yang memang tak punya field protobuf).
+- Suite tes: **1.700 lulus / 0 gagal / 90 ignored** (Linux).
 - Gap tersisa dicatat terbuka di
   [`md/COMPATIBILITY_ROADMAP.md`](md/COMPATIBILITY_ROADMAP.md) dan
-  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — mis. ECH lewat
-  QUIC, audit jumlah spider crawl REALITY, bukti TUN netns,
-  cipher legacy `tls-360` yang tak bisa dinegosiasi rustls.
+  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — mis. cipher
+  legacy `tls-360` yang tak bisa dinegosiasi rustls, sisa
+  cakupan call-site logger, SSH outbound tcp header http.
 
 ## Quick start
 

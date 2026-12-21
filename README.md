@@ -30,9 +30,9 @@ memory, no garbage-collector pauses, a single static binary, and
 | Protocols | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD), SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | Transports | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop) |
 | Security | TLS (uTLS fingerprints: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
-| Extensions | SSH client+server (tcp / httpcustom prelude / slowdns networks), SlowDNS carrier, HTTP-custom, UDPGW |
+| Extensions | SSH client+server (tcp / httpcustom prelude / slowdns networks), SlowDNS carrier, HTTP-custom, UDPGW, dns-router |
 | Core | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
-| Config | Full JSON config compatibility, 164 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Full JSON config compatibility, 282 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
 Explicit exclusions (rejected with a clear error, matching the
 project scope): WireGuard, Shadowsocks 2022, XDrive, and the
@@ -52,13 +52,13 @@ is accepted (CertificateVerify is still genuinely verified).
   server) for wire protocols: REALITY, ECH, uTLS ClientHello
   shape (JA3-identical), VLESS encryption, XUDP/GlobalID, SSH
   prelude, finalmask carriers, gRPC API, config matrix
-  (328/328 JSON + protobuf roundtrip).
-- Test suite: **1,683 passed / 0 failed / 90 ignored** (Linux).
+  (564/564 JSON run-test, 563/564 protobuf roundtrip — the one exception is the deliberate `allowInsecure` deviation, which has no protobuf field).
+- Test suite: **1,700 passed / 0 failed / 90 ignored** (Linux).
 - Known remaining gaps are tracked openly in
   [`md/COMPATIBILITY_ROADMAP.md`](md/COMPATIBILITY_ROADMAP.md) and
-  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — e.g. ECH over
-  QUIC, REALITY spider crawl count audit, TUN netns proof,
-  `tls-360` legacy ciphers rustls cannot negotiate.
+  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — e.g. `tls-360`
+  legacy ciphers rustls cannot negotiate, remaining logger
+  call-site coverage, SSH outbound with tcp header http.
 
 ## Quick start
 
