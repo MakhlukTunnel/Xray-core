@@ -56,5 +56,22 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Test
         # --locked pins the exact dependency set, including the vendored
-        # patched crates under vendor/.
-        run: cargo test --locked -j 2
+        # patched crates under vendor/. Tee to a log so failures are
+        # downloadable as an artifact without sign-in to view raw logs.
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked -j 2 2>&1 | tee test-output.log || {
+            grep -E '^test .* FAILED$|^    [a-zA-Z0-9_:]+$|panicked at' test-output.log \
+              | head -50 | while IFS= read -r line; do
+                  echo "::error title=Test failure (${{ matrix.os }})::$line"
+                done
+            exit 1
+          }
+      - name: Upload test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output-${{ matrix.os }}
+          path: test-output.log
+          if-no-files-found: ignore
