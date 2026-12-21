@@ -163,7 +163,10 @@ impl VlessFallback {
         if network.is_empty() && !dest.is_empty() {
             if dest == "serve-ws-none" {
                 network = "serve".into();
-            } else if std::path::Path::new(&dest).is_absolute() || dest.starts_with('@') {
+            } else if dest.starts_with('/')
+                || std::path::Path::new(&dest).is_absolute()
+                || dest.starts_with('@')
+            {
                 network = "unix".into();
                 #[cfg(any(target_os = "linux", target_os = "android"))]
                 if dest.starts_with("@@") {

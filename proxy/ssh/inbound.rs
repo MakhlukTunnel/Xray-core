@@ -45,7 +45,12 @@ fn load_banner(source: Option<String>) -> Result<Option<String>> {
         ));
     }
 
-    let path = Path::new("/").join(path);
+    // file:/C:/... on Windows carries a drive letter after the slash.
+    let path = if path.len() > 2 && path.as_bytes()[1] == b':' && path.as_bytes()[2] == b'/' {
+        Path::new(path).to_path_buf()
+    } else {
+        Path::new("/").join(path)
+    };
     let mut bytes = Vec::with_capacity(1024);
     std::fs::File::open(path)
         .and_then(|file| {
@@ -564,7 +569,16 @@ mod tests {
         }
 
         fn uri(&self) -> String {
-            format!("file:{}", self.0.display())
+            // file:/<absolute-path>; Windows temp paths need the drive
+            // form file:/C:/... with forward slashes.
+            format!(
+                "file:/{}",
+                self.0
+                    .display()
+                    .to_string()
+                    .trim_start_matches('/')
+                    .replace('\\', "/")
+            )
         }
     }
 

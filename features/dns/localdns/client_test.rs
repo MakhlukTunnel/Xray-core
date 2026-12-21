@@ -43,7 +43,11 @@ async fn skipped_dns_servers() {
     let events = Arc::new(Mutex::new(Vec::new()));
     let copy = events.clone();
     let resolver = ControlledResolver::new(vec![Arc::new(move |network, address, socket| {
-        assert_eq!(socket.local_addr()?.as_socket().unwrap().port(), 0);
+        // Windows reports an error for local_addr on an unbound socket;
+        // where it answers, the port must still be unassigned.
+        if let Ok(addr) = socket.local_addr() {
+            assert_eq!(addr.as_socket().unwrap().port(), 0);
+        }
         copy.lock()
             .unwrap()
             .push((network.to_owned(), address.to_owned()));
@@ -76,6 +80,8 @@ async fn skipped_dns_servers() {
         )
         .await
         .unwrap();
+    // Windows keeps the socket IPv6 for a v4-mapped destination.
+    #[cfg(not(windows))]
     assert!(mapped.local_addr().unwrap().is_ipv4());
     skip_dns_servers(&[]);
     assert_eq!(
@@ -309,7 +315,11 @@ async fn registered_controller_sees_destinations_before_binding() {
     let events = Arc::new(Mutex::new(Vec::new()));
     let copy = events.clone();
     register_dialer_controller(Arc::new(move |network, remote, socket| {
-        assert_eq!(socket.local_addr()?.as_socket().unwrap().port(), 0);
+        // Windows reports an error for local_addr on an unbound socket;
+        // where it answers, the port must still be unassigned.
+        if let Ok(addr) = socket.local_addr() {
+            assert_eq!(addr.as_socket().unwrap().port(), 0);
+        }
         copy.lock()
             .unwrap()
             .push((network.to_owned(), remote.to_owned()));

@@ -79,6 +79,11 @@ impl SystemListener {
         let socket =
             socket2::Socket::new(domain, socket2::Type::STREAM, Some(socket2::Protocol::TCP))
                 .map_err(Error::Io)?;
+        // Windows SO_REUSEADDR would let a second listener hijack a bound
+        // port; Go uses SO_EXCLUSIVEADDRUSE there. Unix keeps reuse.
+        #[cfg(windows)]
+        let _ = socket.set_exclusive_address_use(true);
+        #[cfg(not(windows))]
         let _ = socket.set_reuse_address(true);
         if let Some(opts) = sockopt
             && let Err(error) =
