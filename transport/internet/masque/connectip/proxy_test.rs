@@ -165,8 +165,11 @@ async fn h3_client_proxy_address_route_and_packet() {
         assert_eq!(n, 20);
         assert_eq!(&buf[12..16], &[198, 51, 100, 1]);
         assert_eq!(buf[8], 63);
-        client.close().await.unwrap();
+        // Let the server finish its close first: closing the client
+        // here races the server's read/write and flakes as a remote
+        // stream reset on slower runners.
         server_task.await.unwrap();
+        client.close().await.unwrap();
         driver.abort();
     })
     .await

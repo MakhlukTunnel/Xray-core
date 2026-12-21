@@ -40,11 +40,11 @@ jobs:
           - target: armv7-unknown-linux-gnueabihf
             os: ubuntu-latest
             cross_cc: arm-linux-gnueabihf-gcc
-            apt_packages: gcc-arm-linux-gnueabihf
+            apt_packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
           - target: riscv64gc-unknown-linux-gnu
             os: ubuntu-latest
             cross_cc: riscv64-linux-gnu-gcc
-            apt_packages: gcc-riscv64-linux-gnu
+            apt_packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             wintun_arch: amd64
