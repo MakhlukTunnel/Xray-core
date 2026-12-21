@@ -95,17 +95,26 @@ async fn managed_sockopt_reaches_udp_and_mixed_keepalive_fails_before_bind() {
     tokio::time::timeout(Duration::from_secs(5), async {
         let instance = Instance::new(Config::default()).unwrap();
         instance.inbound_manager.start().await.unwrap();
+        // SO_MARK needs CAP_NET_ADMIN: root on the VPS has it, the
+        // unprivileged GitHub runner does not (EPERM). Probe first and
+        // only assert the mark when the environment allows setting it;
+        // the UDP echo and keepalive parts run either way.
+        let can_mark = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::DGRAM, None)
+            .and_then(|socket| socket.set_mark(63))
+            .is_ok();
         let inner = Arc::new(Echo {
             tag: "marked".into(),
             datagrams: true,
-            expected_mark: Some(63),
+            expected_mark: can_mark.then_some(63),
             ..Default::default()
         });
         let handler = Arc::new(
             super::worker::StreamInboundHandler::new(inner, None, false, None, None)
-                .with_socket_options(
-                    crate::transport::internet::SocketOptions::new().with_mark(63),
-                ),
+                .with_socket_options(if can_mark {
+                    crate::transport::internet::SocketOptions::new().with_mark(63)
+                } else {
+                    crate::transport::internet::SocketOptions::new()
+                }),
         );
         let listener = instance
             .inbound_manager
