@@ -5051,3 +5051,29 @@ API traffic tak diprobe terpisah.
   debuginfo=0 -j 3 hijau).
 - Runtime test windows/macos + build
   msvc/darwin menunggu Actions run push ini.
+
+## Increment 247 — diagnosis CI ubuntu/windows (2026-12-21)
+
+- Run #24 af6d73c: format/lint hijau, ubuntu
+  1699/1/90, windows 1666/9/83, macos runner
+  tidak terakuisisi (kapasitas GitHub).
+- Fresh-clone af6d73c di VPS: cargo test
+  --locked -j 3 1.700/0/90 — bukan file
+  tak ter-track, murni beda environment.
+- Ubuntu: managed_sockopt SO_MARK butuh
+  CAP_NET_ADMIN (root VPS punya, runner
+  tidak). Tes probe privilege dulu, mark
+  hanya diasert bila bisa; echo+keepalive
+  tetap jalan.
+- Windows: SO_EXCLUSIVEADDRUSE listener
+  (reuse_address mengizinkan hijack port),
+  banner file:/C:/ drive path, fallback dest
+  /tmp/... unix tanpa Path::is_absolute,
+  .gitattributes *.dat binary (CRLF fixture),
+  dns controller local_addr unbound error +
+  v4-mapped tetap IPv6, slowdns port-release
+  retry 5s, websocket timeout 15->60s.
+- CI: kegagalan tes jadi annotation publik
+  + artifact test-output.log.
+- Commit 7fcf740, c4667d1, b60af2c, bb5b731
+  ter-push; hijau penuh menunggu Actions.
