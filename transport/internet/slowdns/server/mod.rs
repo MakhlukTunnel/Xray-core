@@ -375,9 +375,18 @@ mod tests {
         .await
         .expect("listener relay timed out");
         client.shutdown();
-        UdpSocket::bind(address)
-            .await
-            .expect("UDP port leaked after close");
+        // Windows can hold the UDP port briefly after close; retry
+        // for a bounded window instead of asserting instant release.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if UdpSocket::bind(address).await.is_ok() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("UDP port leaked after close");
     }
     #[tokio::test]
     #[ignore = "requires XRAY_SLOWDNS_CARRIER_PEER built from Go baseline"]

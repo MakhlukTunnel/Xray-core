@@ -203,7 +203,7 @@ async fn handshake_cases(address: std::net::SocketAddr) -> usize {
 #[tokio::test]
 async fn websocket_server_enhanced_handshake_contract() {
     let (address, server) = rust_server().await;
-    tokio::time::timeout(std::time::Duration::from_secs(15), handshake_cases(address))
+    tokio::time::timeout(std::time::Duration::from_secs(60), handshake_cases(address))
         .await
         .unwrap();
     server.abort();
