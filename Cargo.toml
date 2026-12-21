@@ -85,7 +85,7 @@ brotli = { version = "3.5", default-features = false, features = ["std"] }
 rustls-pki-types = "1.8"
 x509-parser = { version = "0.16", default-features = false }
 subtle = { version = "2.6", default-features = false }
-rcgen = "0.13"
+rcgen = "0.14"
 time = { version = "0.3", default-features = false, features = ["std"] }
 clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
 rand = "0.8"
