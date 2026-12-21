@@ -30,3 +30,6 @@ __pycache__/
 *.pyc
 
 /md/tracked.patch
+
+# Release notes drafts live on the GitHub Releases page, not in the repo
+/docs/release-notes/
