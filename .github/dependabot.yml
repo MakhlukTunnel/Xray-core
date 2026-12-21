@@ -1,0 +1,36 @@
+# Dependabot version updates for xray-rs (Rust port of Xray-core).
+# Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    # These crates are exact-pinned and patched in-tree under vendor/
+    # (see [patch.crates-io] in Cargo.toml). A blind version bump would
+    # silently drop the local patches, so they are upgraded manually,
+    # together with re-applying the vendor patch.
+    ignore:
+      - dependency-name: "h2"
+      - dependency-name: "h3"
+      - dependency-name: "h3-quinn"
+      - dependency-name: "kcp-core"
+      - dependency-name: "mio"
+      - dependency-name: "quinn-proto"
+      - dependency-name: "russh"
+      - dependency-name: "rustls"
+      - dependency-name: "socket2"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"
+    directory: "/.github/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5

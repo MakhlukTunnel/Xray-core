@@ -22,10 +22,21 @@ pub fn register_android_tun_opener(opener: Option<AndroidTunOpenerFn>) {
 pub fn read_android_tun_fd_from_env() -> Result<i32> {
     let raw = std::env::var(TUN_FD_ENV_KEY)
         .or_else(|_| std::env::var(TUN_FD_ENV_ALT_KEY))
-        .map_err(|_| Error::Config(format!("Android TUN fd not set (expected env '{}' or '{}')", TUN_FD_ENV_KEY, TUN_FD_ENV_ALT_KEY)))?;
-    let fd: i32 = raw.trim().parse().map_err(|e| Error::Config(format!("Invalid Android TUN fd '{}': {}", raw, e)))?;
+        .map_err(|_| {
+            Error::Config(format!(
+                "Android TUN fd not set (expected env '{}' or '{}')",
+                TUN_FD_ENV_KEY, TUN_FD_ENV_ALT_KEY
+            ))
+        })?;
+    let fd: i32 = raw
+        .trim()
+        .parse()
+        .map_err(|e| Error::Config(format!("Invalid Android TUN fd '{}': {}", raw, e)))?;
     if fd <= 0 {
-        return Err(Error::Config(format!("Android TUN fd must be positive, got {}", fd)));
+        return Err(Error::Config(format!(
+            "Android TUN fd must be positive, got {}",
+            fd
+        )));
     }
     Ok(fd)
 }
@@ -38,6 +49,7 @@ pub struct AndroidTunDevice {
 impl AndroidTunDevice {
     pub fn from_env() -> Result<Self> {
         let fd = read_android_tun_fd_from_env()?;
+        crate::common::errors::log_info(format!("read Android Tun Fd {fd}"));
         Self::from_raw_fd(fd)
     }
 
@@ -57,13 +69,21 @@ impl AndroidTunDevice {
 }
 
 impl AsyncRead for AndroidTunDevice {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner).poll_read(cx, buf)
     }
 }
 
 impl AsyncWrite for AndroidTunDevice {
-    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
         Pin::new(&mut self.inner).poll_write(cx, buf)
     }
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {

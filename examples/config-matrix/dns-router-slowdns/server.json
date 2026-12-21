@@ -1,0 +1,87 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "dns-router",
+      "listen": "0.0.0.0",
+      "port": 5353,
+      "protocol": "dns-router",
+      "settings": {
+        "routes": [
+          {
+            "domain": "ssh.example.com",
+            "address": "127.0.0.1",
+            "port": 5300
+          },
+          {
+            "domain": "socks.example.com",
+            "address": "127.0.0.1",
+            "port": 5100
+          }
+        ],
+        "timeoutMs": 5000,
+        "maxInflight": 8192,
+        "upstreamSockets": 1,
+        "maxPacket": 4096,
+        "statsSeconds": 30
+      }
+    },
+    {
+      "tag": "ssh-slowdns",
+      "listen": "127.0.0.1",
+      "port": 5300,
+      "protocol": "ssh",
+      "settings": {
+        "clients": [
+          {
+            "username": "alice",
+            "password": "example-password-change-me"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "slowdns",
+        "security": "none",
+        "slowdnsSettings": {
+          "domain": "ssh.example.com",
+          "privateKey": "b8e1373f5b7de4249090f75acb53a462be9cd862b447387ac027db572882396f",
+          "mtu": 1232
+        }
+      }
+    },
+    {
+      "tag": "socks-slowdns",
+      "listen": "127.0.0.1",
+      "port": 5100,
+      "protocol": "socks",
+      "settings": {
+        "auth": "noauth",
+        "udp": true
+      },
+      "streamSettings": {
+        "network": "slowdns",
+        "security": "none",
+        "slowdnsSettings": {
+          "domain": "socks.example.com",
+          "privateKey": "b8e1373f5b7de4249090f75acb53a462be9cd862b447387ac027db572882396f",
+          "mtu": 1232
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

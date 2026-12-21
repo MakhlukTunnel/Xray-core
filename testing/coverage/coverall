@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Coverage for xray-rs via cargo-llvm-cov (the Rust counterpart of the Go
+# upstream coverall script, which merged per-package coverprofiles).
+#
+# Usage: testing/coverage/coverall [extra cargo-llvm-cov args...]
+# Output: out/coverage/coverage.lcov (plus an HTML report under
+#         out/coverage/html when COVERAGE_HTML=1).
+#
+# One-time setup:
+#   rustup component add llvm-tools-preview
+#   cargo install cargo-llvm-cov --locked
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+if ! cargo llvm-cov --version >/dev/null 2>&1; then
+    echo "cargo-llvm-cov not found. Install it with:" >&2
+    echo "  rustup component add llvm-tools-preview" >&2
+    echo "  cargo install cargo-llvm-cov --locked" >&2
+    exit 1
+fi
+
+OUT_DIR="${PWD}/out/coverage"
+mkdir -p "${OUT_DIR}"
+
+# -j 2: one large crate; higher parallelism has OOM-killed test builds on
+# constrained machines. Vendored patched crates and test helpers are
+# excluded from the report, mirroring upstream excluding vendor/testing.
+cargo llvm-cov \
+    --locked \
+    -j 2 \
+    --ignore-filename-regex '(vendor|testing)/' \
+    --lcov \
+    --output-path "${OUT_DIR}/coverage.lcov" \
+    "$@"
+
+if [ "${COVERAGE_HTML:-0}" = "1" ]; then
+    cargo llvm-cov report \
+        --ignore-filename-regex '(vendor|testing)/' \
+        --html \
+        --output-dir "${OUT_DIR}/html"
+    echo "HTML report: ${OUT_DIR}/html/index.html"
+fi
+
+echo "LCOV report: ${OUT_DIR}/coverage.lcov"
+# Uploading is deliberately left to CI / the caller; no token is assumed here.

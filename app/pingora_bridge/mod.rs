@@ -13,20 +13,26 @@ pub use pool::{PingoraStreamPool, PingoraUpstreamBalancer, pool_key};
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::net::BoxStream;
+    use crate::features::inbound::InboundHandler;
     use std::net::SocketAddr;
     use std::time::{Duration, Instant};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
-    use crate::common::net::BoxStream;
-    use crate::features::inbound::InboundHandler;
     #[tokio::test]
     async fn test_pingora_pool_put_and_get() {
         let pool = PingoraStreamPool::new(16, Duration::from_secs(30));
         let (a, _b) = tokio::io::duplex(4096);
         let key = pool_key("worker-a3:443");
         pool.put(key, Box::pin(a));
-        assert!(pool.get(key).is_some(), "Expected pooled stream to be returned");
-        assert!(pool.get(key).is_none(), "Expected pool to be empty after get");
+        assert!(
+            pool.get(key).is_some(),
+            "Expected pooled stream to be returned"
+        );
+        assert!(
+            pool.get(key).is_none(),
+            "Expected pool to be empty after get"
+        );
         let short_pool = PingoraStreamPool::new(4, Duration::from_millis(60));
         let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(1));
         let permit = sem.clone().acquire_owned().await.unwrap();
@@ -38,11 +44,18 @@ mod tests {
             short_pool.get(key).is_none(),
             "Expired stream should be actively removed by pingora-pool::idle_timeout"
         );
-        assert_eq!(sem.available_permits(), 1, "Semaphore permit must be released automatically on idle expiration");
+        assert_eq!(
+            sem.available_permits(),
+            1,
+            "Semaphore permit must be released automatically on idle expiration"
+        );
     }
     #[tokio::test]
     async fn test_pingora_load_balancer_round_robin() {
-        let addrs: Vec<SocketAddr> = vec!["127.0.0.1:10001".parse().unwrap(), "127.0.0.1:10002".parse().unwrap()];
+        let addrs: Vec<SocketAddr> = vec![
+            "127.0.0.1:10001".parse().unwrap(),
+            "127.0.0.1:10002".parse().unwrap(),
+        ];
         let lb = PingoraUpstreamBalancer::from_addrs(&addrs).expect("LB init");
         let b1 = lb.select().expect("first backend");
         let b2 = lb.select().expect("second backend");
@@ -71,12 +84,15 @@ mod tests {
                 .await.unwrap();
         });
         let (sock, remote) = listener.accept().await.unwrap();
-        let mut res = handler.handle_connection(Box::pin(sock), remote).await.unwrap();
+        let mut res = handler
+            .handle_connection(Box::pin(sock), remote)
+            .await
+            .unwrap();
         assert_eq!(res.session.destination.port, 80);
         let mut out = [0u8; 256];
         let n = res.stream.read(&mut out).await.unwrap();
         let forwarded = String::from_utf8_lossy(&out[..n]);
-        assert!(forwarded.contains("GET http://example.com/file.jar HTTP/1.1"));
+        assert!(forwarded.contains("GET /file.jar HTTP/1.1"));
         assert!(
             !forwarded.to_ascii_lowercase().contains("proxy-connection"),
             "Proxy-Connection should be stripped, got: {}",
@@ -89,7 +105,10 @@ mod tests {
         for _ in 0..50 {
             let client_task = tokio::spawn(async move {
                 let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
-                client.write_all(b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n").await.unwrap();
+                client
+                    .write_all(b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n")
+                    .await
+                    .unwrap();
                 let mut resp = [0u8; 128];
                 let n = client.read(&mut resp).await.unwrap();
                 assert!(String::from_utf8_lossy(&resp[..n]).contains("200"));
@@ -109,7 +128,10 @@ mod tests {
             res.stream.flush().await.unwrap();
             client_task.await.unwrap();
         }
-        println!("[BENCH] pingora-http x50 CONNECT roundtrips: {:?}", start.elapsed());
+        println!(
+            "[BENCH] pingora-http x50 CONNECT roundtrips: {:?}",
+            start.elapsed()
+        );
     }
     #[tokio::test]
     async fn test_pingora_core_inbound_to_outbound_e2e() {
@@ -132,18 +154,28 @@ mod tests {
         let inbound_addr = probe.local_addr().unwrap();
         drop(probe);
         let mut outbounds: HashMap<String, Arc<dyn OutboundHandler>> = HashMap::new();
-        outbounds.insert("direct".to_string(), Arc::new(FreedomHandler::new("direct")));
+        outbounds.insert(
+            "direct".to_string(),
+            Arc::new(FreedomHandler::new("direct")),
+        );
         let dispatcher = Arc::new(
-            DefaultDispatcher::new(outbounds, Arc::new(Router::new(Vec::new(), Some("direct".into()))))
-                .with_default_outbound("direct"),
+            DefaultDispatcher::new(
+                outbounds,
+                Arc::new(Router::new(Vec::new(), Some("direct".into()))),
+            )
+            .with_default_outbound("direct"),
         );
         let inbound_handler = Arc::new(PingoraHttpInbound::new("pg-core-in"));
         let inbound_task = spawn_pingora_inbound(inbound_addr, inbound_handler, dispatcher)
             .expect("Pingora-core inbound should spawn");
         tokio::time::sleep(Duration::from_millis(80)).await;
         let mut client = PingoraCoreConnector::dial_tcp(inbound_addr)
-            .await.expect("PingoraCoreConnector dial to inbound");
-        let req = format!("CONNECT {} HTTP/1.1\r\nHost: {}\r\n\r\n", echo_addr, echo_addr);
+            .await
+            .expect("PingoraCoreConnector dial to inbound");
+        let req = format!(
+            "CONNECT {} HTTP/1.1\r\nHost: {}\r\n\r\n",
+            echo_addr, echo_addr
+        );
         client.write_all(req.as_bytes()).await.unwrap();
         let mut hdr = [0u8; 128];
         let hn = client.read(&mut hdr).await.unwrap();

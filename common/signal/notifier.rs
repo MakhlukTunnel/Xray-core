@@ -31,10 +31,16 @@ impl Notifier {
         self.signal();
         self.broadcast.receiver_count()
     }
-    pub async fn wait(&self) { self.notify.notified().await; }
-    pub fn subscribe(&self) -> broadcast::Receiver<()> { self.broadcast.subscribe() }
+    pub async fn wait(&self) {
+        self.notify.notified().await;
+    }
+    pub fn subscribe(&self) -> broadcast::Receiver<()> {
+        self.broadcast.subscribe()
+    }
 }
 
 impl Default for Notifier {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

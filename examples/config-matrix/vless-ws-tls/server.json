@@ -1,0 +1,99 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "b831381d-6324-4d53-ad4f-8cda48b30811"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "tls",
+        "tlsSettings": {
+          "certificates": [
+            {
+              "certificate": [
+                "-----BEGIN CERTIFICATE-----",
+                "MIIDJTCCAg2gAwIBAgIULoKaZ+tNXffEL7xq94mjxhX++VAwDQYJKoZIhvcNAQEL",
+                "BQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20wHhcNMjYxMjE3MTIxMzQ2WhcNMzYx",
+                "MjE0MTIxMzQ2WjAWMRQwEgYDVQQDDAtleGFtcGxlLmNvbTCCASIwDQYJKoZIhvcN",
+                "AQEBBQADggEPADCCAQoCggEBAK2Y+YyfRFEESM729+gSASiNVoDliJrMX8I71n2s",
+                "Mmt+cDviiXByBAoxS2AfSwxopcduVW07INvc7WNjXzLqsJkEu23OjSEdvdmz/tNt",
+                "8jxO4jv6P4g4VOG4n6dFexIMX0VHSRapZPLO6QZvF3QpF0v5Pk5UjdqctoCugMZh",
+                "hg2tdvPKVy0u6Lz7MCth1EaoeVdLal/FrUShzsTH6AHfc0klXEoaXIMtjbknrVot",
+                "VnPAplhGY47HQ4yDBslA3LSAqKXPbDR+mJ2GNWBR6EecS4VM7MpcFBlrIvATCp0s",
+                "xO+sm701xUgR176/35ARj22xj26y1y8I4RYxVHV8PNYRkZkCAwEAAaNrMGkwHQYD",
+                "VR0OBBYEFPhg7gSKggLeHpdoEtWarl3B5tXLMB8GA1UdIwQYMBaAFPhg7gSKggLe",
+                "HpdoEtWarl3B5tXLMA8GA1UdEwEB/wQFMAMBAf8wFgYDVR0RBA8wDYILZXhhbXBs",
+                "ZS5jb20wDQYJKoZIhvcNAQELBQADggEBAEn2O3KgbmwUzPsx2wSY74Vtrv398C1L",
+                "8UQk+mj2vuvf3Qz24+mq89RXqO7lHwPRNn2ZyGWT7nJZKd8wuXBjkcUGvrIBRkZr",
+                "koV7A2G+9clCTWq/tIJiJglCOgmEAd6cE8DDpi9aO5pwVkMabQy0+TkX3EtJiq//",
+                "33/WBeoGdt8qy6tvZHvjyn6Z3XteIZq0e0jWn34jwXZ2zuChLmItc+nHEZqj4mmi",
+                "AMwvM27rLVgt+atd2ASD99guHwWvv6ILRWoCrw/W6V23mkyHxUKMNT75eYSewNGF",
+                "wPqSLtNsYA+wqABN5Dqh+F8PpKxHQT4h3DrbJ5yDYXyo3foq6y8W/Kk=",
+                "-----END CERTIFICATE-----"
+              ],
+              "key": [
+                "-----BEGIN PRIVATE KEY-----",
+                "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCtmPmMn0RRBEjO",
+                "9vfoEgEojVaA5YiazF/CO9Z9rDJrfnA74olwcgQKMUtgH0sMaKXHblVtOyDb3O1j",
+                "Y18y6rCZBLttzo0hHb3Zs/7TbfI8TuI7+j+IOFThuJ+nRXsSDF9FR0kWqWTyzukG",
+                "bxd0KRdL+T5OVI3anLaAroDGYYYNrXbzylctLui8+zArYdRGqHlXS2pfxa1Eoc7E",
+                "x+gB33NJJVxKGlyDLY25J61aLVZzwKZYRmOOx0OMgwbJQNy0gKilz2w0fpidhjVg",
+                "UehHnEuFTOzKXBQZayLwEwqdLMTvrJu9NcVIEde+v9+QEY9tsY9ustcvCOEWMVR1",
+                "fDzWEZGZAgMBAAECggEADPRxTRH2pHAkKdPK4NX1IaxYhAJ9HQY68DEMevDui1CS",
+                "ehmYBZzwmb0fgaMcM+ccVgNxGxdyRo4YZhYcnN1gQ+8TOKjVJd9FE3nH/snB7ce6",
+                "QN0WQClqBjVDrtUzz78+HdqpxOfryWXxBGKmdqv5WdlWEbzkICgZQ4WiRQuymBMW",
+                "J2/jd91YlrMBzze7XwJWwPcJKVlXG8K514fw8fY48OX6teJYu1WwFhS4OUqykkY9",
+                "dDs+c3zjTx0Gx6IDoitlTk+q58S6PXgrbWjIPsZHgSpM5Eq39sSRhoFbJaXZ268k",
+                "d7FS+hxN+FVU8/lqlSnGN/uBiV8WFMomzUga5yb4bQKBgQDYi++GCJgriZf/Mwzu",
+                "AM+Ko85hg6nzEwQ3qRm+X2xE6JrcZLK4xrtsgTcdptA9ewe3jyhzU9NAg7lEvdY5",
+                "MbF8nawm69PpHXxiixJJgdTQrtQcF5GIOmzTtH2H3+dDej3HsYXKGFBrKPj5hzJG",
+                "9QkC37seFXnTp2AKevfsQCnQNQKBgQDNOdROHQWUTgnaa8lfaOTC7QZxfOHFoCk8",
+                "6A36oo8V37oxLaY13smZqRCKXGlrJxUmgcnMpo3Y+eD3BWvACrEnd5DanFgjme1T",
+                "6+pbd/tqloSkVRBiushutrCGcUS/FBmKFFx4lE5hrWGZN6KTEe2ixyxNIl9N7USL",
+                "h4x73D+wVQKBgFCChoVAwMK/H2HkaxQ5/O/Aw0SCHTeghFrlZgrfk3NzP9BdKA2G",
+                "5bwLtqAxmw6gpVfbw+BM9CfyUXl7UyBkl2aLgKvf1iO/sLU6m4v011jXB0mCgbsy",
+                "ba+wVVOlLWhrFHkgSWu/6nZM/3RWjZzQEY+d+wXOWkMU4aJD4dVWbbVZAoGAAqIw",
+                "WERFEw8hTz08202USfASuhgZKZkRjmeH7mRxo504XXMxg9V1DtS9kpj2/VoGCnV1",
+                "6ntkrJkgSus148P/W/tLz5JcCzDpe782RbA3eLmvwBAbYrj0437Sqxb/A9i1LzFt",
+                "slps2xIHg5jULED5pLIbnm3HfU+DJqs5oUlFQ/UCgYB1j/3ltHjXNcYTng+DN9rJ",
+                "VG8kseR1ShqYcKdjv/xJb0x3Bz5ulDi5e1kA3p1H5DUQq9nWAwhHHx/HS2wxQTOg",
+                "z3qLB12T8xp5inuYKeahbHpa/Qc/ZPIpHKmkZBp196fxNE4G5N0iktJlNTUh8lZh",
+                "5JP5T3KN/fyLNUg3qASkeA==",
+                "-----END PRIVATE KEY-----"
+              ]
+            }
+          ]
+        },
+        "wsSettings": {
+          "path": "/ws",
+          "host": "example.com"
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,16 +1,16 @@
+//! Port of Go `congestion/bbr/clock.go`.
+
 use std::time::Instant;
 
-#[derive(Clone)]
-pub struct Clock {
-    start: Instant,
+pub trait Clock {
+    fn now(&self) -> Instant;
 }
 
-impl Clock {
-    pub fn new() -> Self { Self { start: Instant::now(), } }
-    pub fn now(&self) -> Instant { Instant::now() }
-    pub fn elapsed(&self) -> std::time::Duration { self.start.elapsed() }
-}
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DefaultClock;
 
-impl Default for Clock {
-    fn default() -> Self { Self::new() }
+impl Clock for DefaultClock {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
 }

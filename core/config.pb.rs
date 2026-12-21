@@ -1,13 +1,16 @@
 use crate::common::serial::TypedMessage;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ::prost::Message)]
 pub struct InboundHandlerConfig {
     #[serde(default)]
+    #[prost(string, tag = "1")]
     pub tag: String,
     #[serde(rename = "receiver_settings", alias = "receiverSettings", default)]
+    #[prost(message, optional, tag = "2")]
     pub receiver_settings: Option<TypedMessage>,
     #[serde(rename = "proxy_settings", alias = "proxySettings", default)]
+    #[prost(message, optional, tag = "3")]
     pub proxy_settings: Option<TypedMessage>,
 }
 
@@ -33,17 +36,22 @@ impl InboundHandlerConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ::prost::Message)]
 pub struct OutboundHandlerConfig {
     #[serde(default)]
+    #[prost(string, tag = "1")]
     pub tag: String,
     #[serde(rename = "sender_settings", alias = "senderSettings", default)]
+    #[prost(message, optional, tag = "2")]
     pub sender_settings: Option<TypedMessage>,
     #[serde(rename = "proxy_settings", alias = "proxySettings", default)]
+    #[prost(message, optional, tag = "3")]
     pub proxy_settings: Option<TypedMessage>,
     #[serde(default)]
+    #[prost(int64, tag = "4")]
     pub expire: i64,
     #[serde(default)]
+    #[prost(string, tag = "5")]
     pub comment: String,
 }
 
@@ -71,15 +79,19 @@ impl OutboundHandlerConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ::prost::Message)]
 pub struct Config {
     #[serde(default)]
+    #[prost(message, repeated, tag = "1")]
     pub inbound: Vec<InboundHandlerConfig>,
     #[serde(default)]
+    #[prost(message, repeated, tag = "2")]
     pub outbound: Vec<OutboundHandlerConfig>,
     #[serde(default)]
+    #[prost(message, repeated, tag = "4")]
     pub app: Vec<TypedMessage>,
     #[serde(default)]
+    #[prost(message, repeated, tag = "6")]
     pub extension: Vec<TypedMessage>,
 }
 

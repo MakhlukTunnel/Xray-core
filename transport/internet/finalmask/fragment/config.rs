@@ -14,7 +14,10 @@ impl Config {
     pub fn length_for_segment(&self, seg_idx: usize) -> (i64, i64) {
         if !self.lengths_min.is_empty() && !self.lengths_max.is_empty() {
             let i = seg_idx.min(self.lengths_min.len() - 1);
-            (self.lengths_min[i], self.lengths_max[i.min(self.lengths_max.len() - 1)])
+            (
+                self.lengths_min[i],
+                self.lengths_max[i.min(self.lengths_max.len() - 1)],
+            )
         } else {
             (self.length_min, self.length_max)
         }
@@ -22,7 +25,10 @@ impl Config {
     pub fn delay_for_segment(&self, seg_idx: usize) -> (i64, i64) {
         if !self.delays_min.is_empty() && !self.delays_max.is_empty() {
             let i = seg_idx.min(self.delays_min.len() - 1);
-            (self.delays_min[i], self.delays_max[i.min(self.delays_max.len() - 1)])
+            (
+                self.delays_min[i],
+                self.delays_max[i.min(self.delays_max.len() - 1)],
+            )
         } else {
             (self.delay_min, self.delay_max)
         }

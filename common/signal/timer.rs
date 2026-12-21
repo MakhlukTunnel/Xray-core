@@ -1,87 +1,154 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-use tokio::task::JoinHandle;
+use std::time::Duration;
+use tokio::time::Instant;
 
 pub trait ActivityUpdater: Send + Sync {
     fn update(&self);
 }
 
+type Callback = Box<dyn FnOnce() + Send + 'static>;
+
+struct State {
+    updated: bool,
+    consumed: bool,
+    generation: u64,
+    timeout: Duration,
+    last_activity: Instant,
+    armed: bool,
+    on_timeout: Option<Callback>,
+    task: Option<tokio::task::AbortHandle>,
+}
+
 pub struct ActivityTimer {
-    timeout: Mutex<Duration>,
-    last_activity: Arc<AtomicU64>,
-    start_time: Instant,
-    consumed: Arc<AtomicBool>,
-    on_timeout: Arc<Mutex<Option<Box<dyn FnOnce() + Send + 'static>>>>,
-    task_handle: Mutex<Option<JoinHandle<()>>>,
+    state: Arc<Mutex<State>>,
 }
 
 impl ActivityTimer {
+    // An unarmed timer for legacy elapsed-time observations. Production timers
+    // are armed by with_callback / cancel_after_inactivity / set_timeout.
     pub fn new(timeout: Duration) -> Self {
         Self {
-            timeout: Mutex::new(timeout),
-            last_activity: Arc::new(AtomicU64::new(0)),
-            start_time: Instant::now(),
-            consumed: Arc::new(AtomicBool::new(false)),
-            on_timeout: Arc::new(Mutex::new(None)),
-            task_handle: Mutex::new(None),
+            state: Arc::new(Mutex::new(State {
+                updated: false,
+                consumed: false,
+                generation: 0,
+                timeout,
+                last_activity: Instant::now(),
+                armed: false,
+                on_timeout: None,
+                task: None,
+            })),
         }
     }
-    pub fn with_callback<F: FnOnce() + Send + 'static>(timeout: Duration, on_timeout: F) -> Arc<Self> {
-        let timer = Arc::new(Self {
-            timeout: Mutex::new(timeout), last_activity: Arc::new(AtomicU64::new(0)), start_time: Instant::now(),
-            consumed: Arc::new(AtomicBool::new(false)), on_timeout: Arc::new(Mutex::new(Some(Box::new(on_timeout)))),
-            task_handle: Mutex::new(None),
-        });
+
+    pub fn with_callback<F: FnOnce() + Send + 'static>(
+        timeout: Duration,
+        on_timeout: F,
+    ) -> Arc<Self> {
+        let timer = Arc::new(Self::new(timeout));
+        timer.state.lock().unwrap().on_timeout = Some(Box::new(on_timeout));
         timer.set_timeout(timeout);
         timer
     }
+
     pub fn update(&self) {
-        let elapsed = self.start_time.elapsed().as_millis() as u64;
-        self.last_activity.store(elapsed, Ordering::SeqCst);
+        let mut state = self.state.lock().unwrap();
+        // Go uses a channel of capacity one: any number of updates in one
+        // interval supplies exactly one token for the next check.
+        state.updated = true;
+        state.last_activity = Instant::now();
     }
+
     pub fn is_timeout(&self) -> bool {
-        let last = self.last_activity.load(Ordering::SeqCst);
-        let current = self.start_time.elapsed().as_millis() as u64;
-        let timeout_millis = self.timeout.lock().unwrap().as_millis() as u64;
-        current.saturating_sub(last) >= timeout_millis
+        let state = self.state.lock().unwrap();
+        state.consumed || (!state.armed && state.last_activity.elapsed() >= state.timeout)
     }
-    pub fn is_timed_out(&self) -> bool { self.is_timeout() }
+
+    pub fn is_timed_out(&self) -> bool {
+        self.is_timeout()
+    }
+
+    fn finish_locked(state: &mut State) -> Option<Callback> {
+        if state.consumed {
+            return None;
+        }
+        state.consumed = true;
+        if let Some(task) = state.task.take() {
+            task.abort();
+        }
+        state.on_timeout.take()
+    }
+
     pub fn finish(&self) {
-        if !self.consumed.swap(true, Ordering::SeqCst) && let Some(cb) = self.on_timeout.lock().unwrap().take()
-        { cb(); }
+        let callback = Self::finish_locked(&mut self.state.lock().unwrap());
+        if let Some(callback) = callback {
+            callback();
+        }
     }
+
     pub fn set_timeout(self: &Arc<Self>, timeout: Duration) {
-        if self.consumed.load(Ordering::Relaxed) { return; }
-        if timeout.is_zero() { self.finish(); return; }
-        *self.timeout.lock().unwrap() = timeout;
-        let mut handle_guard = self.task_handle.lock().unwrap();
-        if let Some(h) = handle_guard.take() { h.abort(); }
-        self.update();
-        let this = Arc::downgrade(self);
-        *handle_guard = Some(tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(timeout).await;
-                let Some(timer) = this.upgrade() else { break; };
-                if timer.consumed.load(Ordering::Relaxed) { break; }
-                if timer.is_timeout() { timer.finish(); break; }
+        let mut state = self.state.lock().unwrap();
+        if state.consumed {
+            return;
+        }
+        if timeout.is_zero() {
+            let callback = Self::finish_locked(&mut state);
+            drop(state);
+            if let Some(callback) = callback {
+                callback();
             }
-        }));
+            return;
+        }
+        if let Some(task) = state.task.take() {
+            task.abort();
+        }
+        state.timeout = timeout;
+        state.armed = true;
+        state.generation = state.generation.wrapping_add(1);
+        let generation = state.generation;
+        // SetTimeout restarts the checker but preserves the activity token.
+        let mut next_check = Instant::now() + timeout;
+        let shared = self.state.clone();
+        let task = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep_until(next_check).await;
+                {
+                    let mut state = shared.lock().unwrap();
+                    if state.consumed || state.generation != generation {
+                        return;
+                    }
+                    if state.updated {
+                        state.updated = false;
+                    } else {
+                        let callback = Self::finish_locked(&mut state);
+                        // Run the callback even when this task has just marked
+                        // itself aborted; there is no suspension before it.
+                        drop(state);
+                        if let Some(callback) = callback {
+                            callback();
+                        }
+                        return;
+                    }
+                }
+                // Periodic schedules the next check after Execute completes.
+                next_check = Instant::now() + timeout;
+            }
+        });
+        state.task = Some(task.abort_handle());
     }
 }
 
 impl ActivityUpdater for ActivityTimer {
-    fn update(&self) { self.update(); }
-}
-
-impl Drop for ActivityTimer {
-    fn drop(&mut self) {
-        if let Ok(mut guard) = self.task_handle.lock() && let Some(handle) = guard.take()
-        { handle.abort(); }
+    fn update(&self) {
+        ActivityTimer::update(self);
     }
 }
 
+// The scheduled task owns its state, as time.AfterFunc does in Go. Dropping the
+// caller's timer handle does not cancel the scheduled timeout callback.
 pub fn cancel_after_inactivity<F>(on_timeout: F, timeout: Duration) -> Arc<ActivityTimer>
 where
     F: FnOnce() + Send + 'static,
-{ ActivityTimer::with_callback(timeout, on_timeout) }
+{
+    ActivityTimer::with_callback(timeout, on_timeout)
+}

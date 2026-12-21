@@ -1,0 +1,334 @@
+{
+  "cases": [
+    {
+      "name": null,
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "0",
+      "alt": null,
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "0",
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": "1",
+      "alt": null,
+      "initial": 1048576,
+      "cached": 1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "1",
+      "initial": 1048576,
+      "cached": 1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2",
+      "alt": null,
+      "initial": 2097152,
+      "cached": 2097152,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "2",
+      "initial": 2097152,
+      "cached": 2097152,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-1",
+      "alt": null,
+      "initial": -1048576,
+      "cached": -1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-1",
+      "initial": -1048576,
+      "cached": -1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-17",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-17",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-18",
+      "alt": null,
+      "initial": -18874368,
+      "cached": -18874368,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-18",
+      "initial": -18874368,
+      "cached": -18874368,
+      "reloaded": 7340032
+    },
+    {
+      "name": "+3",
+      "alt": null,
+      "initial": 3145728,
+      "cached": 3145728,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "+3",
+      "initial": 3145728,
+      "cached": 3145728,
+      "reloaded": 7340032
+    },
+    {
+      "name": " 2",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": " 2",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2 ",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "2 ",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "1_0",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "1_0",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "0x10",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "0x10",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2147483647",
+      "alt": null,
+      "initial": -1048576,
+      "cached": -1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "2147483647",
+      "initial": -1048576,
+      "cached": -1048576,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2147483648",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "2147483648",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-2147483648",
+      "alt": null,
+      "initial": 0,
+      "cached": 0,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-2147483648",
+      "initial": 0,
+      "cached": 0,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-2147483649",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-2147483649",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "4096",
+      "alt": null,
+      "initial": 0,
+      "cached": 0,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "4096",
+      "initial": 0,
+      "cached": 0,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2048",
+      "alt": null,
+      "initial": -2147483648,
+      "cached": -2147483648,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "2048",
+      "initial": -2147483648,
+      "cached": -2147483648,
+      "reloaded": 7340032
+    },
+    {
+      "name": "-0",
+      "alt": null,
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "-0",
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": "00",
+      "alt": null,
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "00",
+      "initial": -1,
+      "cached": -1,
+      "reloaded": 7340032
+    },
+    {
+      "name": "3.5",
+      "alt": null,
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": null,
+      "alt": "3.5",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "",
+      "alt": "2",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "bad",
+      "alt": "2",
+      "initial": 524288,
+      "cached": 524288,
+      "reloaded": 7340032
+    },
+    {
+      "name": "2",
+      "alt": "bad",
+      "initial": 2097152,
+      "cached": 2097152,
+      "reloaded": 7340032
+    }
+  ],
+  "goarch": "amd64"
+}

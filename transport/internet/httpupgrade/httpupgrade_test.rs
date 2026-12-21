@@ -103,7 +103,7 @@ mod tests {
         assert_eq!(&read_buf2, b"Stream Data");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn test_httpupgrade_path_mismatch_rejected() {
         let (client_raw, server_raw) = tokio::io::duplex(4096);
 

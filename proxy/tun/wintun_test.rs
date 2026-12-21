@@ -10,6 +10,7 @@ mod tests {
     fn test_tun_ipv4_tcp_packet_parsing() {
         let mut packet = vec![0u8; 40];
         packet[0] = 0x45;
+        packet[2..4].copy_from_slice(&40u16.to_be_bytes());
         packet[9] = 6;
         packet[12] = 192;
         packet[13] = 168;
@@ -38,6 +39,7 @@ mod tests {
     fn test_tun_ipv4_udp_packet_parsing() {
         let mut packet = vec![0u8; 28];
         packet[0] = 0x45;
+        packet[2..4].copy_from_slice(&28u16.to_be_bytes());
         packet[9] = 17;
         packet[12] = 10;
         packet[13] = 0;

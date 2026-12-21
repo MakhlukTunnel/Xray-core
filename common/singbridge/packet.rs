@@ -1,5 +1,3 @@
-use std::net::SocketAddr;
-use std::time::Duration;
 use super::destination::{Socksaddr, to_destination, to_socksaddr};
 use super::error::return_error;
 use crate::common::buf::{Buffer, MultiBuffer};
@@ -7,6 +5,8 @@ use crate::common::errors::{Error, Result};
 use crate::common::net::{Destination, Network};
 use crate::transport::Link;
 use crate::transport::pipe::{Reader as PipeReader, Writer as PipeWriter};
+use std::net::SocketAddr;
+use std::time::Duration;
 
 pub const PACKET_READ_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -30,18 +30,30 @@ impl PacketConnWrapper {
         Self::new(link.reader.clone(), link.writer.clone(), dest)
     }
     pub async fn read_packet(&mut self) -> Result<(Buffer, Socksaddr)> {
-        if !self.cached.is_empty() { return Ok((self.cached.remove(0), to_socksaddr(&self.default_dest))); }
-        match self.reader.read_multi_buffer_timeout(PACKET_READ_TIMEOUT).await {
+        if !self.cached.is_empty() {
+            return Ok((self.cached.remove(0), to_socksaddr(&self.default_dest)));
+        }
+        match self
+            .reader
+            .read_multi_buffer_timeout(PACKET_READ_TIMEOUT)
+            .await
+        {
             Ok(mb) => {
                 let mut buffers = mb.into_buffers();
                 if buffers.is_empty() {
-                    return Err(Error::Io(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "empty packet multibuffer")));
+                    return Err(Error::Io(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "empty packet multibuffer",
+                    )));
                 }
                 let first = buffers.remove(0);
                 self.cached = buffers;
                 Ok((first, to_socksaddr(&self.default_dest)))
             }
-            Err(e) => { self.reader.interrupt().await; Err(e) }
+            Err(e) => {
+                self.reader.interrupt().await;
+                Err(e)
+            }
         }
     }
     pub async fn write_packet(&self, buffer: Buffer, dest: Socksaddr) -> Result<()> {
@@ -50,7 +62,9 @@ impl PacketConnWrapper {
         mb.push(buffer);
         self.writer.write_multi_buffer(mb).await
     }
-    pub async fn close(&self) -> Result<()> { self.writer.close().await }
+    pub async fn close(&self) -> Result<()> {
+        self.writer.close().await
+    }
 }
 
 pub async fn copy_packet_conn(link: &Link, destination: Destination) -> Result<()> {

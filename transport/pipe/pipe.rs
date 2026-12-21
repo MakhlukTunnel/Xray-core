@@ -24,11 +24,24 @@ pub fn discard_overflow() -> OptionFn {
 
 pub fn new_with_options(opts: Vec<OptionFn>) -> (Reader, Writer) {
     let mut opt = PipeOption::new();
-    for o in opts { o(&mut opt); }
+    for o in opts {
+        o(&mut opt);
+    }
     new_pipe(opt)
 }
 
 pub fn new_pipe(opt: PipeOption) -> (Reader, Writer) {
     let p = Pipe::new(opt);
     (Reader::new(p.clone()), Writer::new(p))
+}
+
+/// Equivalent to OptionsFromContext: the incoming link's buffer policy controls
+/// its pipe. DNS outbound userLevel selects timeouts, not this byte limit.
+pub fn options_from_context(session: &crate::common::protocol::SessionContext) -> PipeOption {
+    PipeOption {
+        limit: session
+            .buffer_policy
+            .unwrap_or_else(|| crate::features::policy::default_buffer_policy().per_connection),
+        discard_overflow: false,
+    }
 }

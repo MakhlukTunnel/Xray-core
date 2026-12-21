@@ -26,11 +26,22 @@ impl FileLocker {
         self.file = Some(f);
         Ok(())
     }
-    pub fn release(&mut self) { if self.file.take().is_some() { let _ = std::fs::remove_file(&self.path); } }
+    pub fn release(&mut self) {
+        if self.file.take().is_some() {
+            if let Err(e) = std::fs::remove_file(&self.path) {
+                crate::common::errors::log_info_inner(
+                    &e,
+                    format!("failed to remove file: {}", self.path.display()),
+                );
+            }
+        }
+    }
 }
 
 impl Drop for FileLocker {
-    fn drop(&mut self) { self.release(); }
+    fn drop(&mut self) {
+        self.release();
+    }
 }
 
 #[cfg(test)]

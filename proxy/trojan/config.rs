@@ -1,20 +1,31 @@
-use serde::{Deserialize, Serialize};
+use super::config_pb::Account;
+use crate::common::{
+    errors::{Error, Result},
+    protocol::user_pb::User,
+    serial::TypedMessage,
+};
+use prost::Message;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrojanAccount {
-    pub password: String,
-    #[serde(default)]
-    pub email: Option<String>,
-}
+pub const ACCOUNT: &str = "xray.proxy.trojan.Account";
+pub const INBOUND: &str = "xray.proxy.trojan.ServerConfig";
+pub const OUTBOUND: &str = "xray.proxy.trojan.ClientConfig";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrojanServerConfig {
-    pub clients: Vec<TrojanAccount>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrojanClientConfig {
-    pub address: String,
-    pub port: u16,
-    pub password: String,
+impl Account {
+    pub fn from_user(user: &User) -> Result<Self> {
+        let account = user
+            .account
+            .as_ref()
+            .ok_or_else(|| Error::Config("Account is missing".into()))?;
+        if account.type_name() != ACCOUNT {
+            return Err(Error::Config(format!(
+                "Unknown account type: {}",
+                account.type_name()
+            )));
+        }
+        Self::decode(account.value.as_slice())
+            .map_err(|e| Error::Config(format!("invalid Trojan account: {e}")))
+    }
+    pub fn typed(&self) -> TypedMessage {
+        TypedMessage::new(ACCOUNT, self.encode_to_vec())
+    }
 }

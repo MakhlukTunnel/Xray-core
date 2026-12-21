@@ -12,20 +12,37 @@ pub struct SessionRouteContext {
 impl SessionRouteContext {
     pub fn new(session: SessionContext) -> Self {
         Self {
+            attributes: session.attributes.clone(),
             session,
-            attributes: HashMap::new(),
         }
     }
 }
 
 impl RoutingContext for SessionRouteContext {
-    fn get_inbound_tag(&self) -> &str { &self.session.inbound_tag }
-    fn get_source_ips(&self) -> Vec<IpAddr> { self.session.source.map(|s| vec![s.ip()]).unwrap_or_default() }
-    fn get_source_port(&self) -> u16 { self.session.source.map(|s| s.port()).unwrap_or(0) }
+    fn get_inbound_tag(&self) -> &str {
+        &self.session.inbound_tag
+    }
+    fn get_source_ips(&self) -> Vec<IpAddr> {
+        self.session
+            .source
+            .map(|s| vec![s.ip()])
+            .unwrap_or_default()
+    }
+    fn get_source_port(&self) -> u16 {
+        self.session.source.map(|s| s.port()).unwrap_or(0)
+    }
     fn get_target_ips(&self) -> Vec<IpAddr> {
-        if let Some(target) = &self.session.route_target && let Some(ip) = target.address.to_ip()
-        { return vec![ip]; }
-        self.session.destination.address.to_ip().map(|ip| vec![ip]).unwrap_or_default()
+        if let Some(target) = &self.session.route_target
+            && let Some(ip) = target.address.to_ip()
+        {
+            return vec![ip];
+        }
+        self.session
+            .destination
+            .address
+            .to_ip()
+            .map(|ip| vec![ip])
+            .unwrap_or_default()
     }
     fn get_target_port(&self) -> u16 {
         if let Some(target) = &self.session.route_target {
@@ -34,15 +51,39 @@ impl RoutingContext for SessionRouteContext {
             self.session.destination.port
         }
     }
+    fn get_local_ips(&self) -> Vec<IpAddr> {
+        self.session.local.map(|s| vec![s.ip()]).unwrap_or_default()
+    }
+    fn get_local_port(&self) -> u16 {
+        self.session.local.map(|s| s.port()).unwrap_or(0)
+    }
+    fn get_vless_route(&self) -> u16 {
+        self.session.vless_route
+    }
     fn get_target_domain(&self) -> Option<&str> {
-        if let Some(d) = self.session.sniffed_domain.as_deref() { return Some(d); }
-        if let Some(target) = &self.session.route_target && let Some(d) = target.address.domain_name()
-        { return Some(d); }
+        if let Some(d) = self.session.sniffed_domain.as_deref() {
+            return Some(d);
+        }
+        if let Some(target) = &self.session.route_target
+            && let Some(d) = target.address.domain_name()
+        {
+            return Some(d);
+        }
         self.session.destination.address.domain_name()
     }
-    fn get_network(&self) -> Network { self.session.destination.network }
-    fn get_protocol(&self) -> Option<&str> { self.session.sniffed_protocol.as_deref() }
-    fn get_user(&self) -> Option<&str> { self.session.user.as_ref().map(|u| u.email.as_str()) }
-    fn get_attributes(&self) -> &HashMap<String, String> { &self.attributes }
-    fn get_skip_dns_resolve(&self) -> bool { false }
+    fn get_network(&self) -> Network {
+        self.session.destination.network
+    }
+    fn get_protocol(&self) -> Option<&str> {
+        self.session.sniffed_protocol.as_deref()
+    }
+    fn get_user(&self) -> Option<&str> {
+        self.session.user.as_ref().map(|u| u.email.as_str())
+    }
+    fn get_attributes(&self) -> &HashMap<String, String> {
+        &self.attributes
+    }
+    fn get_skip_dns_resolve(&self) -> bool {
+        self.session.skip_dns_resolve
+    }
 }

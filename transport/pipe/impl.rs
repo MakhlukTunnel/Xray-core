@@ -1,9 +1,9 @@
+use crate::common::buf::MultiBuffer;
+use crate::common::errors::{Error, Result};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, Notify};
-use pingora_timeout::timeout;
-use crate::common::buf::MultiBuffer;
-use crate::common::errors::{Error, Result};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -17,7 +17,6 @@ pub struct PipeOption {
     pub limit: i32,
     pub discard_overflow: bool,
 }
-
 impl PipeOption {
     pub fn new() -> Self {
         Self {
@@ -25,120 +24,188 @@ impl PipeOption {
             discard_overflow: false,
         }
     }
-    pub fn is_full(&self, cur_size: usize) -> bool { self.limit >= 0 && (cur_size as i32) > self.limit }
+    pub fn is_full(&self, current: usize) -> bool {
+        self.limit >= 0 && (current as i32) > self.limit
+    }
 }
-
 pub struct PipeInner {
     pub data: MultiBuffer,
     pub state: State,
     pub option: PipeOption,
     pub pending_error: Option<Error>,
 }
-
 pub struct Pipe {
-    pub inner: Mutex<PipeInner>,
+    pub inner: Arc<Mutex<PipeInner>>,
     pub read_signal: Notify,
     pub write_signal: Notify,
-    pub done_notify: Notify,
+    error_space: Notify,
+    error_signal: Notify,
+    done: CancellationToken,
 }
-
 impl Pipe {
     pub fn new(option: PipeOption) -> Arc<Self> {
         Arc::new(Self {
-            inner: Mutex::new(PipeInner {
+            inner: Arc::new(Mutex::new(PipeInner {
                 data: MultiBuffer::new(),
                 state: State::Open,
                 option,
                 pending_error: None,
-            }),
+            })),
             read_signal: Notify::new(),
             write_signal: Notify::new(),
-            done_notify: Notify::new(),
+            error_space: Notify::new(),
+            error_signal: Notify::new(),
+            done: CancellationToken::new(),
         })
     }
     pub async fn len(&self) -> usize {
-        let guard = self.inner.lock().await;
-        guard.data.len()
+        self.inner.lock().await.data.len()
     }
     pub async fn is_empty(&self) -> bool {
-        let guard = self.inner.lock().await;
-        guard.data.is_empty()
+        self.inner.lock().await.data.is_empty()
     }
-    fn check_read_state(inner: &PipeInner) -> Result<bool> {
+    fn check_read_state(inner: &PipeInner) -> Result<()> {
         match inner.state {
-            State::Open => Ok(false),
-            State::Closed => {
-                if !inner.data.is_empty() {
-                    Ok(false)
-                } else {
-                    Err(Error::Eof)
-                }
-            }
+            State::Open => Ok(()),
+            State::Closed if !inner.data.is_empty() => Ok(()),
+            State::Closed => Err(Error::Eof),
             State::Errord => Err(Error::Closed),
         }
     }
-    pub async fn read_multi_buffer(&self) -> Result<MultiBuffer> {
+    async fn read(&self, errors: bool) -> Result<MultiBuffer> {
         loop {
+            let notified = self.read_signal.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
             {
-                let mut guard = self.inner.lock().await;
-                if let Some(err) = guard.pending_error.take() { return Err(err); }
-                Self::check_read_state(&guard)?;
-                if !guard.data.is_empty() {
-                    let data = std::mem::take(&mut guard.data);
-                    self.write_signal.notify_waiters();
+                let mut inner = self.inner.lock().await;
+                // Go reads state/data before selecting its one-slot error channel.
+                if let Err(error) = Self::check_read_state(&inner) {
+                    self.write_signal.notify_one();
+                    return Err(error);
+                }
+                if !inner.data.is_empty() {
+                    let data = std::mem::take(&mut inner.data);
+                    self.write_signal.notify_one();
                     return Ok(data);
                 }
             }
-            tokio::select! {
-                _ = self.read_signal.notified() => continue,
-                _ = self.done_notify.notified() => {
-                    let guard = self.inner.lock().await;
-                    if guard.state == State::Errord { return Err(Error::Closed); }
-                    if guard.data.is_empty() { return Err(Error::Eof); }
-                }
+            if errors {
+                tokio::select! {_=&mut notified=>{},_=self.done.cancelled()=>{},error=self.take_error()=>return Err(error)}
+            } else {
+                tokio::select! {_=&mut notified=>{},_=self.done.cancelled()=>{}}
             }
         }
     }
-    pub async fn read_multi_buffer_timeout(&self, d: Duration) -> Result<MultiBuffer> {
-        match timeout(d, self.read_multi_buffer()).await {
-            Ok(res) => res,
-            Err(_) => Err(Error::Timeout),
-        }
+    pub async fn read_multi_buffer(&self) -> Result<MultiBuffer> {
+        self.read(true).await
     }
-    pub async fn write_multi_buffer(&self, mut mb: MultiBuffer) -> Result<()> {
-        if mb.is_empty() { return Ok(()); }
+    pub async fn read_multi_buffer_timeout(&self, duration: Duration) -> Result<MultiBuffer> {
+        // TimeoutReader deliberately does not consume ReturnAnError's channel.
+        tokio::time::timeout(duration, self.read(false))
+            .await
+            .map_err(|_| Error::Timeout)?
+    }
+    pub async fn write_multi_buffer(&self, mut data: MultiBuffer) -> Result<()> {
+        if data.is_empty() {
+            return Ok(());
+        }
         loop {
+            let notified = self.write_signal.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
             {
-                let mut guard = self.inner.lock().await;
-                if guard.state != State::Open { return Err(Error::Closed); }
-                if !guard.option.is_full(guard.data.len() + mb.len()) {
-                    guard.data.append(&mut mb);
-                    self.read_signal.notify_waiters();
+                let mut inner = self.inner.lock().await;
+                if inner.state != State::Open {
+                    self.read_signal.notify_one();
+                    return Err(Error::Closed);
+                }
+                // isFull checks the bytes ALREADY queued, not queued + incoming.
+                // Thus equality and the first write into a zero-limit pipe pass.
+                if !inner.option.is_full(inner.data.len()) {
+                    inner.data.append(&mut data);
+                    self.read_signal.notify_one();
                     return Ok(());
                 }
-                if guard.option.discard_overflow { return Ok(()); }
+                if inner.option.discard_overflow {
+                    return Ok(());
+                }
             }
-            tokio::select! {
-                _ = self.write_signal.notified() => continue,
-                _ = self.done_notify.notified() => return Err(Error::Closed),
+            tokio::select! {_=&mut notified=>{},_=self.done.cancelled()=>return Err(Error::Closed)}
+        }
+    }
+    // AsyncWrite adapters wait for admission without retaining the caller's bytes.
+    pub(crate) async fn write_guard(&self) -> Result<tokio::sync::OwnedMutexGuard<PipeInner>> {
+        loop {
+            let ready = self.write_signal.notified();
+            tokio::pin!(ready);
+            ready.as_mut().enable();
+            let inner = self.inner.clone().lock_owned().await;
+            if inner.state != State::Open {
+                return Err(Error::Closed);
             }
+            if !inner.option.is_full(inner.data.len()) || inner.option.discard_overflow {
+                return Ok(inner);
+            }
+            drop(inner);
+            tokio::select! {_=&mut ready=>{},_=self.done.cancelled()=>return Err(Error::Closed)}
         }
     }
     pub async fn close(&self) -> Result<()> {
-        let mut guard = self.inner.lock().await;
-        if guard.state == State::Closed || guard.state == State::Errord { return Ok(()); }
-        guard.state = State::Closed;
-        self.done_notify.notify_waiters();
-        self.read_signal.notify_waiters();
-        self.write_signal.notify_waiters();
+        let mut inner = self.inner.lock().await;
+        if inner.state == State::Open {
+            inner.state = State::Closed;
+            self.done.cancel();
+        }
         Ok(())
     }
     pub async fn interrupt(&self) {
-        let mut guard = self.inner.lock().await;
-        guard.data.clear();
-        guard.state = State::Errord;
-        self.done_notify.notify_waiters();
-        self.read_signal.notify_waiters();
-        self.write_signal.notify_waiters();
+        let mut inner = self.inner.lock().await;
+        if !inner.data.is_empty() {
+            inner.data.clear();
+            if inner.state == State::Closed {
+                inner.state = State::Errord;
+            }
+        }
+        if inner.state != State::Open {
+            return;
+        }
+        inner.state = State::Errord;
+        self.done.cancel();
+    }
+    pub async fn return_an_error(&self, error: Error) {
+        let mut error = Some(error);
+        loop {
+            let ready = self.error_space.notified();
+            tokio::pin!(ready);
+            ready.as_mut().enable();
+            {
+                let mut inner = self.inner.lock().await;
+                if inner.pending_error.is_none() {
+                    inner.pending_error = error.take();
+                    self.error_signal.notify_one();
+                    return;
+                }
+            }
+            ready.await;
+        }
+    }
+    async fn take_error(&self) -> Error {
+        loop {
+            let ready = self.error_signal.notified();
+            tokio::pin!(ready);
+            ready.as_mut().enable();
+            if let Some(error) = self.recover().await {
+                return error;
+            }
+            ready.await;
+        }
+    }
+    pub async fn recover(&self) -> Option<Error> {
+        let error = self.inner.lock().await.pending_error.take();
+        if error.is_some() {
+            self.error_space.notify_one();
+        }
+        error
     }
 }

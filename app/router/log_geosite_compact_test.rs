@@ -16,7 +16,7 @@ mod tests {
         ));
         let outbound = CommanderOutbound::new("commander-out", commander.clone());
         assert_eq!(outbound.tag(), "commander-out");
-        assert_eq!(outbound.commander().tag, "commander-in");
+        assert_eq!(outbound.commander().unwrap().tag, "commander-in");
 
         let dest = Destination::tcp(Address::Domain("localhost".into()), 10085);
         let session = SessionContext::new("commander-in", dest);

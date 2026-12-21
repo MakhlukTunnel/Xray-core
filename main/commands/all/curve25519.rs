@@ -3,28 +3,47 @@ use crate::main::commands::base::command::Command;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use rand::RngCore;
-use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
 
 pub fn gen_curve25519(input_key: Option<&[u8]>) -> Result<([u8; 32], [u8; 32], [u8; 32])> {
     let mut priv_bytes = [0u8; 32];
     match input_key {
         Some(input) if input.len() == 32 => priv_bytes.copy_from_slice(input),
-        Some(_) => return Err(crate::common::errors::Error::Config("Invalid length of X25519 private key".into())),
+        Some(_) => {
+            return Err(crate::common::errors::Error::Config(
+                "Invalid length of X25519 private key".into(),
+            ));
+        }
         None => rand::thread_rng().fill_bytes(&mut priv_bytes),
     }
     priv_bytes[0] &= 248;
     priv_bytes[31] = (priv_bytes[31] & 127) | 64;
     let pub_bytes = *PublicKey::from(&StaticSecret::from(priv_bytes)).as_bytes();
-    let hash: [u8; 32] = Sha256::digest(pub_bytes).into();
+    let hash = crate::common::crypto::blake3::sum256(&pub_bytes);
     Ok((priv_bytes, pub_bytes, hash))
 }
 
 pub fn cmd_curve25519() -> Command {
-    Command::new("curve25519", "xray curve25519 [-i key] [-std]", "Generate Curve25519 keypair and hash").with_run(|args| {
+    Command::new(
+        "curve25519",
+        "xray curve25519 [-i key] [-std]",
+        "Generate Curve25519 keypair and hash",
+    )
+    .with_run(|args| {
         let (priv_k, pub_k, hash) = gen_curve25519(None)?;
-        let enc = |b: &[u8]| if args.contains(&"-std") { STANDARD.encode(b) } else { URL_SAFE_NO_PAD.encode(b) };
-        Ok(format!("PrivateKey: {}\nPassword (PublicKey): {}\nHash32: {}", enc(&priv_k), enc(&pub_k), enc(&hash)))
+        let enc = |b: &[u8]| {
+            if args.contains(&"-std") {
+                STANDARD.encode(b)
+            } else {
+                URL_SAFE_NO_PAD.encode(b)
+            }
+        };
+        Ok(format!(
+            "PrivateKey: {}\nPassword (PublicKey): {}\nHash32: {}",
+            enc(&priv_k),
+            enc(&pub_k),
+            enc(&hash)
+        ))
     })
 }
 

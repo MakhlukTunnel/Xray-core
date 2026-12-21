@@ -23,12 +23,22 @@ pub struct XrayLogger {
 }
 
 impl XrayLogger {
-    pub fn new() -> Self { Self { prefix: "[sing-bridge]".to_string(), } }
-    pub fn with_prefix(prefix: impl Into<String>) -> Self { Self { prefix: prefix.into(), } }
+    pub fn new() -> Self {
+        Self {
+            prefix: "[sing-bridge]".to_string(),
+        }
+    }
+    pub fn with_prefix(prefix: impl Into<String>) -> Self {
+        Self {
+            prefix: prefix.into(),
+        }
+    }
 }
 
 impl Default for XrayLogger {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ContextLogger for XrayLogger {
@@ -60,10 +70,18 @@ impl ContextLogger for XrayLogger {
     fn fatal(&self, _msg: &str) {}
     fn panic(&self, _msg: &str) {}
     fn trace_context(&self, _ctx: &Context, _msg: &str) {}
-    fn debug_context(&self, _ctx: &Context, msg: &str) { self.debug(msg); }
-    fn info_context(&self, _ctx: &Context, msg: &str) { self.info(msg); }
-    fn warn_context(&self, _ctx: &Context, msg: &str) { self.warn(msg); }
-    fn error_context(&self, _ctx: &Context, msg: &str) { self.error(msg); }
+    fn debug_context(&self, _ctx: &Context, msg: &str) {
+        self.debug(msg);
+    }
+    fn info_context(&self, _ctx: &Context, msg: &str) {
+        self.info(msg);
+    }
+    fn warn_context(&self, _ctx: &Context, msg: &str) {
+        self.warn(msg);
+    }
+    fn error_context(&self, _ctx: &Context, msg: &str) {
+        self.error(msg);
+    }
     fn fatal_context(&self, _ctx: &Context, _msg: &str) {}
     fn panic_context(&self, _ctx: &Context, _msg: &str) {}
 }

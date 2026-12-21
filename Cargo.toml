@@ -1,19 +1,42 @@
+[workspace]
+members = ["."]
+default-members = ["."]
+# Nested vendored workspaces retain their own dependency inheritance.
+exclude = [
+    "vendor/russh", "vendor/russh/**", "vendor/russh/russh", "vendor/russh/russh-config",
+    "vendor/russh/cryptovec", "vendor/russh/pageant", "vendor/russh/russh-util",
+    "vendor/kcp-core", "vendor/kcp-tokio", "vendor/smux", "vendor/h2", "vendor/socket2", "vendor/mio",
+    "vendor/h3", "vendor/h3-quinn", "vendor/quinn-proto",
+    "common/net/darwin_libproc",
+    "ffi/android",
+    "testing/parity/protobuf",
+]
+resolver = "2"
+
 [package]
 name = "xray-rs"
-version = "3.5.1"
+version = "26.11.9"
 edition = "2024"
-authors = ["abc15018045126", "Xray Rust Team"]
-description = "High-performance Rust implementation of Xray-core with XTLS Vision, Reality, and TUN support."
-repository = "https://github.com/abc15018045126/xray-rs"
+authors = ["abc15018045126", "Xray Rust Team", "MakhlukTunnel"]
+description = "Xray-core 26.11.9 ported 1:1 to Rust: no GC, REALITY/Vision/ECH/uTLS fingerprints, plus SSH/SlowDNS/HTTP-custom extensions"
+repository = "https://github.com/MakhlukTunnel/Xray-core"
+homepage = "https://github.com/MakhlukTunnel/Xray-core"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
-keywords = ["xray", "vless", "vision", "reality", "tun"]
-categories = ["network-programming", "cryptography"]
-exclude = ["1/", "testing/", "target/", "*.dll", "*.exe", "*.dat", "*.apk", "*.aar"]
+keywords = ["xray", "vless", "reality", "proxy", "anti-censorship"]
+categories = ["network-programming", "cryptography", "command-line-utilities"]
+exclude = ["1/", "testing/", "target/", "*.dll", "*.exe", "*.dat", "*.apk", "*.aar", "ffi/", "platform/"]
 
 [lib]
 name = "xray_core"
 path = "src/lib.rs"
+
+[features]
+# Client-only build for the Android FFI lib (increment 222, user
+# decision): inbound whitelist tun/tproxy(dokodemo)/socks/http,
+# no server inbounds, no REALITY/ECH server, no API/metrics
+# servers, no CLI. Default (full) build is unchanged.
+client-only = []
 
 [[bin]]
 name = "xray"
@@ -30,40 +53,79 @@ codegen-units = 1
 strip = "symbols"
 
 [dependencies]
-tokio = { version = "1.40", features = ["full"] }
-tokio-util = { version = "0.7", features = ["codec", "io"] }
+tokio = { version = "1.40", default-features = false, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", default-features = false, features = ["codec", "io", "rt"] }
 bytes = "1.7"
-h2 = "0.4"
+h2 = { version = "=0.4.20", default-features = false, features = ["unstable"] }
+hyper = { version = "1.10", default-features = false, features = ["client", "server", "http1", "http2"] }
+hyper-util = { version = "0.1.20", default-features = false, features = ["tokio"] }
+http-body-util = { version = "0.1.3", default-features = false }
+idna = { version = "1.1", default-features = false, features = ["alloc", "compiled_data"] }
+url = { version = "2.5", default-features = false, features = ["std"] }
 http = "1"
 futures = "0.3"
+flume = { version = "=0.11.1", default-features = false, features = ["async"] }
 async-trait = "0.1"
 thiserror = "1.0"
 anyhow = "1.0"
-serde = { version = "1.0", features = ["derive"] }
+serde = { version = "1.0", default-features = false, features = ["derive"] }
 serde_json = "1.0"
+serde_yaml = { version = "0.9.34", default-features = false }
+prost = "0.14"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-uuid = { version = "1.10", features = ["v4", "v5", "serde"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+uuid = { version = "1.10", default-features = false, features = ["v4", "v5", "serde"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+quinn-proto = { version = "=0.11.19", default-features = false }
+h3 = { version = "=0.0.9", default-features = false, features = ["i-implement-a-third-party-backend-and-opt-into-breaking-changes"] }
+h3-quinn = { version = "=0.0.12", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 webpki-roots = "0.26"
+brotli = { version = "3.5", default-features = false, features = ["std"] }
 rustls-pki-types = "1.8"
+x509-parser = { version = "0.16", default-features = false }
+subtle = { version = "2.6", default-features = false }
 rcgen = "0.13"
-clap = { version = "4.5", features = ["derive"] }
+time = { version = "0.3", default-features = false, features = ["std"] }
+clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
 rand = "0.8"
 httparse = "1.9"
-socket2 = "0.5"
+socket2 = { version = "=0.5.10", default-features = false, features = ["all"] }
 sha2 = "0.10"
 hex = "0.4"
+ml-kem = { version = "0.3", features = ["getrandom"] }
+ml-dsa = { version = "0.1", default-features = false }
 aes-gcm = "0.10"
+aes = { version = "0.8", default-features = false }
+sha3 = { version = "0.10", default-features = false }
+crc32fast = { version = "1.5", default-features = false }
 chacha20poly1305 = "0.10"
-x25519-dalek = { version = "2.0", features = ["static_secrets"] }
+x25519-dalek = { version = "2.0", default-features = false, features = ["static_secrets", "alloc", "zeroize"] }
+ed25519-dalek = { version = "=3.0.0-pre.7", default-features = false, features = ["alloc", "fast"] }
+p256 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic", "pkcs8"] }
+# ECH HPKE DHKEM P-384/P-521 (already in the lockfile transitively).
+p384 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
+p521 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 hkdf = "0.12"
-tokio-tungstenite = "0.24"
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
 md-5 = "0.10"
 regex = "1.10"
+regex-syntax = "0.8"
+mlua = { version = "0.11.4", default-features = false, features = ["lua51", "send", "vendored"] }
+russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
+# russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
+primefield = { version = "=0.14.0-rc.9", default-features = false }
 sha-1 = "0.10"
-base64 = "0.22"
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+# Certificate compression (RFC 8879) for Firefox uTLS profiles;
+# already in the lockfile transitively.
+zstd = "=0.14.4"
+data-encoding = { version = "2.9", default-features = false, features = ["alloc"] }
+kcp-tokio = { version = "=0.7.0", path = "vendor/kcp-tokio", default-features = false, features = ["tokio"] }
+smux = { version = "=0.2.0", path = "vendor/smux" }
+snow = { version = "=0.10.0", default-features = false, features = ["use-chacha20poly1305", "use-blake2", "use-curve25519", "use-getrandom"] }
 network-interface = "2"
 ipnet = "2"
 ahash = "0.8"
@@ -72,20 +134,40 @@ log = "0.4"
 pingora-pool = "0.9.1"
 pingora-http = "0.9.1"
 pingora-timeout = "0.9.1"
-hickory-resolver = { version = "0.26", features = ["system-config", "tokio", "https-ring", "tls-ring", "webpki-roots"] }
+hickory-resolver = { version = "0.26", default-features = false, features = ["system-config", "tokio", "https-ring", "tls-ring", "webpki-roots"] }
 hickory-proto = "0.26"
+# Keep reviewed transport and SSH patches in-tree.
+[patch.crates-io]
+mio = { path = "vendor/mio", version = "=1.2.5" }
+socket2 = { path = "vendor/socket2", version = "=0.5.10" }
+h2 = { path = "vendor/h2", version = "=0.4.20" }
+russh = { path = "vendor/russh/russh", version = "=0.61.1" }
+kcp-core = { path = "vendor/kcp-core", version = "=0.3.0" }
+h3 = { path = "vendor/h3", version = "=0.0.9" }
+h3-quinn = { path = "vendor/h3-quinn", version = "=0.0.12" }
+quinn-proto = { path = "vendor/quinn-proto", version = "=0.11.19" }
+rustls = { path = "vendor/rustls", version = "=0.23.46" }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+nix = { version = "=0.31.4", default-features = false, features = ["zerocopy", "uio", "socket", "net"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-pingora-core = { version = "0.9.1", features = ["rustls"] }
-pingora-load-balancing = { version = "0.9.1", features = ["rustls"] }
+pingora-core = { version = "0.9.1", default-features = false, features = ["rustls"] }
+pingora-load-balancing = { version = "0.9.1", default-features = false, features = ["rustls"] }
 
 [target.'cfg(all(not(windows), not(target_os = "android")))'.dependencies]
-tun = { version = "0.8.14", features = ["async"] }
+tun = { version = "0.8.14", default-features = false, features = ["async"] }
+
+[target.'cfg(not(any(target_os = "linux", target_os = "android")))'.dependencies]
+rustls-native-certs = { version = "0.7.3", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+xray-rs-darwin-libproc = { path = "common/net/darwin_libproc", version = "0.1.0" }
 
 [target.'cfg(windows)'.dependencies]
 xray-rs-window = "0.1.0"
 wintun = { package = "wintun-rs", version = "0.0.6" }
-windows = { version = "0.62", features = [
+windows = { version = "0.62", default-features = false, features = [
     "Win32_Networking_WinSock",
     "Win32_Foundation",
     "Win32_NetworkManagement_Rras",
@@ -107,3 +189,11 @@ rust_2024_compatibility = { level = "deny", priority = -1 }
 all = { level = "deny", priority = -1 }
 module_inception = "allow"
 type_complexity = "allow"
+
+[dev-dependencies]
+tokio = { version = "1.40", default-features = false, features = ["test-util"] }
+# connectip cert_test helper: Go generates RSA-2048 CA/leaf keys; ring
+# cannot generate RSA keys, so the test helper uses the rsa crate (already
+# in the tree via russh) with a rand 0.10 RNG matching its rand_core.
+rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }
+rand010 = { package = "rand", version = "=0.10.4", default-features = false, features = ["std", "std_rng", "sys_rng", "thread_rng"] }

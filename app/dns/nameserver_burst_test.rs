@@ -8,7 +8,7 @@ mod tests {
     #[tokio::test]
     async fn test_local_nameserver_resolution() {
         let ns = LocalNameServer::new();
-        assert_eq!(ns.name(), "local");
+        assert_eq!(ns.name(), "localhost");
 
         let ips = ns.query_ip("localhost").await;
         assert!(ips.is_ok());

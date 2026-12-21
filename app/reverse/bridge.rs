@@ -16,10 +16,18 @@ impl BridgeWorker {
             connections: AtomicU32::new(0),
         }
     }
-    pub fn is_active(&self) -> bool { self.active }
-    pub fn connections(&self) -> u32 { self.connections.load(Ordering::SeqCst) }
-    pub fn inc_connections(&self) { self.connections.fetch_add(1, Ordering::SeqCst); }
-    pub fn dec_connections(&self) { self.connections.fetch_sub(1, Ordering::SeqCst); }
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+    pub fn connections(&self) -> u32 {
+        self.connections.load(Ordering::SeqCst)
+    }
+    pub fn inc_connections(&self) {
+        self.connections.fetch_add(1, Ordering::SeqCst);
+    }
+    pub fn dec_connections(&self) {
+        self.connections.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 pub struct ReverseBridge {

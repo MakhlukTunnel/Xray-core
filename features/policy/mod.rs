@@ -6,3 +6,6 @@ pub use policy::{
     Buffer, Policy, PolicyManager, SessionPolicy, Stats, SystemPolicy, SystemStats, Timeout,
     default_buffer_policy, manager_type, session_default,
 };
+
+#[cfg(test)]
+mod policy_test;

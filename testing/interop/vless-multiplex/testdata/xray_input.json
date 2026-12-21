@@ -1,0 +1,285 @@
+[
+  {
+    "name": "zero_limit_one_offer_then_wait",
+    "limit": 0,
+    "events": [
+      {
+        "op": "offer",
+        "data": "abc",
+        "queued": 3,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "def",
+        "queued": 3,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 3,
+        "results": [
+          "ok",
+          "ok"
+        ],
+        "read": "abc",
+        "error": "ok"
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok"
+        ],
+        "read": "def",
+        "error": "ok"
+      },
+      {
+        "op": "seal",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok"
+        ],
+        "error": "eof"
+      }
+    ]
+  },
+  {
+    "name": "equal_limit_allows_whole_offer",
+    "limit": 4,
+    "events": [
+      {
+        "op": "offer",
+        "data": "abcd",
+        "queued": 4,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "123456",
+        "queued": 10,
+        "results": [
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "z",
+        "queued": 10,
+        "results": [
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 1,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "read": "abcd123456",
+        "error": "ok"
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "read": "z",
+        "error": "ok"
+      },
+      {
+        "op": "seal",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "error": "eof"
+      }
+    ]
+  },
+  {
+    "name": "negative_limit_unbounded",
+    "limit": -1,
+    "events": [
+      {
+        "op": "offer",
+        "data": "abcd",
+        "queued": 4,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "123456",
+        "queued": 10,
+        "results": [
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "z",
+        "queued": 11,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "seal",
+        "queued": 11,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "read": "abcd123456z",
+        "error": "ok"
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "error": "eof"
+      }
+    ]
+  },
+  {
+    "name": "seal_preserves_queue_rejects_waiter",
+    "limit": 0,
+    "events": [
+      {
+        "op": "offer",
+        "data": "accepted",
+        "queued": 8,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "rejected",
+        "queued": 8,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "seal",
+        "queued": 8,
+        "results": [
+          "ok",
+          "closed"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "closed"
+        ],
+        "read": "accepted",
+        "error": "ok"
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "closed"
+        ],
+        "error": "eof"
+      }
+    ]
+  },
+  {
+    "name": "interrupt_discards_queue_rejects_waiter",
+    "limit": 0,
+    "events": [
+      {
+        "op": "offer",
+        "data": "accepted",
+        "queued": 8,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "offer",
+        "data": "rejected",
+        "queued": 8,
+        "results": [
+          "ok"
+        ]
+      },
+      {
+        "op": "interrupt",
+        "queued": 0,
+        "results": [
+          "ok",
+          "closed"
+        ]
+      },
+      {
+        "op": "read",
+        "queued": 0,
+        "results": [
+          "ok",
+          "closed"
+        ],
+        "error": "closed"
+      }
+    ]
+  }
+]

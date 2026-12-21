@@ -1,0 +1,54 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 8388,
+      "protocol": "shadowsocks",
+      "settings": {
+        "method": "aes-256-gcm",
+        "password": "example-password-change-me",
+        "network": "tcp,udp"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "finalmask": {
+          "udp": [
+            {
+              "type": "xdns",
+              "settings": {
+                "domains": [
+                  {
+                    "domain": "t.example.com"
+                  }
+                ],
+                "resolvers": [
+                  {
+                    "type": "udp",
+                    "address": "1.1.1.1:53"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

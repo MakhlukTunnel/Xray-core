@@ -25,12 +25,13 @@ mod tests {
                 "listen": "127.0.0.1",
                 "protocol": "vless",
                 "settings": {
+                    "decryption": "none",
                     "clients": [{ "id": user_id.to_string() }]
                 }
             }],
             "outbounds": [{
                 "tag": "direct",
-                "protocol": "freedom"
+                "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]}
             }]
         }))
         .unwrap();
@@ -51,7 +52,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_vless_port,
-                        "users": [{ "id": user_id.to_string() }]
+                        "users": [{ "id": user_id.to_string(), "encryption": "none" }]
                     }]
                 }
             }]
@@ -102,9 +103,9 @@ mod tests {
                 "port": server_port,
                 "listen": "127.0.0.1",
                 "protocol": "vless",
-                "settings": { "clients": [{ "id": valid_user.to_string() }] }
+                "settings": { "decryption": "none", "clients": [{ "id": valid_user.to_string() }] }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         }))
         .unwrap();
         env.start_node(server_cfg).await.unwrap();
@@ -119,7 +120,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_port,
-                        "users": [{ "id": invalid_user.to_string() }]
+                        "users": [{ "id": invalid_user.to_string(), "encryption": "none" }]
                     }]
                 }
             }]
@@ -160,13 +161,13 @@ mod tests {
         let client_port = pick_port().await;
 
         env.start_node(serde_json::from_value(serde_json::json!({
-            "inbounds": [{ "tag": "vless-in", "port": server_port, "listen": "127.0.0.1", "protocol": "vless", "settings": { "clients": [{ "id": user_id.to_string() }] } }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "inbounds": [{ "tag": "vless-in", "port": server_port, "listen": "127.0.0.1", "protocol": "vless", "settings": { "decryption": "none", "clients": [{ "id": user_id.to_string() }] } }],
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         })).unwrap()).await.unwrap();
 
         env.start_node(serde_json::from_value(serde_json::json!({
             "inbounds": [{ "tag": "socks-in", "port": client_port, "listen": "127.0.0.1", "protocol": "socks" }],
-            "outbounds": [{ "tag": "proxy", "protocol": "vless", "settings": { "vnext": [{ "address": "127.0.0.1", "port": server_port, "users": [{ "id": user_id.to_string() }] }] } }]
+            "outbounds": [{ "tag": "proxy", "protocol": "vless", "settings": { "vnext": [{ "address": "127.0.0.1", "port": server_port, "users": [{ "id": user_id.to_string(), "encryption": "none" }] }] } }]
         })).unwrap()).await.unwrap();
 
         let mut client = tokio::net::TcpStream::connect(format!("127.0.0.1:{}", client_port))

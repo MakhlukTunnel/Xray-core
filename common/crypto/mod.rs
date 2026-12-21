@@ -1,5 +1,6 @@
 pub mod aes;
 pub mod auth;
+pub mod blake3;
 pub mod chacha20;
 pub mod chunk;
 pub mod crypto;

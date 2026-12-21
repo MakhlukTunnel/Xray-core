@@ -27,6 +27,7 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: b"HELLO-SERVER".to_vec(),
+                    ..Default::default()
                 },
                 TCPItem {
                     delay_min: 0,
@@ -35,6 +36,7 @@ mod tests {
                     rand_min: 0x10,
                     rand_max: 0x20,
                     packet: vec![],
+                    ..Default::default()
                 },
             ],
         };
@@ -48,6 +50,7 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: b"HELLO-SERVER".to_vec(),
+                    ..Default::default()
                 },
                 TCPItem {
                     delay_min: 0,
@@ -56,6 +59,7 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: vec![],
+                    ..Default::default()
                 },
             ],
         };
@@ -85,6 +89,7 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: b"REQ-AUTH-TOKEN".to_vec(),
+                    ..Default::default()
                 }],
             }],
             servers: vec![TCPSequence {
@@ -95,6 +100,7 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: b"RESP-AUTH-OK".to_vec(),
+                    ..Default::default()
                 }],
             }],
             errors: vec![],

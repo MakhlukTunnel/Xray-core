@@ -1,0 +1,6919 @@
+{
+  "commands": {
+    "balancer_info": {
+      "long": "Retrieve information of specified balancers, including health, strategy and selecting.\nIf no balancer tag specified, information for all balancers is returned.\n\n> Ensure that \"RoutingService\" is enabled under \"config.api.services\" in the server configuration.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n    xray api bi --server=127.0.0.1:8080 balancer1 balancer2",
+      "name": "bi",
+      "short": "Retrieve balancer information",
+      "usage": "xray api bi [--server=127.0.0.1:8080] [balancer]..."
+    },
+    "balancer_override": {
+      "long": "Override the selection target of a balancer.\n\n> Ensure that the \"RoutingService\" is properly configured under \"config.api.services\" in the server configuration.\n\nOnce the balancer's selection is overridden:\n\n- The balancer's selection result will always be outboundTag\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-r, -remove\n\t\tRemove the existing override.\n\nExample:\n\n    xray api bo --server=127.0.0.1:8080 -b balancer tag\n    xray api bo --server=127.0.0.1:8080 -b balancer -r",
+      "name": "bo",
+      "short": "Override balancer",
+      "usage": "xray api bo [--server=127.0.0.1:8080] <-b balancer> outboundTag <-r>"
+    },
+    "inbound_user": {
+      "long": "Get User info from an inbound.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-tag\n\t    Inbound tag\n\n\t-email\n\t\tThe user's email address. If not provided, all users will be retrieved.\n\nExample:\n\n\txray api inbounduser --server=127.0.0.1:8080 -tag=\"tag name\"\n\txray api inbounduser --server=127.0.0.1:8080 -tag=\"tag name\" -email=\"xray@love.com\"",
+      "name": "inbounduser",
+      "short": "Retrieve inbound user(s)",
+      "usage": "xray api inbounduser [--server=127.0.0.1:8080] -tag=tag [-email=email]"
+    },
+    "inbound_user_add": {
+      "long": "Add users to inbounds.\nArguments:\n\t-s, -server\n\t\tThe API server address. Default 127.0.0.1:8080\n\t-t, -timeout\n\t\tTimeout seconds to call API. Default 3\nExample:\n    xray api adu --server=127.0.0.1:8080  c1.json c2.json",
+      "name": "adu",
+      "short": "Add users to inbounds",
+      "usage": "xray api adu [--server=127.0.0.1:8080] <c1.json> [c2.json]..."
+    },
+    "inbound_user_count": {
+      "long": "Retrieve the user count for a specified inbound tag.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-tag\n\t\tInbound tag\n\nExample:\n\n\txray api inboundusercount --server=127.0.0.1:8080 -tag=\"tag name\"",
+      "name": "inboundusercount",
+      "short": "Retrieve inbound user count",
+      "usage": "xray api inboundusercount [--server=127.0.0.1:8080] -tag=tag"
+    },
+    "inbound_user_remove": {
+      "long": "Remove users from inbounds.\nArguments:\n\t-s, -server\n\t\tThe API server address. Default 127.0.0.1:8080\n\t-t, -timeout\n\t\tTimeout seconds to call API. Default 3\n\t-tag\n\t\tInbound tag\nExample:\n    xray api rmu --server=127.0.0.1:8080 -tag=\"vless-in\" \"xray@love.com\" ...",
+      "name": "rmu",
+      "short": "Remove users from inbounds",
+      "usage": "xray api rmu [--server=127.0.0.1:8080] -tag=tag <email1> [email2]..."
+    },
+    "inbounds_add": {
+      "long": "Add inbounds to Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api adi --server=127.0.0.1:8080 c1.json c2.json",
+      "name": "adi",
+      "short": "Add inbounds",
+      "usage": "xray api adi [--server=127.0.0.1:8080] <c1.json> [c2.json]..."
+    },
+    "inbounds_list": {
+      "long": "List inbounds in Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api lsi --server=127.0.0.1:8080",
+      "name": "lsi",
+      "short": "List inbounds",
+      "usage": "xray api lsi [--server=127.0.0.1:8080] [--isOnlyTags=true]"
+    },
+    "inbounds_remove": {
+      "long": "Remove inbounds from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api rmi --server=127.0.0.1:8080 c1.json \"tag name\"",
+      "name": "rmi",
+      "short": "Remove inbounds",
+      "usage": "xray api rmi [--server=127.0.0.1:8080] <json_file|tag> [json_file] [tag]..."
+    },
+    "logger_restart": {
+      "long": "Restart the logger of Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api restartlogger --server=127.0.0.1:8080",
+      "name": "restartlogger",
+      "short": "Restart the logger",
+      "usage": "xray api restartlogger [--server=127.0.0.1:8080]"
+    },
+    "outbounds_add": {
+      "long": "Add outbounds to Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api ado --server=127.0.0.1:8080 c1.json c2.json",
+      "name": "ado",
+      "short": "Add outbounds",
+      "usage": "xray api ado [--server=127.0.0.1:8080] <c1.json> [c2.json]..."
+    },
+    "outbounds_list": {
+      "long": "List outbounds in Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api lso --server=127.0.0.1:8080",
+      "name": "lso",
+      "short": "List outbounds",
+      "usage": "xray api lso [--server=127.0.0.1:8080]"
+    },
+    "outbounds_remove": {
+      "long": "Remove outbounds from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api rmo --server=127.0.0.1:8080 c1.json \"tag name\"",
+      "name": "rmo",
+      "short": "Remove outbounds",
+      "usage": "xray api rmo [--server=127.0.0.1:8080] <json_file|tag> [json_file] [tag]..."
+    },
+    "rules_add": {
+      "long": "Add routing rules to Xray.\n\nArguments:\n\t<c1.json> [c2.json]...\n\t\tThe configs with the rules to be added. Must be in the xray config format and must have the \"routing\" field\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout seconds to call API. Default 3\n\n\t-append\n\t\tAppend to the existing configuration instead of replacing it. Default false\n\nExample:\n\n\txray api adrules --server=127.0.0.1:8080 c1.json c2.json",
+      "name": "adrules",
+      "short": "Add routing rules",
+      "usage": "xray api adrules [--server=127.0.0.1:8080] <c1.json> [c2.json]..."
+    },
+    "rules_list": {
+      "long": "List routing rules in Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api lsrules --server=127.0.0.1:8080",
+      "name": "lsrules",
+      "short": "List routing rules",
+      "usage": "xray api lsrules [--server=127.0.0.1:8080]"
+    },
+    "rules_remove": {
+      "long": "Remove routing rules by ruleTag from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api rmrules --server=127.0.0.1:8080 ruleTag1 ruleTag2",
+      "name": "rmrules",
+      "short": "Remove routing rules by ruleTag",
+      "usage": "xray api rmrules [--server=127.0.0.1:8080] [ruleTag]..."
+    },
+    "source_ip_block": {
+      "long": "Block connections by source IP address.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-outbound\n\t\tSpecifies the outbound tag.\n\n\t-inbound\n\t\tSpecifies the inbound tag.\n\n\t-ruletag\n\t\tThe ruleTag. Default sourceIpBlock\n\n\t-reset\n\t\tremove ruletag and apply new source IPs. Default false\n\nExample:\n\n\txray api sib --server=127.0.0.1:8080 -outbound=blocked -inbound=socks 1.2.3.4\n\txray api sib --server=127.0.0.1:8080 -outbound=blocked -inbound=socks 1.2.3.4 -reset",
+      "name": "sib",
+      "short": "Block connections by source IP",
+      "usage": "xray api sib [--server=127.0.0.1:8080] -outbound=blocked -inbound=socks 1.2.3.4"
+    },
+    "stats_get": {
+      "long": "Retrieve the statistics from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-name\n\t\tName of the counter.\n\n\t-reset\n\t\tReset the counter after fetching their values. Default false\n\nExample:\n\n\txray api stats --server=127.0.0.1:8080 -name \"inbound>>>statin>>>traffic>>>downlink\"",
+      "name": "stats",
+      "short": "Retrieve statistics",
+      "usage": "xray api stats [--server=127.0.0.1:8080] [-name '']"
+    },
+    "stats_get_all_online_users": {
+      "long": "Retrieve array of all online users.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api statsgetallonlineusers --server=127.0.0.1:8080\"",
+      "name": "statsgetallonlineusers",
+      "short": "Retrieve array of all online users",
+      "usage": "xray api statsgetallonlineusers [--server=127.0.0.1:8080]"
+    },
+    "stats_online": {
+      "long": "Retrieve the current number of active sessions for a user from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-email\n\t\tThe user's email address.\n\nExample:\n\n\txray api statsonline --server=127.0.0.1:8080 -email \"xray@love.com\"",
+      "name": "statsonline",
+      "short": "Retrieve the online session count for a user",
+      "usage": "xray api statsonline [--server=127.0.0.1:8080] [-email '']"
+    },
+    "stats_online_ip_list": {
+      "long": "Retrieve the online IP addresses and corresponding access timestamps for a user from Xray.\nUse -all to retrieve all online users with their IPs and timestamps.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-email\n\t\tThe user's email address.\n\n\t-all\n\t\tRetrieve all online users with their IPs and timestamps.\n\n\t-include-traffic\n\t\tInclude traffic statistics when using -all.\n\n\t-reset\n\t\tReset traffic counters after fetching. Only with -all and -include-traffic.\n\nExample:\n\n\txray api statsonlineiplist --server=127.0.0.1:8080 -email \"xray@love.com\"\n\txray api statsonlineiplist --server=127.0.0.1:8080 -all\n\txray api statsonlineiplist --server=127.0.0.1:8080 -all -include-traffic",
+      "name": "statsonlineiplist",
+      "short": "Retrieve a user's online IP addresses and access times",
+      "usage": "xray api statsonlineiplist [--server=127.0.0.1:8080] [-email '' | -all [-include-traffic] [-reset]]"
+    },
+    "stats_query": {
+      "long": "Query statistics from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\n\t-pattern\n\t\tFilter pattern for the statistics query.\n\n\t-reset\n\t\tReset the counter after fetching their values. Default false\n\nExample:\n\n\txray api statsquery --server=127.0.0.1:8080 -pattern \"counter_\"",
+      "name": "statsquery",
+      "short": "Query statistics",
+      "usage": "xray api statsquery [--server=127.0.0.1:8080] [-pattern '']"
+    },
+    "stats_sys": {
+      "long": "Retrieve system statistics from Xray.\n\nArguments:\n\n\t-s, -server <server:port>\n\t\tThe API server address. Default 127.0.0.1:8080\n\n\t-t, -timeout <seconds>\n\t\tTimeout in seconds for calling API. Default 3\n\nExample:\n\n\txray api statssys --server=127.0.0.1:8080",
+      "name": "statssys",
+      "short": "Retrieve system statistics",
+      "usage": "xray api statssys [--server=127.0.0.1:8080]"
+    }
+  },
+  "enums": {
+    "xray.app.dns.QueryStrategy": {
+      "0": "USE_IP",
+      "1": "USE_IP4",
+      "2": "USE_IP6",
+      "3": "USE_SYS"
+    },
+    "xray.app.log.LogType": {
+      "0": "None",
+      "1": "Console",
+      "2": "File",
+      "3": "Event"
+    },
+    "xray.app.reverse.Control.State": {
+      "0": "ACTIVE",
+      "1": "DRAIN"
+    },
+    "xray.app.router.Config.DomainStrategy": {
+      "0": "AsIs",
+      "2": "IpIfNonMatch",
+      "3": "IpOnDemand"
+    },
+    "xray.common.geodata.Domain.Type": {
+      "0": "Substr",
+      "1": "Regex",
+      "2": "Domain",
+      "3": "Full"
+    },
+    "xray.common.log.Severity": {
+      "0": "Unknown",
+      "1": "Error",
+      "2": "Warning",
+      "3": "Info",
+      "4": "Debug"
+    },
+    "xray.common.net.Network": {
+      "0": "Unknown",
+      "2": "TCP",
+      "3": "UDP",
+      "4": "UNIX"
+    },
+    "xray.common.protocol.SecurityType": {
+      "0": "UNKNOWN",
+      "2": "AUTO",
+      "3": "AES128_GCM",
+      "4": "CHACHA20_POLY1305"
+    },
+    "xray.proxy.dns.RuleAction": {
+      "0": "Direct",
+      "1": "Drop",
+      "2": "Return",
+      "3": "Hijack"
+    },
+    "xray.proxy.freedom.RuleAction": {
+      "0": "Allow",
+      "1": "Block"
+    },
+    "xray.proxy.shadowsocks.CipherType": {
+      "0": "UNKNOWN",
+      "5": "AES_128_GCM",
+      "6": "AES_256_GCM",
+      "7": "CHACHA20_POLY1305",
+      "8": "XCHACHA20_POLY1305"
+    },
+    "xray.proxy.socks.AuthType": {
+      "0": "NO_AUTH",
+      "1": "PASSWORD"
+    },
+    "xray.transport.internet.AddressPortStrategy": {
+      "0": "None",
+      "1": "SrvPortOnly",
+      "2": "SrvAddressOnly",
+      "3": "SrvPortAndAddress",
+      "4": "TxtPortOnly",
+      "5": "TxtAddressOnly",
+      "6": "TxtPortAndAddress"
+    },
+    "xray.transport.internet.DomainStrategy": {
+      "0": "AS_IS",
+      "1": "USE_IP",
+      "10": "FORCE_IP64",
+      "2": "USE_IP4",
+      "3": "USE_IP6",
+      "4": "USE_IP46",
+      "5": "USE_IP64",
+      "6": "FORCE_IP",
+      "7": "FORCE_IP4",
+      "8": "FORCE_IP6",
+      "9": "FORCE_IP46"
+    },
+    "xray.transport.internet.SocketConfig.TProxyMode": {
+      "0": "Off",
+      "1": "TProxy",
+      "2": "Redirect"
+    },
+    "xray.transport.internet.finalmask.noise.Segment.Kind": {
+      "0": "BYTES",
+      "1": "RANDOM",
+      "2": "RANDOM_ASCII",
+      "3": "RANDOM_DIGIT",
+      "4": "TIMESTAMP",
+      "5": "COUNTER",
+      "6": "NONCE"
+    },
+    "xray.transport.internet.finalmask.realm.Family": {
+      "0": "Dual",
+      "1": "V4",
+      "2": "V6"
+    },
+    "xray.transport.internet.tls.Certificate.Usage": {
+      "0": "ENCIPHERMENT",
+      "1": "AUTHORITY_VERIFY",
+      "2": "AUTHORITY_ISSUE"
+    }
+  },
+  "messages": {
+    "xray.app.commander.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "listen",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "service",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.commander.ReflectionConfig": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.dispatcher.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "settings",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.dispatcher.SessionConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.dispatcher.SessionConfig": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.dns.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "nameServer",
+          "number": 5,
+          "repeated": true,
+          "type": "xray.app.dns.NameServer"
+        },
+        {
+          "kind": 12,
+          "name": "clientIp",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "staticHosts",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.app.dns.Config.HostMapping"
+        },
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableCache",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "serveStale",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "serveExpiredTTL",
+          "number": 13,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "queryStrategy",
+          "number": 9,
+          "repeated": false,
+          "type": "xray.app.dns.QueryStrategy"
+        },
+        {
+          "kind": 8,
+          "name": "disableFallback",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableFallbackIfMatch",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "enableParallelQuery",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "script",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.dns.Config.HostMapping": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "domain",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.geodata.DomainRule"
+        },
+        {
+          "kind": 12,
+          "name": "ip",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "proxiedDomain",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.dns.NameServer": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "address",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.Endpoint"
+        },
+        {
+          "kind": 12,
+          "name": "clientIp",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "skipFallback",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "domain",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.geodata.DomainRule"
+        },
+        {
+          "kind": 11,
+          "name": "expectedIp",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 14,
+          "name": "queryStrategy",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.app.dns.QueryStrategy"
+        },
+        {
+          "kind": 8,
+          "name": "actPrior",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "timeoutMs",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableCache",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "serveStale",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "serveExpiredTTL",
+          "number": 16,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "finalQuery",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "unexpectedIp",
+          "number": 13,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 8,
+          "name": "actUnprior",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "policyID",
+          "number": 17,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "id",
+          "number": 18,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.dns.fakedns.FakeDnsPool": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "ipPool",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lruSize",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.dns.fakedns.FakeDnsPoolMulti": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "pools",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.app.dns.fakedns.FakeDnsPool"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.geodata.Asset": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "url",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "file",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.geodata.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "cron",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "outbound",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "assets",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.app.geodata.Asset"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.log.Config": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "errorLogType",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.log.LogType"
+        },
+        {
+          "kind": 14,
+          "name": "errorLogLevel",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.log.Severity"
+        },
+        {
+          "kind": 9,
+          "name": "errorLogPath",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "accessLogType",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.app.log.LogType"
+        },
+        {
+          "kind": 9,
+          "name": "accessLogPath",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "enableDnsLog",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "maskAddress",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.log.command.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.log.command.RestartLoggerRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.log.command.RestartLoggerResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.metrics.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "listen",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "level",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.app.policy.Config.LevelEntry"
+        },
+        {
+          "kind": 11,
+          "name": "system",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.policy.SystemPolicy"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Config.LevelEntry": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.policy.Policy"
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.app.policy.Policy": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "timeout",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.policy.Policy.Timeout"
+        },
+        {
+          "kind": 11,
+          "name": "stats",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.policy.Policy.Stats"
+        },
+        {
+          "kind": 11,
+          "name": "buffer",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.app.policy.Policy.Buffer"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Policy.Buffer": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "connection",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Policy.Stats": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "userUplink",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "userDownlink",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "userOnline",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Policy.Timeout": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "handshake",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.policy.Second"
+        },
+        {
+          "kind": 11,
+          "name": "connectionIdle",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.policy.Second"
+        },
+        {
+          "kind": 11,
+          "name": "uplinkOnly",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.app.policy.Second"
+        },
+        {
+          "kind": 11,
+          "name": "downlinkOnly",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.app.policy.Second"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.Second": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "value",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.SystemPolicy": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "stats",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.policy.SystemPolicy.Stats"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.policy.SystemPolicy.Stats": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "inboundUplink",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "inboundDownlink",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "outboundUplink",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "outboundDownlink",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.InboundConfig": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.InboundHandlerConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "receiverSettings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "proxySettings",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.OutboundConfig": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.ReceiverConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "portList",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 11,
+          "name": "listen",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 11,
+          "name": "streamSettings",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.transport.internet.StreamConfig"
+        },
+        {
+          "kind": 8,
+          "name": "receiveOriginalDestination",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "sniffingSettings",
+          "number": 6,
+          "repeated": false,
+          "type": "xray.app.proxyman.SniffingConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.SenderConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "via",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 11,
+          "name": "streamSettings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.transport.internet.StreamConfig"
+        },
+        {
+          "kind": 9,
+          "name": "viaCidr",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "targetStrategy",
+          "number": 6,
+          "repeated": false,
+          "type": "xray.transport.internet.DomainStrategy"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.SniffingConfig": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "enabled",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "destinationOverride",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "domainsExcluded",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.common.geodata.DomainRule"
+        },
+        {
+          "kind": 11,
+          "name": "ipsExcluded",
+          "number": 6,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 8,
+          "name": "metadataOnly",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "routeOnly",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AddInboundRequest": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "inbound",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.core.InboundHandlerConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AddInboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AddOutboundRequest": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "outbound",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.core.OutboundHandlerConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AddOutboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AddUserOperation": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "user",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.User"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AlterInboundRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "operation",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AlterInboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AlterOutboundRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "operation",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.AlterOutboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.GetInboundUserRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "email",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.GetInboundUserResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.GetInboundUsersCountResponse": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "count",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.ListInboundsRequest": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "isOnlyTags",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.ListInboundsResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "inbounds",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.core.InboundHandlerConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.ListOutboundsRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.ListOutboundsResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "outbounds",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.core.OutboundHandlerConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.RemoveInboundRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.RemoveInboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.RemoveOutboundRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.RemoveOutboundResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.proxyman.command.RemoveUserOperation": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "email",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.reverse.Control": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "state",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.reverse.Control.State"
+        },
+        {
+          "kind": 12,
+          "name": "random",
+          "number": 99,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.BalancingRule": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "outboundSelector",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "strategy",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "strategySettings",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 9,
+          "name": "fallbackTag",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.Config": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "domainStrategy",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.router.Config.DomainStrategy"
+        },
+        {
+          "kind": 11,
+          "name": "rule",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.app.router.RoutingRule"
+        },
+        {
+          "kind": 11,
+          "name": "balancingRule",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.app.router.BalancingRule"
+        },
+        {
+          "kind": 9,
+          "name": "script",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.RoutingRule": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "balancingTag",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "ruleTag",
+          "number": 19,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "domain",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.geodata.DomainRule"
+        },
+        {
+          "kind": 11,
+          "name": "ip",
+          "number": 10,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 11,
+          "name": "portList",
+          "number": 14,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 14,
+          "name": "networks",
+          "number": 13,
+          "repeated": true,
+          "type": "xray.common.net.Network"
+        },
+        {
+          "kind": 11,
+          "name": "sourceIp",
+          "number": 11,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 11,
+          "name": "sourcePortList",
+          "number": 16,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 9,
+          "name": "userEmail",
+          "number": 7,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "inboundTag",
+          "number": 8,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "protocol",
+          "number": 9,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "attributes",
+          "number": 15,
+          "repeated": true,
+          "type": "xray.app.router.RoutingRule.AttributesEntry"
+        },
+        {
+          "kind": 11,
+          "name": "localIp",
+          "number": 17,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 11,
+          "name": "localPortList",
+          "number": 18,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 11,
+          "name": "vlessRouteList",
+          "number": 20,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 9,
+          "name": "process",
+          "number": 21,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "webhook",
+          "number": 22,
+          "repeated": false,
+          "type": "xray.app.router.WebhookConfig"
+        },
+        {
+          "kind": 9,
+          "name": "localOs",
+          "number": 23,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.RoutingRule.AttributesEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.app.router.StrategyLeastLoadConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "costs",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.app.router.StrategyWeight"
+        },
+        {
+          "kind": 3,
+          "name": "baselines",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "expected",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxRTT",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 2,
+          "name": "tolerance",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.StrategyWeight": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "regexp",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "match",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 2,
+          "name": "value",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.WebhookConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "url",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "deduplication",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "headers",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.app.router.WebhookConfig.HeadersEntry"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.WebhookConfig.HeadersEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.app.router.command.AddRuleRequest": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "config",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 8,
+          "name": "shouldAppend",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.AddRuleResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.router.command.BalancerMsg": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "override",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.app.router.command.OverrideInfo"
+        },
+        {
+          "kind": 11,
+          "name": "principleTarget",
+          "number": 6,
+          "repeated": false,
+          "type": "xray.app.router.command.PrincipleTargetInfo"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.router.command.GetBalancerInfoRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.GetBalancerInfoResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "balancer",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.router.command.BalancerMsg"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.ListRuleItem": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "ruleTag",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.ListRuleRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.router.command.ListRuleResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "rules",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.app.router.command.ListRuleItem"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.OverrideBalancerTargetRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "balancerTag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "target",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.OverrideBalancerTargetResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.router.command.OverrideInfo": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "target",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.PrincipleTargetInfo": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.RemoveRuleRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "ruleTag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.RemoveRuleResponse": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.router.command.RoutingContext": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "InboundTag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "Network",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.net.Network"
+        },
+        {
+          "kind": 12,
+          "name": "SourceIPs",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "TargetIPs",
+          "number": 4,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "SourcePort",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "TargetPort",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "TargetDomain",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "Protocol",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "User",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "Attributes",
+          "number": 10,
+          "repeated": true,
+          "type": "xray.app.router.command.RoutingContext.AttributesEntry"
+        },
+        {
+          "kind": 9,
+          "name": "OutboundGroupTags",
+          "number": 11,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "OutboundTag",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "LocalIPs",
+          "number": 13,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "LocalPort",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "VlessRoute",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.RoutingContext.AttributesEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.app.router.command.SubscribeRoutingStatsRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "FieldSelectors",
+          "number": 1,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.router.command.TestRouteRequest": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "RoutingContext",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.router.command.RoutingContext"
+        },
+        {
+          "kind": 9,
+          "name": "FieldSelectors",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "PublishResult",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.ChannelConfig": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "Blocking",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "SubscriberLimit",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "BufferSize",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.stats.command.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetAllOnlineUsersRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetAllOnlineUsersResponse": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetStatsOnlineIpListResponse": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "ips",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.app.stats.command.GetStatsOnlineIpListResponse.IpsEntry"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetStatsOnlineIpListResponse.IpsEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.app.stats.command.GetStatsRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "reset",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetStatsResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "stat",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.app.stats.command.Stat"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetUsersStatsRequest": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "includeTraffic",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "reset",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.GetUsersStatsResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.app.stats.command.UserStat"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.OnlineIPEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "ip",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lastSeen",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.QueryStatsRequest": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "pattern",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "reset",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.QueryStatsResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "stat",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.app.stats.command.Stat"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.Stat": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.SysStatsRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.app.stats.command.SysStatsResponse": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "NumGoroutine",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "NumGC",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "Alloc",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "TotalAlloc",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "Sys",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "Mallocs",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "Frees",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "LiveObjects",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "PauseTotalNs",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "Uptime",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.TrafficUserStat": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "uplink",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "downlink",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.stats.command.UserStat": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "email",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "ips",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.app.stats.command.OnlineIPEntry"
+        },
+        {
+          "kind": 11,
+          "name": "traffic",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.app.stats.command.TrafficUserStat"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.app.version.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "coreVersion",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "minVersion",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "maxVersion",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.CIDR": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "ip",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "prefix",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.CIDRRule": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "cidr",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.geodata.CIDR"
+        },
+        {
+          "kind": 8,
+          "name": "reverseMatch",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.Domain": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "type",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.geodata.Domain.Type"
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "attribute",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.common.geodata.Domain.Attribute"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.Domain.Attribute": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "boolValue",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "intValue",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.DomainRule": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "geosite",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.geodata.GeoSiteRule"
+        },
+        {
+          "kind": 11,
+          "name": "custom",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.geodata.Domain"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoIP": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "code",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "cidr",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.geodata.CIDR"
+        },
+        {
+          "kind": 8,
+          "name": "reverseMatch",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoIPList": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "entry",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.geodata.GeoIP"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoIPRule": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "file",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "code",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "reverseMatch",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoSite": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "code",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "domain",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.geodata.Domain"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoSiteList": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "entry",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.geodata.GeoSite"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.GeoSiteRule": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "file",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "code",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "attrs",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.geodata.IPRule": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "geoip",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.geodata.GeoIPRule"
+        },
+        {
+          "kind": 11,
+          "name": "custom",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.geodata.CIDRRule"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.net.Endpoint": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "network",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.Network"
+        },
+        {
+          "kind": 11,
+          "name": "address",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 13,
+          "name": "port",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.net.IPOrDomain": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "ip",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "domain",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.net.NetworkList": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "network",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.net.Network"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.net.PortList": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "range",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.net.PortRange"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.net.PortRange": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "From",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "To",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.protocol.SecurityConfig": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "type",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.SecurityType"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.protocol.ServerEndpoint": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "address",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 13,
+          "name": "port",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "user",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.protocol.User"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.protocol.User": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "level",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "email",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "account",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.common.serial.TypedMessage": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "inbound",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.core.InboundHandlerConfig"
+        },
+        {
+          "kind": 11,
+          "name": "outbound",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.core.OutboundHandlerConfig"
+        },
+        {
+          "kind": 11,
+          "name": "app",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "extension",
+          "number": 6,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.InboundHandlerConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "receiverSettings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "proxySettings",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.OutboundHandlerConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "senderSettings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "proxySettings",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 3,
+          "name": "expire",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "comment",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "subjectSelector",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "probeUrl",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "probeInterval",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "enableConcurrency",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.HealthPingMeasurementResult": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "all",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "fail",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "deviation",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "average",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "max",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "min",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.Intensity": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "probeInterval",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.ObservationResult": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "status",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.core.app.observatory.OutboundStatus"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.OutboundStatus": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "alive",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delay",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "lastErrorReason",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "outboundTag",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lastSeenTime",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lastTryTime",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "healthPing",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.core.app.observatory.HealthPingMeasurementResult"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.ProbeResult": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "alive",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delay",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "lastErrorReason",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.burst.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "subjectSelector",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "pingConfig",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.core.app.observatory.burst.HealthPingConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.burst.HealthPingConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "destination",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "connectivity",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "interval",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "samplingCount",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "timeout",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "httpMethod",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.command.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.command.GetOutboundStatusRequest": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.core.app.observatory.command.GetOutboundStatusResponse": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "status",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.core.app.observatory.ObservationResult"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.dns.Config": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "rule",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.dns.DNSRuleConfig"
+        },
+        {
+          "kind": 11,
+          "name": "rewriteServer",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.net.Endpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.dns.DNSRuleConfig": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "action",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.proxy.dns.RuleAction"
+        },
+        {
+          "kind": 5,
+          "name": "qType",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "domain",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.common.geodata.DomainRule"
+        },
+        {
+          "kind": 13,
+          "name": "rCode",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.dokodemo.Config": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "allowedNetworks",
+          "number": 7,
+          "repeated": true,
+          "type": "xray.common.net.Network"
+        },
+        {
+          "kind": 11,
+          "name": "rewriteAddress",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 13,
+          "name": "rewritePort",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "portMap",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.proxy.dokodemo.Config.PortMapEntry"
+        },
+        {
+          "kind": 8,
+          "name": "followRedirect",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.dokodemo.Config.PortMapEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.proxy.freedom.Config": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "domainStrategy",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.DomainStrategy"
+        },
+        {
+          "kind": 11,
+          "name": "destinationOverride",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.proxy.freedom.DestinationOverride"
+        },
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "fragment",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.proxy.freedom.Fragment"
+        },
+        {
+          "kind": 11,
+          "name": "noises",
+          "number": 7,
+          "repeated": true,
+          "type": "xray.proxy.freedom.Noise"
+        },
+        {
+          "kind": 11,
+          "name": "firewall",
+          "number": 8,
+          "repeated": true,
+          "type": "xray.proxy.freedom.FirewallConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.DestinationOverride": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.FirewallConfig": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "action",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.proxy.freedom.RuleAction"
+        },
+        {
+          "kind": 14,
+          "name": "networks",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.net.Network"
+        },
+        {
+          "kind": 11,
+          "name": "portList",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.net.PortList"
+        },
+        {
+          "kind": 11,
+          "name": "ip",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 11,
+          "name": "delay",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.proxy.freedom.Range"
+        },
+        {
+          "kind": 14,
+          "name": "logLevel",
+          "number": 6,
+          "repeated": false,
+          "type": "xray.common.log.Severity"
+        },
+        {
+          "kind": 11,
+          "name": "reply",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.proxy.freedom.Reply"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.Fragment": {
+      "fields": [
+        {
+          "kind": 4,
+          "name": "packetsFrom",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "packetsTo",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "lengthMin",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "lengthMax",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "intervalMin",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "intervalMax",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "maxSplitMin",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "maxSplitMax",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.Noise": {
+      "fields": [
+        {
+          "kind": 4,
+          "name": "lengthMin",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "lengthMax",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "delayMin",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "delayMax",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "packet",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "applyTo",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.Range": {
+      "fields": [
+        {
+          "kind": 4,
+          "name": "min",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "max",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.freedom.Reply": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "customResponseData",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.http.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "username",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.http.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        },
+        {
+          "kind": 11,
+          "name": "header",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.http.Header"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.http.Header": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.http.ServerConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "accounts",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.http.ServerConfig.AccountsEntry"
+        },
+        {
+          "kind": 8,
+          "name": "allowTransparent",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.http.ServerConfig.AccountsEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.proxy.hysteria.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.hysteria.ServerConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.hysteria.account.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "auth",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.loopback.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "inboundTag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "sniffing",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.proxyman.SniffingConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.masque.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.masque.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        },
+        {
+          "kind": 9,
+          "name": "remoteDns",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.masque.ServerConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        },
+        {
+          "kind": 9,
+          "name": "address",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "mtu",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.shadowsocks.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "cipherType",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.proxy.shadowsocks.CipherType"
+        },
+        {
+          "kind": 8,
+          "name": "ivCheck",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.shadowsocks.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.shadowsocks.ServerConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        },
+        {
+          "kind": 14,
+          "name": "network",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.net.Network"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.socks.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "username",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.socks.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.socks.ServerConfig": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "authType",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.proxy.socks.AuthType"
+        },
+        {
+          "kind": 11,
+          "name": "accounts",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.socks.ServerConfig.AccountsEntry"
+        },
+        {
+          "kind": 11,
+          "name": "address",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 8,
+          "name": "udpEnabled",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.socks.ServerConfig.AccountsEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.proxy.trojan.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.trojan.ClientConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.trojan.Fallback": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "alpn",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "dest",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "xver",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.trojan.ServerConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        },
+        {
+          "kind": 11,
+          "name": "fallbacks",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.trojan.Fallback"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.tun.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "MTU",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "gateway",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "DNS",
+          "number": 4,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "userLevel",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "autoSystemRoutingTable",
+          "number": 6,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "autoOutboundsInterface",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "desc",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "autoSystemDnsToGateway",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "autoSystemWfpBlockLeak",
+          "number": 10,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "GUID",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "id",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "flow",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "encryption",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "xorMode",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "seconds",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "padding",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "reverse",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.proxy.vless.Reverse"
+        },
+        {
+          "kind": 13,
+          "name": "testpre",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "testseed",
+          "number": 9,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.Multiplex": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "concurrency",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "xudpConcurrency",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "xudpProxyUDP443",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.Reverse": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "tag",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "sniffing",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.app.proxyman.SniffingConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.encoding.Addons": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "Flow",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "Seed",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.inbound.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "users",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        },
+        {
+          "kind": 11,
+          "name": "fallbacks",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.proxy.vless.inbound.Fallback"
+        },
+        {
+          "kind": 9,
+          "name": "decryption",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "xorMode",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "secondsFrom",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "secondsTo",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "padding",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.inbound.Fallback": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "alpn",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "dest",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "xver",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vless.outbound.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "vnext",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        },
+        {
+          "kind": 11,
+          "name": "multiplex",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.proxy.vless.Multiplex"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vmess.Account": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "id",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "securitySettings",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.common.protocol.SecurityConfig"
+        },
+        {
+          "kind": 9,
+          "name": "testsEnabled",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vmess.inbound.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "user",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.protocol.User"
+        },
+        {
+          "kind": 11,
+          "name": "default",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.proxy.vmess.inbound.DefaultConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vmess.inbound.DefaultConfig": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "level",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vmess.inbound.DetourConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "to",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.proxy.vmess.outbound.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "Receiver",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.common.protocol.ServerEndpoint"
+        },
+        {
+          "kind": 11,
+          "name": "multiplex",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.proxy.vless.Multiplex"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.CustomSockopt": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "system",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "network",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "level",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "opt",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.HappyEyeballsConfig": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "prioritizeIpv6",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "interleave",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "tryDelayMs",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "maxConcurrentTry",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.QuicParams": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "congestion",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "bbrProfile",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "brutalUp",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "brutalDown",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "brutalDisableLossCompensation",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "initStreamReceiveWindow",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "maxStreamReceiveWindow",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "initConnReceiveWindow",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "maxConnReceiveWindow",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxIdleTimeout",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "keepAlivePeriod",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disablePathMtuDiscovery",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableChromeParrot",
+          "number": 13,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableGSO",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxIncomingStreams",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableStatelessReset",
+          "number": 16,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.SocketConfig": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "mark",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tfo",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "tproxy",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.transport.internet.SocketConfig.TProxyMode"
+        },
+        {
+          "kind": 8,
+          "name": "receiveOriginalDestAddress",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "acceptProxyProtocol",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "domainStrategy",
+          "number": 8,
+          "repeated": false,
+          "type": "xray.transport.internet.DomainStrategy"
+        },
+        {
+          "kind": 9,
+          "name": "dialerProxy",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tcpKeepAliveInterval",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tcpKeepAliveIdle",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "tcpCongestion",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "interface",
+          "number": 13,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "v6only",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tcpWindowClamp",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tcpUserTimeout",
+          "number": 16,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "tcpMaxSeg",
+          "number": 17,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "penetrate",
+          "number": 18,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "tcpMptcp",
+          "number": 19,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "customSockopt",
+          "number": 20,
+          "repeated": true,
+          "type": "xray.transport.internet.CustomSockopt"
+        },
+        {
+          "kind": 14,
+          "name": "addressPortStrategy",
+          "number": 21,
+          "repeated": false,
+          "type": "xray.transport.internet.AddressPortStrategy"
+        },
+        {
+          "kind": 11,
+          "name": "happyEyeballs",
+          "number": 22,
+          "repeated": false,
+          "type": "xray.transport.internet.HappyEyeballsConfig"
+        },
+        {
+          "kind": 9,
+          "name": "trustedXForwardedFor",
+          "number": 23,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.StreamConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "address",
+          "number": 8,
+          "repeated": false,
+          "type": "xray.common.net.IPOrDomain"
+        },
+        {
+          "kind": 13,
+          "name": "port",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "protocolName",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "transportSettings",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.TransportConfig"
+        },
+        {
+          "kind": 9,
+          "name": "securityType",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "securitySettings",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "udpmasks",
+          "number": 10,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "tcpmasks",
+          "number": 11,
+          "repeated": true,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 11,
+          "name": "quicParams",
+          "number": 12,
+          "repeated": false,
+          "type": "xray.transport.internet.QuicParams"
+        },
+        {
+          "kind": 11,
+          "name": "socketSettings",
+          "number": 6,
+          "repeated": false,
+          "type": "xray.transport.internet.SocketConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.TransportConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "protocolName",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "settings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.filter.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "blockedSourceIps",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        },
+        {
+          "kind": 11,
+          "name": "allowedSourceIps",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.common.geodata.IPRule"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.fragment.Config": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "packetsFrom",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "packetsTo",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxSplitMin",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxSplitMax",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lengthsMin",
+          "number": 9,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lengthsMax",
+          "number": 10,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delaysMin",
+          "number": 11,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delaysMax",
+          "number": 12,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.Expr": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "op",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "args",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.ExprArg"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.ExprArg": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "bytes",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "u64",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "var",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "metadata",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "expr",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.transport.internet.finalmask.header.custom.Expr"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.TCPConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "clients",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.TCPSequence"
+        },
+        {
+          "kind": 11,
+          "name": "servers",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.TCPSequence"
+        },
+        {
+          "kind": 11,
+          "name": "errors",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.TCPSequence"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.TCPItem": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "delayMin",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delayMax",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "rand",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randMin",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randMax",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "packet",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "save",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "var",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "expr",
+          "number": 9,
+          "repeated": false,
+          "type": "xray.transport.internet.finalmask.header.custom.Expr"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.TCPSequence": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "sequence",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.TCPItem"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.UDPConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "client",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.UDPItem"
+        },
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.UDPItem"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.UDPItem": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "rand",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randMin",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randMax",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "packet",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "save",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "var",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "expr",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.transport.internet.finalmask.header.custom.Expr"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.header.custom.UDPStandaloneConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "client",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.UDPItem"
+        },
+        {
+          "kind": 11,
+          "name": "server",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.header.custom.UDPItem"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.mkcp.aes128gcm.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.mkcp.header.Config": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "ID",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "domain",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.mkcp.original.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.noise.Config": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "resetMin",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "resetMax",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "items",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.noise.Item"
+        },
+        {
+          "kind": 9,
+          "name": "script",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.noise.Item": {
+      "fields": [
+        {
+          "kind": 3,
+          "name": "randMin",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "randMax",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randRangeMin",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "randRangeMax",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "packet",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delayMin",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "delayMax",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "segments",
+          "number": 8,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.noise.Segment"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.noise.Segment": {
+      "fields": [
+        {
+          "kind": 14,
+          "name": "kind",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.finalmask.noise.Segment.Kind"
+        },
+        {
+          "kind": 12,
+          "name": "bytes",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "minSize",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "maxSize",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.proxyprotocol.Config": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "version",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.realm.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "scheme",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "host",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "port",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "token",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "ID",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "stunServers",
+          "number": 6,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "tlsConfig",
+          "number": 7,
+          "repeated": false,
+          "type": "xray.transport.internet.tls.Config"
+        },
+        {
+          "kind": 9,
+          "name": "IPMode",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "portMapping",
+          "number": 9,
+          "repeated": false,
+          "type": "xray.transport.internet.finalmask.realm.PortMapping"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.realm.PortMapping": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "enabled",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "timeout",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "lifetime",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.salamander.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.salamander.GeckoConfig": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "password",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "MinPacketSize",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "MaxPacketSize",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.udphop.Config": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "local",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "remote",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "remoteOnce",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "intervalMin",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "intervalMax",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "remoteIPs",
+          "number": 7,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "remotePorts",
+          "number": 8,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.xdns.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "domains",
+          "number": 1,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.xdns.DomainProto"
+        },
+        {
+          "kind": 11,
+          "name": "resolvers",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.finalmask.xdns.ResolverProto"
+        },
+        {
+          "kind": 5,
+          "name": "extraPoll",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.xdns.DomainProto": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "lenLimit",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "labelLimit",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "types",
+          "number": 4,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "edns0",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "alphabet",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.finalmask.xdns.ResolverProto": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "addr",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "worker",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "tlsConfig",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.transport.internet.tls.Config"
+        },
+        {
+          "kind": 11,
+          "name": "quicConfig",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.transport.internet.QuicParams"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.grpc.encoding.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "authority",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "serviceName",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "multiMode",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "idleTimeout",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "healthCheckTimeout",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "permitWithoutStream",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "initialWindowsSize",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "userAgent",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.grpc.encoding.Hunk": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "data",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.grpc.encoding.MultiHunk": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "data",
+          "number": 1,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "request",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.RequestConfig"
+        },
+        {
+          "kind": 11,
+          "name": "response",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.ResponseConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.Header": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "name",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.Method": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.RequestConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "version",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.Version"
+        },
+        {
+          "kind": 11,
+          "name": "method",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.Method"
+        },
+        {
+          "kind": 9,
+          "name": "uri",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "header",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.transport.internet.headers.http.Header"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.ResponseConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "version",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.Version"
+        },
+        {
+          "kind": 11,
+          "name": "status",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.transport.internet.headers.http.Status"
+        },
+        {
+          "kind": 11,
+          "name": "header",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.headers.http.Header"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.Status": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "code",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "reason",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.http.Version": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.noop.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.transport.internet.headers.noop.ConnectionConfig": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.transport.internet.httpupgrade.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "host",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "header",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.httpupgrade.Config.HeaderEntry"
+        },
+        {
+          "kind": 8,
+          "name": "acceptProxyProtocol",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "ed",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.httpupgrade.Config.HeaderEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.transport.internet.hysteria.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "auth",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "udpIdleTimeout",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masqType",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masqFile",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masqUrl",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "masqUrlRewriteHost",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "masqUrlXForwarded",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "masqUrlInsecure",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masqString",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "masqStringHeaders",
+          "number": 11,
+          "repeated": true,
+          "type": "xray.transport.internet.hysteria.Config.MasqStringHeadersEntry"
+        },
+        {
+          "kind": 5,
+          "name": "masqStringStatusCode",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.hysteria.Config.MasqStringHeadersEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.transport.internet.kcp.Config": {
+      "fields": [
+        {
+          "kind": 13,
+          "name": "mtu",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "tti",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "uplinkCapacity",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "downlinkCapacity",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "cwndMultiplier",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "maxSendingWindow",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.masque.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "host",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "headers",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.masque.Config.HeadersEntry"
+        },
+        {
+          "kind": 11,
+          "name": "warp",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.transport.internet.masque.Warp"
+        },
+        {
+          "kind": 11,
+          "name": "xmux",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.XmuxConfig"
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.masque.Config.HeadersEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.transport.internet.masque.Warp": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "privateKey",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "publicKey",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "address",
+          "number": 3,
+          "repeated": true,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.reality.Config": {
+      "fields": [
+        {
+          "kind": 8,
+          "name": "show",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "dest",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "type",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "xver",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "serverNames",
+          "number": 5,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "privateKey",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "minClientVer",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "maxClientVer",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "maxTimeDiff",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "shortIds",
+          "number": 10,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "mldsa65Seed",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "limitFallbackUpload",
+          "number": 12,
+          "repeated": false,
+          "type": "xray.transport.internet.reality.LimitFallback"
+        },
+        {
+          "kind": 11,
+          "name": "limitFallbackDownload",
+          "number": 13,
+          "repeated": false,
+          "type": "xray.transport.internet.reality.LimitFallback"
+        },
+        {
+          "kind": 9,
+          "name": "Fingerprint",
+          "number": 21,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "serverName",
+          "number": 22,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "publicKey",
+          "number": 23,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "shortId",
+          "number": 24,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "mldsa65Verify",
+          "number": 25,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "spiderX",
+          "number": 26,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 3,
+          "name": "spiderY",
+          "number": 27,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masterKeyLog",
+          "number": 31,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.reality.LimitFallback": {
+      "fields": [
+        {
+          "kind": 4,
+          "name": "afterBytes",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "bytesPerSec",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 4,
+          "name": "burstBytesPerSec",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.splithttp.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "host",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "mode",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "headers",
+          "number": 4,
+          "repeated": true,
+          "type": "xray.transport.internet.splithttp.Config.HeadersEntry"
+        },
+        {
+          "kind": 11,
+          "name": "xPaddingBytes",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 8,
+          "name": "noGRPCHeader",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "noSSEHeader",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "scMaxEachPostBytes",
+          "number": 8,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "scMinPostsIntervalMs",
+          "number": 9,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 3,
+          "name": "scMaxBufferedPosts",
+          "number": 10,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "scStreamUpServerSecs",
+          "number": 11,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "xmux",
+          "number": 12,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.XmuxConfig"
+        },
+        {
+          "kind": 11,
+          "name": "downloadSettings",
+          "number": 13,
+          "repeated": false,
+          "type": "xray.transport.internet.StreamConfig"
+        },
+        {
+          "kind": 8,
+          "name": "xPaddingObfsMode",
+          "number": 14,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "xPaddingKey",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "xPaddingHeader",
+          "number": 16,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "xPaddingPlacement",
+          "number": 17,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "xPaddingMethod",
+          "number": 18,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "uplinkHTTPMethod",
+          "number": 19,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "sessionIDPlacement",
+          "number": 20,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "sessionIDKey",
+          "number": 21,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "seqPlacement",
+          "number": 22,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "seqKey",
+          "number": 23,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "uplinkDataPlacement",
+          "number": 24,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "uplinkDataKey",
+          "number": 25,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "uplinkChunkSize",
+          "number": 26,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 5,
+          "name": "serverMaxHeaderBytes",
+          "number": 27,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "sessionIDTable",
+          "number": 28,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "sessionIDLength",
+          "number": 29,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 12,
+          "name": "h2Params",
+          "number": 30,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.splithttp.Config.HeadersEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    },
+    "xray.transport.internet.splithttp.RangeConfig": {
+      "fields": [
+        {
+          "kind": 5,
+          "name": "from",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 5,
+          "name": "to",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.splithttp.XmuxConfig": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "maxConcurrency",
+          "number": 1,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "maxConnections",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "cMaxReuseTimes",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "hMaxRequestTimes",
+          "number": 4,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 11,
+          "name": "hMaxReusableSecs",
+          "number": 5,
+          "repeated": false,
+          "type": "xray.transport.internet.splithttp.RangeConfig"
+        },
+        {
+          "kind": 3,
+          "name": "hKeepAlivePeriod",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.tcp.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "headerSettings",
+          "number": 2,
+          "repeated": false,
+          "type": "xray.common.serial.TypedMessage"
+        },
+        {
+          "kind": 8,
+          "name": "acceptProxyProtocol",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.tls.Certificate": {
+      "fields": [
+        {
+          "kind": 12,
+          "name": "certificate",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "key",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 14,
+          "name": "usage",
+          "number": 3,
+          "repeated": false,
+          "type": "xray.transport.internet.tls.Certificate.Usage"
+        },
+        {
+          "kind": 4,
+          "name": "ocspStapling",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "certificatePath",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "keyPath",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "OneTimeLoading",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "buildChain",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.tls.Config": {
+      "fields": [
+        {
+          "kind": 11,
+          "name": "certificate",
+          "number": 2,
+          "repeated": true,
+          "type": "xray.transport.internet.tls.Certificate"
+        },
+        {
+          "kind": 9,
+          "name": "serverName",
+          "number": 3,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "nextProtocol",
+          "number": 4,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "enableSessionResumption",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "disableSystemRoot",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "minVersion",
+          "number": 7,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "maxVersion",
+          "number": 8,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "cipherSuites",
+          "number": 9,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "fingerprint",
+          "number": 11,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "rejectUnknownSni",
+          "number": 12,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "masterKeyLog",
+          "number": 15,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "curvePreferences",
+          "number": 16,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "verifyPeerCertByName",
+          "number": 17,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 12,
+          "name": "echServerKeys",
+          "number": 18,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "echConfigList",
+          "number": 19,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "echSocketSettings",
+          "number": 21,
+          "repeated": false,
+          "type": "xray.transport.internet.SocketConfig"
+        },
+        {
+          "kind": 12,
+          "name": "pinnedPeerCertSha256",
+          "number": 22,
+          "repeated": true,
+          "type": ""
+        },
+        {
+          "kind": 8,
+          "name": "useSystemCa",
+          "number": 23,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.udp.Config": {
+      "fields": [],
+      "map_entry": false
+    },
+    "xray.transport.internet.websocket.Config": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "host",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "path",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 11,
+          "name": "header",
+          "number": 3,
+          "repeated": true,
+          "type": "xray.transport.internet.websocket.Config.HeaderEntry"
+        },
+        {
+          "kind": 8,
+          "name": "acceptProxyProtocol",
+          "number": 4,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "ed",
+          "number": 5,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 13,
+          "name": "heartbeatPeriod",
+          "number": 6,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": false
+    },
+    "xray.transport.internet.websocket.Config.HeaderEntry": {
+      "fields": [
+        {
+          "kind": 9,
+          "name": "key",
+          "number": 1,
+          "repeated": false,
+          "type": ""
+        },
+        {
+          "kind": 9,
+          "name": "value",
+          "number": 2,
+          "repeated": false,
+          "type": ""
+        }
+      ],
+      "map_entry": true
+    }
+  }
+}

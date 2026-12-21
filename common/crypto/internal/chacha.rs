@@ -28,20 +28,33 @@ impl ChaChaCore {
         state[1] = 0x3320646e;
         state[2] = 0x79622d32;
         state[3] = 0x6b206574;
-        for i in 0..8 { state[4 + i] = u32::from_le_bytes(key[i * 4..(i + 1) * 4].try_into().unwrap()); }
+        for i in 0..8 {
+            state[4 + i] = u32::from_le_bytes(key[i * 4..(i + 1) * 4].try_into().unwrap());
+        }
         state[12] = 0;
-        for i in 0..3 { state[13 + i] = u32::from_le_bytes(nonce[i * 4..(i + 1) * 4].try_into().unwrap()); }
+        for i in 0..3 {
+            state[13 + i] = u32::from_le_bytes(nonce[i * 4..(i + 1) * 4].try_into().unwrap());
+        }
         Self { state }
     }
-    pub fn set_counter(&mut self, counter: u32) { self.state[12] = counter; }
+    pub fn set_counter(&mut self, counter: u32) {
+        self.state[12] = counter;
+    }
     pub fn block(&mut self, output: &mut [u8; 64]) {
         let mut x = self.state;
         for _ in 0..10 {
-            qr(&mut x, 0, 4, 8, 12); qr(&mut x, 1, 5, 9, 13); qr(&mut x, 2, 6, 10, 14); qr(&mut x, 3, 7, 11, 15);
-            qr(&mut x, 0, 5, 10, 15); qr(&mut x, 1, 6, 11, 12); qr(&mut x, 2, 7, 8, 13); qr(&mut x, 3, 4, 9, 14);
+            qr(&mut x, 0, 4, 8, 12);
+            qr(&mut x, 1, 5, 9, 13);
+            qr(&mut x, 2, 6, 10, 14);
+            qr(&mut x, 3, 7, 11, 15);
+            qr(&mut x, 0, 5, 10, 15);
+            qr(&mut x, 1, 6, 11, 12);
+            qr(&mut x, 2, 7, 8, 13);
+            qr(&mut x, 3, 4, 9, 14);
         }
         for i in 0..16 {
-            output[i * 4..(i + 1) * 4].copy_from_slice(&x[i].wrapping_add(self.state[i]).to_le_bytes());
+            output[i * 4..(i + 1) * 4]
+                .copy_from_slice(&x[i].wrapping_add(self.state[i]).to_le_bytes());
         }
         self.state[12] = self.state[12].wrapping_add(1);
     }
@@ -54,10 +67,14 @@ impl StreamCipher for ChaChaCore {
         while offset < buffer.len() {
             self.block(&mut block);
             let chunk = std::cmp::min(64, buffer.len() - offset);
-            for i in 0..chunk { buffer[offset + i] ^= block[i]; }
+            for i in 0..chunk {
+                buffer[offset + i] ^= block[i];
+            }
             offset += chunk;
         }
         Ok(())
     }
-    fn decrypt(&mut self, buffer: &mut [u8]) -> Result<()> { self.encrypt(buffer) }
+    fn decrypt(&mut self, buffer: &mut [u8]) -> Result<()> {
+        self.encrypt(buffer)
+    }
 }

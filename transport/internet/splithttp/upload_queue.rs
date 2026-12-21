@@ -1,66 +1,168 @@
+//! Ordered upload reader: bounded producer channel and reader-owned reassembly heap.
+use super::http::Reader;
 use crate::common::errors::{Error, Result};
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
-use std::sync::Arc;
-use tokio::sync::{Mutex, Notify};
+use std::{
+    cmp::Ordering,
+    collections::BinaryHeap,
+    sync::{Arc, Mutex as StdMutex},
+};
+use tokio::{
+    io::AsyncReadExt,
+    sync::{Mutex, mpsc, oneshot},
+};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Packet {
     pub payload: Vec<u8>,
     pub seq: u64,
 }
-
 impl Ord for Packet {
-    fn cmp(&self, other: &Self) -> Ordering { other.seq.cmp(&self.seq) }
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.seq.cmp(&self.seq)
+    }
 }
-
 impl PartialOrd for Packet {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
-
-pub struct UploadQueueInner {
-    pub heap: BinaryHeap<Packet>,
-    pub next_seq: u64,
-    pub closed: bool,
-    pub max_packets: usize,
+type Stream = Arc<Mutex<Reader>>;
+struct Pushed {
+    packet: Packet,
+    stream: Option<Stream>,
+    received: Option<oneshot::Sender<()>>,
 }
-
+struct State {
+    receiver: mpsc::Receiver<Pushed>,
+    heap: BinaryHeap<Packet>,
+    next_seq: u64,
+}
+struct Shared {
+    sender: mpsc::Sender<Pushed>,
+    state: Mutex<State>,
+    stream: StdMutex<Option<Stream>>,
+    stop: CancellationToken,
+    max_packets: usize,
+}
 #[derive(Clone)]
 pub struct UploadQueue {
-    inner: Arc<Mutex<UploadQueueInner>>,
-    notify: Arc<Notify>,
+    shared: Arc<Shared>,
 }
-
 impl UploadQueue {
     pub fn new(max_packets: usize) -> Self {
+        let (sender, receiver) = mpsc::channel(max_packets.max(1));
         Self {
-            inner: Arc::new(Mutex::new(UploadQueueInner {
-                heap: BinaryHeap::new(),
-                next_seq: 0,
-                closed: false,
+            shared: Arc::new(Shared {
+                sender,
+                state: Mutex::new(State {
+                    receiver,
+                    heap: BinaryHeap::new(),
+                    next_seq: 0,
+                }),
+                stream: StdMutex::new(None),
+                stop: CancellationToken::new(),
                 max_packets,
-            })),
-            notify: Arc::new(Notify::new()),
+            }),
+        }
+    }
+    fn stream(&self) -> Option<Stream> {
+        self.shared.stream.lock().unwrap().clone()
+    }
+    async fn send(&self, payload: Vec<u8>, seq: u64, stream: Option<Stream>) -> Result<()> {
+        {
+            let mut current = self.shared.stream.lock().unwrap();
+            if current.is_some() {
+                return Err(Error::Protocol("h.reader already exists".into()));
+            }
+            if stream.is_some() {
+                *current = stream.clone();
+            }
+        }
+        let (received, wait) = if self.shared.max_packets == 0 {
+            let (tx, rx) = oneshot::channel();
+            (Some(tx), Some(rx))
+        } else {
+            (None, None)
+        };
+        let pushed = Pushed {
+            packet: Packet { payload, seq },
+            stream,
+            received,
+        };
+        tokio::select! { biased; _ = self.shared.stop.cancelled()=>return Err(Error::Closed), result=self.shared.sender.send(pushed)=>result.map_err(|_|Error::Closed)? }
+        if let Some(wait) = wait {
+            tokio::select! { _ = self.shared.stop.cancelled()=>return Err(Error::Closed), result=wait=>result.map_err(|_|Error::Closed)? }
+        }
+        if self.shared.stop.is_cancelled() {
+            Err(Error::Closed)
+        } else {
+            Ok(())
         }
     }
     pub async fn push(&self, payload: Vec<u8>, seq: u64) -> Result<()> {
-        let mut inner = self.inner.lock().await;
-        if inner.closed { return Err(Error::Closed); }
-        if inner.heap.len() >= inner.max_packets { return Err(Error::Protocol("packet queue is too large".into())); }
-        inner.heap.push(Packet { payload, seq });
-        drop(inner);
-        self.notify.notify_waiters();
-        Ok(())
+        self.send(payload, seq, None).await
+    }
+    pub(super) async fn push_stream(&self, stream: Reader) -> Result<()> {
+        self.send(Vec::new(), 0, Some(Arc::new(Mutex::new(stream))))
+            .await
     }
     pub async fn push_bytes(&self, data: Vec<u8>) -> Result<()> {
-        let seq = {
-            let inner = self.inner.lock().await;
-            inner.next_seq
-        };
+        let seq = self.shared.state.lock().await.next_seq;
         self.push(data, seq).await
     }
+    async fn stream_read(&self, stream: Stream, buf: &mut [u8]) -> Result<usize> {
+        let mut reader = stream.lock().await;
+        tokio::select! { biased; _=self.shared.stop.cancelled()=>Err(Error::Eof), result=reader.read(buf)=>match result { Ok(0)=>Err(Error::Eof), Ok(n)=>Ok(n), Err(err)=>Err(err.into()) } }
+    }
+    async fn receive(&self, state: &mut State) -> Option<Pushed> {
+        tokio::select! { biased; _=self.shared.stop.cancelled()=>None, pushed=state.receiver.recv()=>pushed.map(|mut pushed| { if let Some(tx)=pushed.received.take() { let _=tx.send(()); } pushed }) }
+    }
+    pub async fn read(&self, buf: &mut [u8]) -> Result<usize> {
+        if let Some(stream) = self.stream() {
+            return self.stream_read(stream, buf).await;
+        }
+        if self.shared.stop.is_cancelled() {
+            return Err(Error::Eof);
+        }
+        let mut state = self.shared.state.lock().await;
+        if state.heap.is_empty() {
+            let Some(pushed) = self.receive(&mut state).await else {
+                return Err(Error::Eof);
+            };
+            if let Some(stream) = pushed.stream {
+                drop(state);
+                return self.stream_read(stream, buf).await;
+            }
+            state.heap.push(pushed.packet);
+        }
+        while let Some(mut packet) = state.heap.pop() {
+            if packet.seq == state.next_seq {
+                let n = buf.len().min(packet.payload.len());
+                buf[..n].copy_from_slice(&packet.payload[..n]);
+                if n < packet.payload.len() {
+                    packet.payload.drain(..n);
+                    state.heap.push(packet);
+                } else {
+                    state.next_seq = packet.seq.wrapping_add(1);
+                }
+                return Ok(n);
+            }
+            if packet.seq > state.next_seq {
+                if state.heap.len() > self.shared.max_packets {
+                    return Err(Error::Protocol("packet queue is too large".into()));
+                }
+                state.heap.push(packet);
+                let Some(pushed) = self.receive(&mut state).await else {
+                    return Err(Error::Eof);
+                };
+                state.heap.push(pushed.packet);
+            }
+        }
+        Ok(0)
+    }
     pub async fn pop(&self) -> Option<Vec<u8>> {
-        let mut buf = vec![0u8; 65535];
+        let mut buf = vec![0; 65535];
         let n = self.read(&mut buf).await.ok()?;
         if n == 0 {
             None
@@ -69,49 +171,30 @@ impl UploadQueue {
             Some(buf)
         }
     }
-    pub async fn read(&self, buf: &mut [u8]) -> Result<usize> {
-        let mut inner = self.inner.lock().await;
-        let mut written = 0;
-        while written < buf.len() {
-            let Some(seq) = inner.heap.peek().map(|p| p.seq) else { break; };
-            if seq < inner.next_seq { inner.heap.pop(); continue; }
-            if seq != inner.next_seq { break; }
-            let mut packet = inner.heap.pop().unwrap();
-            let take = (buf.len() - written).min(packet.payload.len());
-            buf[written..written + take].copy_from_slice(&packet.payload[..take]);
-            written += take;
-            if take < packet.payload.len() {
-                packet.payload.drain(..take);
-                inner.heap.push(packet);
-                break;
-            }
-            inner.next_seq += 1;
-        }
-        Ok(written)
-    }
     pub async fn pop_wait(&self) -> Option<Vec<u8>> {
-        let mut buf = vec![0u8; 65535];
-        loop {
-            let notified = self.notify.notified();
-            tokio::pin!(notified);
-            notified.as_mut().enable();
-            let n = self.read(&mut buf).await.ok()?;
-            if n > 0 {
-                buf.truncate(n);
-                return Some(buf);
-            }
-            if self.is_closed().await { return None; }
-            notified.await;
-        }
+        self.pop().await
     }
     pub async fn close(&self) {
-        let mut inner = self.inner.lock().await;
-        inner.closed = true;
-        drop(inner);
-        self.notify.notify_waiters();
+        self.shared.stop.cancel();
     }
     pub async fn is_closed(&self) -> bool {
-        let inner = self.inner.lock().await;
-        inner.closed
+        self.shared.stop.is_cancelled()
+    }
+    pub(super) fn reader(&self) -> Reader {
+        let stream = futures::stream::unfold(self.clone(), |queue| async move {
+            loop {
+                let mut data = vec![0; 65535];
+                match queue.read(&mut data).await {
+                    Ok(0) => tokio::task::yield_now().await,
+                    Ok(n) => {
+                        data.truncate(n);
+                        return Some((Ok::<_, std::io::Error>(bytes::Bytes::from(data)), queue));
+                    }
+                    Err(Error::Eof) => return None,
+                    Err(err) => return Some((Err(std::io::Error::other(err.to_string())), queue)),
+                }
+            }
+        });
+        Box::pin(tokio_util::io::StreamReader::new(Box::pin(stream)))
     }
 }

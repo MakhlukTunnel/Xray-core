@@ -1,3 +1,4 @@
+use crate::common::errors::{Error, Result};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -5,7 +6,6 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::sleep;
-use crate::common::errors::{Error, Result};
 
 #[derive(Debug, Clone)]
 pub struct HappyEyeballsConfig {
@@ -31,21 +31,37 @@ pub trait IntoInterleave {
 }
 
 impl IntoInterleave for u32 {
-    fn into_interleave(self) -> u32 { self }
+    fn into_interleave(self) -> u32 {
+        self
+    }
 }
 
 impl IntoInterleave for usize {
-    fn into_interleave(self) -> u32 { self as u32 }
+    fn into_interleave(self) -> u32 {
+        self as u32
+    }
 }
 
 impl IntoInterleave for bool {
-    fn into_interleave(self) -> u32 { if self { 1 } else { 0 } }
+    fn into_interleave(self) -> u32 {
+        if self { 1 } else { 0 }
+    }
 }
 
-pub fn sort_ips(ips: &[IpAddr], prioritize_ipv6: bool, interleave: impl IntoInterleave) -> Vec<IpAddr> {
+pub fn sort_ips(
+    ips: &[IpAddr],
+    prioritize_ipv6: bool,
+    interleave: impl IntoInterleave,
+) -> Vec<IpAddr> {
     let (ip4, ip6): (Vec<_>, Vec<_>) = ips.iter().copied().partition(IpAddr::is_ipv4);
-    if ip4.is_empty() || ip6.is_empty() { return ips.to_vec(); }
-    let (mut first, second) = if prioritize_ipv6 { (ip6, ip4) } else { (ip4, ip6) };
+    if ip4.is_empty() || ip6.is_empty() {
+        return ips.to_vec();
+    }
+    let (mut first, second) = if prioritize_ipv6 {
+        (ip6, ip4)
+    } else {
+        (ip4, ip6)
+    };
     let stride = interleave.into_interleave() as usize;
     if stride == 0 {
         first.extend(second);
@@ -68,21 +84,33 @@ pub async fn tcp_race_dial(
     ips: &[IpAddr],
     port: u16,
     config: &HappyEyeballsConfig,
-    _domain: &str,
+    domain: &str,
 ) -> Result<TcpStream> {
-    if ips.is_empty() { return Err(Error::Other("at least 1 ip is required to dial".into())); }
-    if ips.len() == 1 { return TcpStream::connect(SocketAddr::new(ips[0], port)).await.map_err(Error::Io); }
+    if ips.is_empty() {
+        return Err(Error::Other("at least 1 ip is required to dial".into()));
+    }
+    if ips.len() == 1 {
+        return TcpStream::connect(SocketAddr::new(ips[0], port))
+            .await
+            .map_err(Error::Io);
+    }
     let sorted = sort_ips(ips, config.prioritize_ipv6, config.interleave);
+    crate::common::errors::log_debug(format!(
+        "happy eyeballs racing dial for {domain} with IPs {sorted:?}"
+    ));
     let (tx, mut rx) = mpsc::channel(sorted.len());
     let cancelled = Arc::new(AtomicBool::new(false));
     let try_delay = Duration::from_millis(config.try_delay_ms);
     let max_concurrent = config.max_concurrent_try.max(1);
-    let spawn_next = |ip: IpAddr, tx: mpsc::Sender<std::io::Result<TcpStream>>, cancelled: Arc<AtomicBool>| {
-        tokio::spawn(async move {
-            let res = TcpStream::connect(SocketAddr::new(ip, port)).await;
-            if !cancelled.load(Ordering::Relaxed) { let _ = tx.send(res).await; }
-        });
-    };
+    let spawn_next =
+        |ip: IpAddr, tx: mpsc::Sender<std::io::Result<TcpStream>>, cancelled: Arc<AtomicBool>| {
+            tokio::spawn(async move {
+                let res = TcpStream::connect(SocketAddr::new(ip, port)).await;
+                if !cancelled.load(Ordering::Relaxed) {
+                    let _ = tx.send(res).await;
+                }
+            });
+        };
     spawn_next(sorted[0], tx.clone(), cancelled.clone());
     let (mut next_idx, mut active) = (1usize, 1usize);
     let mut delay_fut = Box::pin(sleep(try_delay));
@@ -93,6 +121,12 @@ pub async fn tcp_race_dial(
                 match result {
                     Ok(conn) => {
                         cancelled.store(true, Ordering::SeqCst);
+                        if let Ok(peer) = conn.peer_addr() {
+                            crate::common::errors::log_debug(format!(
+                                "happy eyeballs established connection for {domain} with IP {}",
+                                peer.ip()
+                            ));
+                        }
                         return Ok(conn);
                     }
                     Err(_) if next_idx < sorted.len() && active < max_concurrent => {
@@ -101,7 +135,13 @@ pub async fn tcp_race_dial(
                         next_idx += 1;
                         delay_fut = Box::pin(sleep(try_delay));
                     }
-                    Err(e) if active == 0 => return Err(Error::Io(e)),
+                    Err(e) if active == 0 => {
+                        crate::common::errors::log_debug_inner(
+                            &e,
+                            format!("happy eyeballs no connection established for {domain}"),
+                        );
+                        return Err(Error::Io(e));
+                    }
                     Err(_) => {}
                 }
             }
@@ -140,7 +180,9 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let cfg = HappyEyeballsConfig::default();
-        let stream = tcp_race_dial(&[IpAddr::V4(Ipv4Addr::LOCALHOST)], port, &cfg, "localhost").await.unwrap();
+        let stream = tcp_race_dial(&[IpAddr::V4(Ipv4Addr::LOCALHOST)], port, &cfg, "localhost")
+            .await
+            .unwrap();
         assert_eq!(stream.peer_addr().unwrap().port(), port);
     }
 }

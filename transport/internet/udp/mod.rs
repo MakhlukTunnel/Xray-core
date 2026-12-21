@@ -23,6 +23,10 @@ pub use dispatcher::{
 pub use hub::{Hub, HubOption, UdpHub, UdpPacket};
 pub use udp::PROTOCOL_NAME;
 #[cfg(test)]
-mod uot_doh_test;
-#[cfg(test)]
 mod config_test;
+#[cfg(test)]
+mod hub_linux_test;
+#[cfg(test)]
+mod hub_openbsd_test;
+#[cfg(test)]
+mod uot_doh_test;

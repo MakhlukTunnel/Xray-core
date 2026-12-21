@@ -33,7 +33,8 @@ impl UdpNatTable {
     }
     pub fn lookup(&self, src: &SocketAddr) -> Option<SocketAddr> {
         let mut guard = self.entries.lock().unwrap();
-        if let Some(entry) = guard.get_mut(src) && entry.last_seen.elapsed() <= self.ttl
+        if let Some(entry) = guard.get_mut(src)
+            && entry.last_seen.elapsed() <= self.ttl
         {
             entry.last_seen = Instant::now();
             return Some(entry.target);
@@ -48,7 +49,9 @@ impl UdpNatTable {
 }
 
 impl Default for UdpNatTable {
-    fn default() -> Self { Self::new(Duration::from_secs(300)) }
+    fn default() -> Self {
+        Self::new(Duration::from_secs(300))
+    }
 }
 
 #[cfg(test)]

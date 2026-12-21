@@ -8,6 +8,8 @@ pub struct LogConfig {
     pub error: Option<String>,
     #[serde(default)]
     pub loglevel: Option<String>,
-    #[serde(default)]
+    #[serde(default, rename = "dnsLog")]
+    pub dns_log: bool,
+    #[serde(default, rename = "maskAddress")]
     pub mask_address: Option<String>,
 }

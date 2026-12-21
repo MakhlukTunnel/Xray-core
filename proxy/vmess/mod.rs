@@ -1,4 +1,6 @@
 pub mod account;
+#[path = "account.pb.rs"]
+pub mod account_pb;
 pub mod aead;
 pub mod encoding;
 pub mod inbound;

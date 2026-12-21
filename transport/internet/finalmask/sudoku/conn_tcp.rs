@@ -21,9 +21,17 @@ impl HintStreamDecoder {
         }
     }
     pub fn decode_chunk(&mut self, input: &[u8], pending: &mut Vec<u8>) -> Result<()> {
-        decode_bytes(&self.tables, &mut self.table_index, input, &mut self.hint_buf, pending)
+        decode_bytes(
+            &self.tables,
+            &mut self.table_index,
+            input,
+            &mut self.hint_buf,
+            pending,
+        )
     }
-    pub fn reset(&mut self) { self.hint_buf.clear(); }
+    pub fn reset(&mut self) {
+        self.hint_buf.clear();
+    }
 }
 
 pub struct SudokuTcpConn {
@@ -37,8 +45,12 @@ pub struct SudokuTcpConn {
 }
 
 impl SudokuTcpConn {
-    pub fn new_client(config: &SudokuConfig) -> Result<Self> { Self::new(config, true) }
-    pub fn new_server(config: &SudokuConfig) -> Result<Self> { Self::new(config, false) }
+    pub fn new_client(config: &SudokuConfig) -> Result<Self> {
+        Self::new(config, true)
+    }
+    pub fn new_server(config: &SudokuConfig) -> Result<Self> {
+        Self::new(config, false)
+    }
     pub fn new(config: &SudokuConfig, is_client: bool) -> Result<Self> {
         let tables = get_tables(config)?;
         let (p_min, p_max) = config.normalized_padding();
@@ -83,5 +95,7 @@ impl SudokuTcpConn {
 }
 
 impl TcpMaskConn for SudokuTcpConn {
-    fn splice(&self) -> bool { false }
+    fn splice(&self) -> bool {
+        false
+    }
 }

@@ -1,7 +1,7 @@
 use super::config_pb::Config;
 use crate::common::errors::{Error, Result};
 
-pub const VERSION: &str = "26.3.27";
+pub const VERSION: &str = "26.11.9";
 
 #[derive(Debug, Clone)]
 pub struct Version {
@@ -10,24 +10,45 @@ pub struct Version {
 
 impl Version {
     pub fn new(config: Config) -> Result<Self> {
-        let cur = if config.core_version.is_empty() { VERSION } else { &config.core_version };
+        let cur = if config.core_version.is_empty() {
+            VERSION
+        } else {
+            &config.core_version
+        };
         if !config.min_version.is_empty() && compare_versions(&config.min_version, cur)? > 0 {
-            return Err(Error::Config(format!("this config must be run on version {} or higher", config.min_version)));
+            return Err(Error::Config(format!(
+                "this config must be run on version {} or higher",
+                config.min_version
+            )));
         }
         if !config.max_version.is_empty() && compare_versions(&config.max_version, cur)? < 0 {
-            return Err(Error::Config(format!("this config should be run on version {} or lower", config.max_version)));
+            return Err(Error::Config(format!(
+                "this config should be run on version {} or lower",
+                config.max_version
+            )));
         }
         Ok(Self { config })
     }
 }
 
 pub fn compare_versions(v1: &str, v2: &str) -> Result<i32> {
-    let parse = |v: &str| v.split('.').map(|s| s.parse::<u32>().map_err(|_| Error::Config(format!("Invalid version segment: {}", s)))).collect::<Result<Vec<_>>>();
+    let parse = |v: &str| {
+        v.split('.')
+            .map(|s| {
+                s.parse::<u32>()
+                    .map_err(|_| Error::Config(format!("Invalid version segment: {}", s)))
+            })
+            .collect::<Result<Vec<_>>>()
+    };
     let (mut p1, mut p2) = (parse(v1)?, parse(v2)?);
     let len = p1.len().max(p2.len());
     p1.resize(len, 0);
     p2.resize(len, 0);
-    Ok(match p1.cmp(&p2) { std::cmp::Ordering::Less => -1, std::cmp::Ordering::Greater => 1, std::cmp::Ordering::Equal => 0 })
+    Ok(match p1.cmp(&p2) {
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Greater => 1,
+        std::cmp::Ordering::Equal => 0,
+    })
 }
 
 pub fn validate_version(core_version: &str, min_version: &str, max_version: &str) -> Result<()> {
@@ -67,14 +88,14 @@ mod tests {
     #[test]
     fn test_version_config_pb() {
         let cfg = VersionConfig {
-            core_version: "26.3.27".into(),
+            core_version: "26.11.9".into(),
             min_version: "25.0.0".into(),
             max_version: "27.0.0".into(),
         };
-        assert_eq!(cfg.core_version, "26.3.27");
+        assert_eq!(cfg.core_version, "26.11.9");
         assert!(validate_version(&cfg.core_version, &cfg.min_version, &cfg.max_version).is_ok());
         let ver = Version::new(cfg).unwrap();
-        assert_eq!(ver.config.core_version, "26.3.27");
+        assert_eq!(ver.config.core_version, "26.11.9");
         let bad_cfg = VersionConfig {
             core_version: "24.0.0".into(),
             min_version: "25.0.0".into(),

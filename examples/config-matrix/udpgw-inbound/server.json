@@ -1,0 +1,31 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "ssh-udpgw",
+      "listen": "127.0.0.1",
+      "port": 7300,
+      "protocol": "udpgw",
+      "settings": {
+        "maxClients": 64,
+        "maxFlows": 128,
+        "idleTimeout": 120
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

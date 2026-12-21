@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Coverage for xray-rs via cargo-tarpaulin (alternative to ./coverall,
+# which uses cargo-llvm-cov; the Go upstream coverall2 likewise was a
+# second variant of the same job).
+#
+# Usage: testing/coverage/coverall2 [extra cargo-tarpaulin args...]
+# Output: out/coverage/cobertura.xml
+#
+# Limitations: tarpaulin only supports Linux on x86_64 (ptrace based).
+# On other platforms use ./coverall (cargo-llvm-cov) instead.
+#
+# One-time setup:
+#   cargo install cargo-tarpaulin --locked
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
+    echo "cargo-tarpaulin requires Linux x86_64; use testing/coverage/coverall instead." >&2
+    exit 1
+fi
+
+if ! cargo tarpaulin --version >/dev/null 2>&1; then
+    echo "cargo-tarpaulin not found. Install it with:" >&2
+    echo "  cargo install cargo-tarpaulin --locked" >&2
+    exit 1
+fi
+
+OUT_DIR="${PWD}/out/coverage"
+mkdir -p "${OUT_DIR}"
+
+# -j 2: one large crate; higher parallelism has OOM-killed test builds on
+# constrained machines. Vendored patched crates and test helpers are
+# excluded, mirroring upstream excluding vendor/testing.
+cargo tarpaulin \
+    --locked \
+    -j 2 \
+    --exclude-files 'vendor/*' 'testing/*' \
+    --out Xml \
+    --output-dir "${OUT_DIR}" \
+    "$@"
+
+echo "Cobertura report: ${OUT_DIR}/cobertura.xml"
+# Uploading is deliberately left to CI / the caller; no token is assumed here.

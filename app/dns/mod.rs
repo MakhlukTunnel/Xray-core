@@ -1,9 +1,12 @@
 pub mod cache_controller;
 pub mod config;
+#[path = "config.pb.rs"]
+pub mod config_pb;
 pub mod dns;
 pub mod dnscommon;
 pub mod fakedns;
 pub mod hosts;
+pub(crate) mod lua;
 pub mod nameserver;
 pub mod nameserver_cached;
 pub mod nameserver_doh;
@@ -12,7 +15,10 @@ pub mod nameserver_local;
 pub mod nameserver_quic;
 pub mod nameserver_tcp;
 pub mod nameserver_udp;
+mod script;
 
+#[cfg(test)]
+mod dns_internal_test;
 #[cfg(test)]
 pub mod dns_test;
 #[cfg(test)]
@@ -43,8 +49,17 @@ pub use nameserver_quic::QuicNameServer;
 pub use nameserver_tcp::TcpNameServer;
 pub use nameserver_udp::UdpNameServer;
 #[cfg(test)]
-mod dnscommon_geoip_test;
-#[cfg(test)]
 mod dns_config_dispatcher_test;
 #[cfg(test)]
+mod dnscommon_geoip_test;
+#[cfg(test)]
 mod nameserver_burst_test;
+
+#[cfg(test)]
+mod lua_benchmark_test;
+#[cfg(test)]
+mod lua_test;
+#[cfg(test)]
+mod nameserver_cached_test;
+#[cfg(test)]
+mod script_test;

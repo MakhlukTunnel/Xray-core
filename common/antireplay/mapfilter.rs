@@ -32,6 +32,11 @@ impl<T: Eq + Hash + Clone> ReplayFilter<T> {
             inner.pool_b = std::mem::take(&mut inner.pool_a);
             inner.last_clean = now;
         }
-        if !inner.pool_a.contains(&sum) && !inner.pool_b.contains(&sum) { inner.pool_a.insert(sum); true } else { false }
+        if !inner.pool_a.contains(&sum) && !inner.pool_b.contains(&sum) {
+            inner.pool_a.insert(sum);
+            true
+        } else {
+            false
+        }
     }
 }

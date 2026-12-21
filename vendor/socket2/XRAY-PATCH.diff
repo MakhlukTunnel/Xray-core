@@ -1,0 +1,114 @@
+--- a/src/socket.rs
++++ b/src/socket.rs
+@@ -656,6 +656,20 @@
+         sys::recvmsg(self.as_raw(), msg, flags)
+     }
+ 
++    /// Receive a datagram and ancillary data into initialized byte buffers.
++    ///
++    /// Returns the copied payload length, control length, message flags and
++    /// sender address. No input flags are passed, so truncated datagrams return
++    /// the number of copied bytes rather than the original datagram length.
++    #[cfg(all(unix, not(target_os = "redox")))]
++    pub fn recv_from_with_control(
++        &self,
++        payload: &mut [u8],
++        control: &mut [u8],
++    ) -> io::Result<(usize, usize, c_int, SockAddr)> {
++        sys::recv_from_with_control(self.as_raw(), payload, control)
++    }
++
+     /// Sends data on the socket to a connected peer.
+     ///
+     /// This is typically used on TCP sockets or datagram sockets which have
+--- a/src/sys/unix.rs
++++ b/src/sys/unix.rs
+@@ -1153,6 +1153,39 @@
+ }
+ 
+ #[cfg(not(target_os = "redox"))]
++pub(crate) fn recv_from_with_control(
++    fd: Socket,
++    payload: &mut [u8],
++    control: &mut [u8],
++) -> io::Result<(usize, usize, c_int, SockAddr)> {
++    // SAFETY: u8 and MaybeUninit<u8> have identical layout. The exclusive
++    // borrows live through recvmsg, which only writes initialized bytes; it
++    // cannot uninitialize the rest of either already initialized buffer.
++    let (payload, control) = unsafe {
++        (
++            std::slice::from_raw_parts_mut(payload.as_mut_ptr().cast(), payload.len()),
++            std::slice::from_raw_parts_mut(control.as_mut_ptr().cast(), control.len()),
++        )
++    };
++    let mut bufs = [crate::MaybeUninitSlice::new(payload)];
++    let mut msg = MsgHdrMut::new()
++        .with_buffers(&mut bufs)
++        .with_control(control);
++    // SAFETY: address storage is zeroed by try_init; recvmsg writes at most
++    // its supplied size and returns the initialized address length.
++    let (n, addr) = unsafe {
++        SockAddr::try_init(|storage, len| {
++            msg.inner.msg_name = storage.cast();
++            msg.inner.msg_namelen = *len;
++            let n = recvmsg(fd, &mut msg, 0)?;
++            *len = msg.inner.msg_namelen;
++            Ok(n)
++        })?
++    };
++    Ok((n, msg.control_len(), msg.inner.msg_flags, addr))
++}
++
++#[cfg(not(target_os = "redox"))]
+ pub(crate) fn recvmsg(
+     fd: Socket,
+     msg: &mut MsgHdrMut<'_, '_, '_>,
+@@ -1783,6 +1816,48 @@
+                 0 => None,
+                 p => Some(Protocol(p)),
+             })
++        }
++    }
++
++    /// Read a TCP socket's original destination before Linux NAT redirection.
++    #[cfg(all(feature = "all", target_os = "linux"))]
++    pub fn original_destination(&self, ipv6: bool) -> io::Result<SockAddr> {
++        // SAFETY: getsockopt writes a sockaddr of at most the supplied zeroed
++        // storage size. Both IPv4 SO_ORIGINAL_DST and IPv6 use option 80.
++        let (_, address) = unsafe {
++            SockAddr::try_init(|storage, len| {
++                let level = if ipv6 { libc::SOL_IPV6 } else { libc::SOL_IP };
++                syscall!(getsockopt(self.as_raw(), level, 80, storage.cast(), len)).map(|_| ())
++            })?
++        };
++        Ok(address)
++    }
++
++    /// Enable IPv4 original-destination ancillary data on a UDP socket.
++    #[cfg(all(feature = "all", target_os = "linux"))]
++    pub fn set_recv_orig_dst_v4(&self, enabled: bool) -> io::Result<()> {
++        // SAFETY: this option takes an integer of the supplied size.
++        unsafe {
++            setsockopt::<c_int>(
++                self.as_raw(),
++                libc::SOL_IP,
++                libc::IP_RECVORIGDSTADDR,
++                enabled as c_int,
++            )
++        }
++    }
++
++    /// Enable IPv6 original-destination ancillary data on a UDP socket.
++    #[cfg(all(feature = "all", target_os = "linux"))]
++    pub fn set_recv_orig_dst_v6(&self, enabled: bool) -> io::Result<()> {
++        // SAFETY: this option takes an integer of the supplied size.
++        unsafe {
++            setsockopt::<c_int>(
++                self.as_raw(),
++                libc::SOL_IPV6,
++                libc::IPV6_RECVORIGDSTADDR,
++                enabled as c_int,
++            )
+         }
+     }
+ 

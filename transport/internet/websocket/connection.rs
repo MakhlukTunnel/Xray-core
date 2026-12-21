@@ -1,10 +1,10 @@
+use crate::common::net::BoxStream;
 use futures::{SinkExt, StreamExt};
 use std::time::Duration;
 use tokio_tungstenite::WebSocketStream as TungsteniteStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use crate::common::net::BoxStream;
 
 pub struct WebSocketConnection {
     stream: BoxStream,
@@ -18,15 +18,21 @@ impl WebSocketConnection {
             remote_addr: remote_addr.into(),
         }
     }
-    pub fn remote_addr(&self) -> &str { &self.remote_addr }
-    pub fn into_stream(self) -> BoxStream { self.stream }
+    pub fn remote_addr(&self) -> &str {
+        &self.remote_addr
+    }
+    pub fn into_stream(self) -> BoxStream {
+        self.stream
+    }
 }
 
-pub(crate) fn bridge_ws_stream(ws_stream: TungsteniteStream<BoxStream>, heartbeat_period: u32) -> BoxStream {
+pub(crate) fn bridge_ws_stream(
+    ws_stream: TungsteniteStream<BoxStream>,
+    heartbeat_period: u32,
+) -> BoxStream {
     let (mut ws_sink, mut ws_stream) = ws_stream.split();
     let (mut r_client, w_server) = tokio::io::duplex(64 * 1024);
     let (r_server, mut w_client) = tokio::io::duplex(64 * 1024);
-    let (pong_tx, mut pong_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
     tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let mut buf = vec![0u8; 16 * 1024];
@@ -49,9 +55,6 @@ pub(crate) fn bridge_ws_stream(ws_stream: TungsteniteStream<BoxStream>, heartbea
                     Ok(n) => if ws_sink.send(Message::Binary(buf[..n].to_vec())).await.is_err() { break; },
                     Err(_) => break,
                 },
-                Some(payload) = pong_rx.recv() => {
-                    if ws_sink.send(Message::Pong(payload)).await.is_err() { break; }
-                },
                 _ = async {
                     match heartbeat.as_mut() {
                         Some(iv) => iv.tick().await,
@@ -66,18 +69,28 @@ pub(crate) fn bridge_ws_stream(ws_stream: TungsteniteStream<BoxStream>, heartbea
         while let Some(item) = ws_stream.next().await {
             match item {
                 Ok(Message::Binary(bin)) => {
-                    if w_client.write_all(&bin).await.is_err() { break; }
+                    if w_client.write_all(&bin).await.is_err() {
+                        break;
+                    }
                 }
-                Ok(Message::Ping(payload)) => {
-                    let _ = pong_tx.try_send(payload);
+                Ok(Message::Text(text)) => {
+                    if w_client.write_all(text.as_bytes()).await.is_err() {
+                        break;
+                    }
                 }
+                // tungstenite queues and flushes exactly one automatic pong on
+                // the next read/write poll. Sending another duplicates it.
+                Ok(Message::Ping(_)) => {}
                 Ok(Message::Close(_)) => break,
                 Ok(_) => {}
                 Err(_) => break,
             }
         }
     });
-    Box::pin(CombinedStream { reader: r_server, writer: w_server })
+    Box::pin(CombinedStream {
+        reader: r_server,
+        writer: w_server,
+    })
 }
 
 pub struct PrefixedStream {
@@ -87,7 +100,11 @@ pub struct PrefixedStream {
 }
 
 impl tokio::io::AsyncRead for PrefixedStream {
-    fn poll_read(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>, buf: &mut tokio::io::ReadBuf<'_>) -> std::task::Poll<std::io::Result<()>> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
         if self.offset < self.prefix.len() {
             let n = (self.prefix.len() - self.offset).min(buf.remaining());
             buf.put_slice(&self.prefix[self.offset..self.offset + n]);

@@ -18,7 +18,11 @@ mod tests {
 
     #[test]
     fn test_scenario_stream_settings() {
-        let settings = StreamSettings { network: "ws".into(), security: "tls".into(), ..Default::default() };
+        let settings = StreamSettings {
+            network: "ws".into(),
+            security: "tls".into(),
+            ..Default::default()
+        };
         assert_eq!(settings.network, "ws");
         assert_eq!(settings.security, "tls");
     }

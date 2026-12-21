@@ -1,0 +1,20 @@
+syntax = "proto3";
+package xray.transport.internet.slowdns;
+option go_package = "github.com/xtls/xray-core/transport/internet/slowdns";
+message Config {
+  string domain = 1;
+  string server = 2;
+  string pubkey = 3;
+  string privkey = 4;
+  string private_key_file = 5;
+  string qtype = 6;
+  string transport = 7;
+  string utls = 8;
+  uint32 mtu = 9;
+  uint32 max_sessions = 10;
+  uint32 max_streams = 11;
+  uint32 max_streams_per_session = 12;
+  uint32 inbound_queue_bytes = 13;
+  uint32 outbound_queue_bytes = 14;
+  uint32 smux_send_buffer = 15;
+}

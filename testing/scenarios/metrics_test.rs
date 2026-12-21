@@ -1,27 +1,29 @@
 #[cfg(test)]
 mod tests {
-    use crate::app::metrics::MetricsHandler;
+    use crate::app::metrics::{Config, MetricsHandler};
     use crate::app::stats::StatsManager;
     use std::sync::Arc;
 
     #[tokio::test]
     async fn test_scenario_metrics_service() {
         let stats = Arc::new(StatsManager::new());
-        let counter_up = stats
+        stats
             .register_counter("inbound>>>socks-in>>>traffic>>>uplink")
-            .await;
-        counter_up.add(1048576);
-
-        let counter_down = stats
+            .unwrap()
+            .add(1048576);
+        stats
             .register_counter("inbound>>>socks-in>>>traffic>>>downlink")
-            .await;
-        counter_down.add(2097152);
+            .unwrap()
+            .add(2097152);
 
-        let handler = MetricsHandler::new("metrics-in".into(), "127.0.0.1:9090".into(), stats);
-        let prom = handler.format_prometheus_metrics().await;
-
-        assert!(prom.contains("xray_traffic_bytes_total"));
-        assert!(prom.contains("1048576"));
-        assert!(prom.contains("2097152"));
+        let handler = MetricsHandler::new(
+            &Config::new("metrics-in", "127.0.0.1:9090"),
+            stats,
+            None,
+            None,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&handler.debug_vars_json()).unwrap();
+        assert_eq!(payload["stats"]["inbound"]["socks-in"]["uplink"], 1048576);
+        assert_eq!(payload["stats"]["inbound"]["socks-in"]["downlink"], 2097152);
     }
 }

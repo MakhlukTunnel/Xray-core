@@ -16,13 +16,17 @@ pub fn read_request(data: &[u8]) -> Result<ParsedRequest> {
         Ok(httparse::Status::Complete(_)) => {
             let mut header_map = HashMap::new();
             for h in req.headers {
-                header_map.entry(h.name.to_string()).or_insert_with(Vec::new)
+                header_map
+                    .entry(h.name.to_string())
+                    .or_insert_with(Vec::new)
                     .push(String::from_utf8_lossy(h.value).to_string());
             }
             Ok(ParsedRequest {
                 method: req.method.unwrap_or("GET").to_string(),
                 uri: req.path.unwrap_or("/").to_string(),
-                version: req.version.map_or_else(|| "1.1".into(), |v| format!("1.{}", v)),
+                version: req
+                    .version
+                    .map_or_else(|| "1.1".into(), |v| format!("1.{}", v)),
                 headers: header_map,
             })
         }

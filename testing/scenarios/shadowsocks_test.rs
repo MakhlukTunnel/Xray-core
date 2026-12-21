@@ -59,13 +59,11 @@ mod tests {
                 "listen": "127.0.0.1",
                 "protocol": "shadowsocks",
                 "settings": {
-                    "servers": [{
-                        "password": password,
-                        "method": method
-                    }]
+                    "password": password,
+                    "method": method
                 }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         }))
         .unwrap();
         env.start_node(server_cfg).await.unwrap();

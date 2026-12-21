@@ -1,0 +1,26 @@
+{
+  "aarch64-apple-darwin": {
+    "friendlyName": "macos-arm64-v8a"
+  },
+  "aarch64-pc-windows-msvc": {
+    "friendlyName": "windows-arm64-v8a"
+  },
+  "aarch64-unknown-linux-gnu": {
+    "friendlyName": "linux-arm64-v8a"
+  },
+  "armv7-unknown-linux-gnueabihf": {
+    "friendlyName": "linux-arm32-v7a"
+  },
+  "riscv64gc-unknown-linux-gnu": {
+    "friendlyName": "linux-riscv64"
+  },
+  "x86_64-apple-darwin": {
+    "friendlyName": "macos-64"
+  },
+  "x86_64-pc-windows-msvc": {
+    "friendlyName": "windows-64"
+  },
+  "x86_64-unknown-linux-gnu": {
+    "friendlyName": "linux-64"
+  }
+}

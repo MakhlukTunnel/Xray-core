@@ -8,7 +8,17 @@ pub struct HttpUpgradeDialer;
 
 impl HttpUpgradeDialer {
     pub async fn dial(dest: &Destination, config: &HttpUpgradeConfig) -> Result<BoxStream> {
-        let tcp_stream = TcpDialer::dial(dest).await?;
+        crate::common::errors::log_info(format!("creating connection to {}", dest.go_string()));
+        let tcp_stream = match TcpDialer::dial(dest).await {
+            Ok(stream) => stream,
+            Err(e) => {
+                crate::common::errors::log_error_inner(
+                    &e,
+                    format!("failed to dial to {}", dest.go_string()),
+                );
+                return Err(e);
+            }
+        };
         let host = if config.host.is_empty() {
             dest.address.to_string()
         } else {

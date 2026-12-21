@@ -1,8 +1,20 @@
-use serde::{Deserialize, Serialize};
+//! Wire types for proxy/vmess/inbound/config.proto.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DetourConfig {
+    #[prost(string, tag = "1")]
+    pub to: String,
+}
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DefaultConfig {
+    #[prost(uint32, tag = "2")]
+    pub level: u32,
+}
+
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Config {
-    pub user: Vec<String>,
-    pub default: Option<String>,
-    pub secure_encryption_only: bool,
+    #[prost(message, repeated, tag = "1")]
+    pub user: Vec<crate::common::protocol::user_pb::User>,
+    #[prost(message, optional, tag = "2")]
+    pub default: Option<DefaultConfig>,
 }

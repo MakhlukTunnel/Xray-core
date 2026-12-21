@@ -34,43 +34,77 @@ impl SudokuConfig {
         match mode.as_str() {
             "" | "entropy" | "prefer_entropy" => Ok("prefer_entropy".to_string()),
             "ascii" | "prefer_ascii" => Ok("prefer_ascii".to_string()),
-            _ => Err(Error::Config(format!("invalid sudoku ascii mode: {}", self.ascii))),
+            _ => Err(Error::Config(format!(
+                "invalid sudoku ascii mode: {}",
+                self.ascii
+            ))),
         }
     }
     pub fn normalized_custom_patterns(&self, mode: &str) -> Result<Vec<String>> {
-        if mode == "prefer_ascii" { return Ok(vec![String::new()]); }
+        if mode == "prefer_ascii" {
+            return Ok(vec![String::new()]);
+        }
         let mut raw = self.custom_tables.clone();
-        if raw.is_empty() && !self.custom_table.is_empty() { raw.push(self.custom_table.clone()); }
+        if raw.is_empty() && !self.custom_table.is_empty() {
+            raw.push(self.custom_table.clone());
+        }
         let (mut patterns, mut seen) = (Vec::new(), HashSet::new());
         for r in raw {
             let p = r.trim();
-            let norm = if p.is_empty() { String::new() } else { Self::normalize_custom_table(p)? };
-            if seen.insert(norm.clone()) { patterns.push(norm); }
+            let norm = if p.is_empty() {
+                String::new()
+            } else {
+                Self::normalize_custom_table(p)?
+            };
+            if seen.insert(norm.clone()) {
+                patterns.push(norm);
+            }
         }
-        if patterns.is_empty() { patterns.push(String::new()); }
+        if patterns.is_empty() {
+            patterns.push(String::new());
+        }
         Ok(patterns)
     }
     pub fn normalize_custom_table(pattern: &str) -> Result<String> {
-        let cleaned: String = pattern.trim().to_ascii_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
-        if cleaned.len() != 8 { return Err(Error::Config(format!("customTable must be 8 chars, got {}", cleaned.len()))); }
+        let cleaned: String = pattern
+            .trim()
+            .to_ascii_lowercase()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        if cleaned.len() != 8 {
+            return Err(Error::Config(format!(
+                "customTable must be 8 chars, got {}",
+                cleaned.len()
+            )));
+        }
         let (mut x, mut p, mut v) = (0, 0, 0);
         for ch in cleaned.chars() {
             match ch {
                 'x' => x += 1,
                 'p' => p += 1,
                 'v' => v += 1,
-                _ => return Err(Error::Config(format!("customTable has invalid char {:?}", ch))),
+                _ => {
+                    return Err(Error::Config(format!(
+                        "customTable has invalid char {:?}",
+                        ch
+                    )));
+                }
             }
         }
         if (x, p, v) != (2, 2, 4) {
-            return Err(Error::Config("customTable must contain exactly 2 x, 2 p and 4 v".into()));
+            return Err(Error::Config(
+                "customTable must contain exactly 2 x, 2 p and 4 v".into(),
+            ));
         }
         Ok(cleaned)
     }
     pub fn normalized_padding(&self) -> (usize, usize) {
         let p_min = self.padding_min.min(100) as usize;
         let mut p_max = self.padding_max.min(100) as usize;
-        if p_max < p_min { p_max = p_min; }
+        if p_max < p_min {
+            p_max = p_min;
+        }
         (p_min, p_max)
     }
 }

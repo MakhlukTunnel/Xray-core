@@ -1,7 +1,11 @@
 pub mod config;
+#[path = "config.pb.rs"]
+pub mod config_pb;
+pub(crate) const CONFIG_TYPE: &str = "xray.transport.internet.tls.Config";
 pub mod config_other;
 pub mod config_windows;
 pub mod ech;
+pub mod fingerprint;
 pub mod grpc;
 pub mod pin;
 pub mod tls;
@@ -15,8 +19,10 @@ pub mod ech_test;
 pub mod pin_test;
 
 pub use config::TlsConfig;
-pub use ech::EchConfig;
+pub use ech::EchSettings;
+pub(crate) use pin::PeerPolicy;
 pub use pin::{generate_cert_hash, generate_cert_hash_hex};
 pub use tls::{NoCertificateVerification, TlsClient, TlsServer};
+pub(crate) use tls::{TrustRoots, client_versions, versions};
 #[cfg(test)]
 mod tls_test;

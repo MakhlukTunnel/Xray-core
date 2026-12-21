@@ -25,15 +25,25 @@ impl Certificate {
     pub fn to_pem(&self) -> (String, String) {
         let enc = |b: &[u8]| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b);
         (
-            format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n", enc(&self.certificate)),
-            format!("-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n", enc(&self.private_key)),
+            format!(
+                "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
+                enc(&self.certificate)
+            ),
+            format!(
+                "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
+                enc(&self.private_key)
+            ),
         )
     }
 }
 
 pub fn parse_certificate(cert_pem: &str, key_pem: &str) -> Result<Certificate> {
     let dec = |pem: &str| {
-        let b64: String = pem.lines().map(str::trim).filter(|l| !l.starts_with("-----")).collect();
+        let b64: String = pem
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.starts_with("-----"))
+            .collect();
         base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &b64)
             .map_err(|e| Error::Protocol(format!("failed to decode pem base64: {}", e)))
     };

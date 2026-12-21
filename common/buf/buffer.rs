@@ -12,7 +12,9 @@ pub struct Buffer {
 }
 
 impl Buffer {
-    pub fn new() -> Self { Self::with_capacity(DEFAULT_BUFFER_SIZE) }
+    pub fn new() -> Self {
+        Self::with_capacity(DEFAULT_BUFFER_SIZE)
+    }
     pub fn with_capacity(cap: usize) -> Self {
         Self {
             data: vec![0u8; cap],
@@ -26,18 +28,36 @@ impl Buffer {
         b.write(slice).unwrap();
         b
     }
-    pub fn len(&self) -> usize { self.end - self.start }
-    pub fn capacity(&self) -> usize { self.data.len() }
-    pub fn remaining_capacity(&self) -> usize { self.data.len() - self.end }
-    pub fn is_empty(&self) -> bool { self.start == self.end }
-    pub fn is_full(&self) -> bool { self.end == self.data.len() }
-    pub fn as_slice(&self) -> &[u8] { &self.data[self.start..self.end] }
-    pub fn as_mut_slice(&mut self) -> &mut [u8] { &mut self.data[self.start..self.end] }
-    pub fn advance(&mut self, n: usize) { self.start = std::cmp::min(self.start + n, self.end); }
+    pub fn len(&self) -> usize {
+        self.end - self.start
+    }
+    pub fn capacity(&self) -> usize {
+        self.data.len()
+    }
+    pub fn remaining_capacity(&self) -> usize {
+        self.data.len() - self.end
+    }
+    pub fn is_empty(&self) -> bool {
+        self.start == self.end
+    }
+    pub fn is_full(&self) -> bool {
+        self.end == self.data.len()
+    }
+    pub fn as_slice(&self) -> &[u8] {
+        &self.data[self.start..self.end]
+    }
+    pub fn as_mut_slice(&mut self) -> &mut [u8] {
+        &mut self.data[self.start..self.end]
+    }
+    pub fn advance(&mut self, n: usize) {
+        self.start = std::cmp::min(self.start + n, self.end);
+    }
     pub fn write(&mut self, src: &[u8]) -> Result<usize> {
         let available = self.remaining_capacity();
         let to_write = std::cmp::min(available, src.len());
-        if to_write == 0 && !src.is_empty() { return Err(Error::BufferOverflow); }
+        if to_write == 0 && !src.is_empty() {
+            return Err(Error::BufferOverflow);
+        }
         self.data[self.end..self.end + to_write].copy_from_slice(&src[..to_write]);
         self.end += to_write;
         Ok(to_write)
@@ -56,19 +76,27 @@ impl Buffer {
 }
 
 impl Default for Buffer {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl PartialEq for Buffer {
-    fn eq(&self, other: &Self) -> bool { self.as_slice() == other.as_slice() }
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
 }
 
 impl Eq for Buffer {}
 
 impl PartialEq<&[u8]> for Buffer {
-    fn eq(&self, other: &&[u8]) -> bool { self.as_slice() == *other }
+    fn eq(&self, other: &&[u8]) -> bool {
+        self.as_slice() == *other
+    }
 }
 
 impl<const N: usize> PartialEq<&[u8; N]> for Buffer {
-    fn eq(&self, other: &&[u8; N]) -> bool { self.as_slice() == &other[..] }
+    fn eq(&self, other: &&[u8; N]) -> bool {
+        self.as_slice() == &other[..]
+    }
 }

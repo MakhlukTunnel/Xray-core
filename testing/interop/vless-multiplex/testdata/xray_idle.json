@@ -1,0 +1,329 @@
+[
+  {
+    "name": "empty",
+    "events": [
+      {
+        "op": "wait",
+        "millis": 59999,
+        "active": 0,
+        "admissions": 0,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 1,
+        "active": 0,
+        "admissions": 0,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "completed_before_first_sample",
+    "events": [
+      {
+        "op": "new",
+        "id": 1,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "active_then_peer_end",
+    "events": [
+      {
+        "op": "new",
+        "id": 1,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "peer_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "admission_between_empty_samples",
+    "events": [
+      {
+        "op": "new",
+        "id": 1,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 30000,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "new",
+        "id": 2,
+        "active": 1,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 2,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 30000,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 2,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "replacement_counts_as_new_admission",
+    "events": [
+      {
+        "op": "new",
+        "id": 7,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "new",
+        "id": 7,
+        "active": 1,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 1,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "peer_end",
+        "id": 7,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 2,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "terminal_calls_are_idempotent",
+    "events": [
+      {
+        "op": "new",
+        "id": 1,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "peer_end",
+        "id": 1,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 1,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "overlapping_children",
+    "events": [
+      {
+        "op": "new",
+        "id": 1,
+        "active": 1,
+        "admissions": 1,
+        "closed": false
+      },
+      {
+        "op": "new",
+        "id": 2,
+        "active": 2,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "peer_end",
+        "id": 1,
+        "active": 1,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 1,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "local_end",
+        "id": 2,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 2,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 2,
+        "closed": true
+      }
+    ]
+  },
+  {
+    "name": "uint16_admission_wrap",
+    "events": [
+      {
+        "op": "cycle",
+        "repeat": 65536,
+        "active": 0,
+        "admissions": 0,
+        "closed": false
+      },
+      {
+        "op": "wait",
+        "millis": 60000,
+        "active": 0,
+        "admissions": 0,
+        "closed": true
+      }
+    ]
+  }
+]

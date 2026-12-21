@@ -5,7 +5,9 @@ pub fn parse_version(s: &str, width: usize) -> u64 {
     let mut formatted = String::new();
     for part in parts {
         let trimmed = part.trim();
-        if let Ok(num) = trimmed.parse::<u64>() { formatted.push_str(&format!("{:0width$}", num, width = width)); }
+        if let Ok(num) = trimmed.parse::<u64>() {
+            formatted.push_str(&format!("{:0width$}", num, width = width));
+        }
     }
     formatted.parse::<u64>().unwrap_or(0)
 }
@@ -18,20 +20,29 @@ pub fn need_to_update(target_version: &str, installed_version: &str) -> bool {
 
 pub fn find_proto_files(root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    if !root.exists() { return files; }
+    if !root.exists() {
+        return files;
+    }
     fn walk_dir(dir: &Path, files: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return; };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for path in entries.flatten().map(|e| e.path()) {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if path.is_dir() && name != "target" && name != ".git" { walk_dir(&path, files); }
-            else if path.is_file() && name.ends_with(".proto") { files.push(path); }
+            if path.is_dir() && name != "target" && name != ".git" {
+                walk_dir(&path, files);
+            } else if path.is_file() && name.ends_with(".proto") {
+                files.push(path);
+            }
         }
     }
     walk_dir(root, &mut files);
     files
 }
 
-pub fn run_protogen() -> &'static str { "vprotogen: complete" }
+pub fn run_protogen() -> &'static str {
+    "vprotogen: complete"
+}
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,47 @@
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/lib.rs	2026-12-16 05:44:18.527576391 +0000
+@@ -601,3 +601,43 @@
+         }
+     }
+ }
++
++/// xray-rs patch: cloneable raw QUIC datagram handle for MASQUE /
++/// CONNECT-IP, without requiring the `h3-datagram` crate. Framing
++/// (quarter stream ID, RFC 9297) is the caller's responsibility, as
++/// with quic-go's `Conn.SendDatagram`/`ReceiveDatagram`.
++#[derive(Clone)]
++pub struct DatagramHandle {
++    conn: quinn::Connection,
++}
++
++impl DatagramHandle {
++    /// Send one QUIC datagram. Returns quinn's error unchanged so
++    /// callers can distinguish `TooLarge` (for ICMP Packet Too Big)
++    /// from `UnsupportedByPeer`/`Disabled`.
++    pub fn send_datagram(&self, data: Bytes) -> Result<(), quinn::SendDatagramError> {
++        self.conn.send_datagram(data)
++    }
++
++    /// Receive the next QUIC datagram.
++    pub async fn recv_datagram(&self) -> Result<Bytes, quinn::ConnectionError> {
++        self.conn.read_datagram().await
++    }
++
++    /// Maximum datagram payload the peer currently accepts, if
++    /// datagrams are enabled (quic-go `DatagramTooLargeError`
++    /// equivalent for sizing ICMP Packet Too Big replies).
++    pub fn max_datagram_size(&self) -> Option<usize> {
++        self.conn.max_datagram_size()
++    }
++}
++
++impl Connection {
++    /// xray-rs patch: obtain a [`DatagramHandle`] before this
++    /// connection is handed to the h3 client/server builder.
++    pub fn datagram_handle(&self) -> DatagramHandle {
++        DatagramHandle {
++            conn: self.conn.clone(),
++        }
++    }
++}

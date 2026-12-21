@@ -24,7 +24,9 @@ pub fn context_with_require_datagram(mut ctx: HysteriaContext, udp: bool) -> Hys
     ctx
 }
 
-pub fn require_datagram_from_context(ctx: &HysteriaContext) -> bool { ctx.require_datagram }
+pub fn require_datagram_from_context(ctx: &HysteriaContext) -> bool {
+    ctx.require_datagram
+}
 
 #[cfg(test)]
 mod tests {

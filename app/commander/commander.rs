@@ -27,7 +27,12 @@ impl Commander {
     }
     pub async fn get_service(&self, name: &str) -> Result<Arc<dyn Service>> {
         let guard = self.services.read().await;
-        guard.get(name).cloned().ok_or_else(|| Error::NotFound(format!("Service {} not found in Commander", name)))
+        guard
+            .get(name)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(format!("Service {} not found in Commander", name)))
     }
-    pub async fn service_count(&self) -> usize { self.services.read().await.len() }
+    pub async fn service_count(&self) -> usize {
+        self.services.read().await.len()
+    }
 }

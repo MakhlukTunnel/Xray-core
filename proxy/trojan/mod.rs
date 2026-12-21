@@ -1,4 +1,7 @@
 pub mod client;
+pub mod config;
+#[path = "config.pb.rs"]
+pub mod config_pb;
 pub mod inbound;
 pub mod outbound;
 pub mod protocol;

@@ -1,0 +1,15 @@
+--- a/src/sys/unix/selector/epoll.rs
++++ b/src/sys/unix/selector/epoll.rs
+@@ -158,8 +158,10 @@
+     }
+ 
+     pub fn is_readable(event: &Event) -> bool {
+-        (event.events as libc::c_int & libc::EPOLLIN) != 0
+-            || (event.events as libc::c_int & libc::EPOLLPRI) != 0
++        // Go's netpoll wakes readers on EPOLLERR so recvmsg can report the
++        // socket error (notably connected UDP ICMP errors). Tokio's read
++        // direction does not include Mio's separate error readiness bit.
++        (event.events as libc::c_int & (libc::EPOLLIN | libc::EPOLLPRI | libc::EPOLLERR)) != 0
+     }
+ 
+     pub fn is_writable(event: &Event) -> bool {

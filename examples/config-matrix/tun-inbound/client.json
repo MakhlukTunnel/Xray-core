@@ -1,0 +1,30 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "tun-in",
+      "protocol": "tun",
+      "settings": {
+        "name": "xray-tun",
+        "MTU": 1500,
+        "gateway": [
+          "10.14.0.1/30"
+        ],
+        "dns": [
+          "1.1.1.1"
+        ],
+        "autoSystemRoutingTable": [
+          "0.0.0.0/0"
+        ]
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ]
+}

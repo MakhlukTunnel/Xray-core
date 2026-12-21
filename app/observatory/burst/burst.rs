@@ -50,7 +50,9 @@ impl HealthPingResult {
     }
     pub fn record_sample(&mut self, rtt: Duration, max_samples: usize) {
         self.samples.push(rtt);
-        if self.samples.len() > max_samples { self.samples.remove(0); }
+        if self.samples.len() > max_samples {
+            self.samples.remove(0);
+        }
         self.last_seen = Instant::now();
         self.failed = false;
     }
@@ -59,7 +61,9 @@ impl HealthPingResult {
         self.last_seen = Instant::now();
     }
     pub fn average_rtt(&self) -> Option<Duration> {
-        if self.failed || self.samples.is_empty() { return None; }
+        if self.failed || self.samples.is_empty() {
+            return None;
+        }
         let sum: Duration = self.samples.iter().sum();
         Some(sum / (self.samples.len() as u32))
     }
@@ -79,13 +83,17 @@ impl BurstObserver {
     }
     pub fn record_rtt(&self, tag: &str, rtt: Duration) {
         if let Ok(mut guard) = self.results.write() {
-            let entry = guard.entry(tag.to_string()).or_insert_with(|| HealthPingResult::new(tag.to_string()));
+            let entry = guard
+                .entry(tag.to_string())
+                .or_insert_with(|| HealthPingResult::new(tag.to_string()));
             entry.record_sample(rtt, self.settings.sampling_count);
         }
     }
     pub fn record_failure(&self, tag: &str) {
         if let Ok(mut guard) = self.results.write() {
-            let entry = guard.entry(tag.to_string()).or_insert_with(|| HealthPingResult::new(tag.to_string()));
+            let entry = guard
+                .entry(tag.to_string())
+                .or_insert_with(|| HealthPingResult::new(tag.to_string()));
             entry.record_failure();
         }
     }
@@ -94,7 +102,9 @@ impl BurstObserver {
         let mut best_tag = None;
         let mut best_rtt = Duration::MAX;
         for tag in candidates {
-            if let Some(res) = guard.get(tag) && let Some(avg) = res.average_rtt() && avg < best_rtt
+            if let Some(res) = guard.get(tag)
+                && let Some(avg) = res.average_rtt()
+                && avg < best_rtt
             {
                 best_rtt = avg;
                 best_tag = Some(tag.clone());

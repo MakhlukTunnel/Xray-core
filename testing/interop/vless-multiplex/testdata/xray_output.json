@@ -1,0 +1,37 @@
+[
+  {
+    "calls": 1,
+    "carrierClosed": false,
+    "completedBeforeRelease": false,
+    "failed": false,
+    "id": 7,
+    "option": 1,
+    "payload": "reply",
+    "returnedError": false,
+    "sameCause": false,
+    "status": 2
+  },
+  {
+    "calls": 1,
+    "carrierClosed": true,
+    "completedBeforeRelease": false,
+    "failed": true,
+    "id": 7,
+    "option": 1,
+    "payload": "reply",
+    "returnedError": true,
+    "sameCause": true,
+    "status": 2
+  },
+  {
+    "callsAfterRelease": 2,
+    "callsBeforeRelease": 1,
+    "carrierClosed": false,
+    "case": "local-interrupt",
+    "completePayload": true,
+    "id": 7,
+    "option": 2,
+    "returnedError": false,
+    "status": 3
+  }
+]

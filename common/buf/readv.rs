@@ -18,9 +18,13 @@ impl<R: AsyncRead + Unpin> VectorReader<R> {
         let (mut mb, mut temp) = (MultiBuffer::new(), vec![0u8; self.chunk_size]);
         for _ in 0..max_buffers.max(1) {
             let n = self.inner.read(&mut temp).await.map_err(Error::Io)?;
-            if n == 0 { break; }
+            if n == 0 {
+                break;
+            }
             mb.append_bytes(&temp[..n]);
-            if n < self.chunk_size { break; }
+            if n < self.chunk_size {
+                break;
+            }
         }
         Ok((!mb.is_empty()).then_some(mb))
     }

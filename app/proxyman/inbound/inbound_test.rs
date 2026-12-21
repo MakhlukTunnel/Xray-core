@@ -62,14 +62,13 @@ mod tests {
             }
         });
 
-        let cert_key =
-            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
-        let cert_pem_lines: Vec<String> = cert_key
-            .cert
-            .pem()
-            .lines()
-            .map(|s| s.to_string())
-            .collect();
+        let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let cert_pin = {
+            use sha2::Digest;
+            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+        };
+        let cert_pem_lines: Vec<String> =
+            cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
         let key_pem_lines: Vec<String> = cert_key
             .key_pair
             .serialize_pem()
@@ -89,6 +88,7 @@ mod tests {
                 "port": server_port,
                 "protocol": "vless",
                 "settings": {
+                    "decryption": "none",
                     "clients": [{ "id": uuid }]
                 },
                 "streamSettings": {
@@ -108,7 +108,7 @@ mod tests {
             }],
             "outbounds": [{
                 "tag": "direct",
-                "protocol": "freedom"
+                "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]}
             }]
         });
 
@@ -126,7 +126,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_port,
-                        "users": [{ "id": uuid, "testpre": 2 }]
+                        "users": [{ "id": uuid, "encryption": "none", "testpre": 2 }]
                     }]
                 },
                 "streamSettings": {
@@ -137,7 +137,7 @@ mod tests {
                     },
                     "tlsSettings": {
                         "serverName": "localhost",
-                        "allowInsecure": true
+                        "pinnedPeerCertSha256": cert_pin
                     }
                 }
             }]
@@ -194,14 +194,13 @@ mod tests {
             }
         });
 
-        let cert_key =
-            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
-        let cert_pem_lines: Vec<String> = cert_key
-            .cert
-            .pem()
-            .lines()
-            .map(|s| s.to_string())
-            .collect();
+        let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let cert_pin = {
+            use sha2::Digest;
+            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+        };
+        let cert_pem_lines: Vec<String> =
+            cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
         let key_pem_lines: Vec<String> = cert_key
             .key_pair
             .serialize_pem()
@@ -242,7 +241,7 @@ mod tests {
             }],
             "outbounds": [{
                 "tag": "direct",
-                "protocol": "freedom"
+                "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]}
             }]
         });
 
@@ -260,7 +259,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_port,
-                        "users": [{ "id": uuid }]
+                        "users": [{ "id": uuid, "encryption": "none" }]
                     }]
                 },
                 "streamSettings": {
@@ -272,7 +271,7 @@ mod tests {
                     },
                     "tlsSettings": {
                         "serverName": "localhost",
-                        "allowInsecure": true
+                        "pinnedPeerCertSha256": cert_pin
                     }
                 }
             }]
@@ -327,14 +326,13 @@ mod tests {
             }
         });
 
-        let cert_key =
-            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
-        let cert_pem_lines: Vec<String> = cert_key
-            .cert
-            .pem()
-            .lines()
-            .map(|s| s.to_string())
-            .collect();
+        let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let cert_pin = {
+            use sha2::Digest;
+            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+        };
+        let cert_pem_lines: Vec<String> =
+            cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
         let key_pem_lines: Vec<String> = cert_key
             .key_pair
             .serialize_pem()
@@ -368,7 +366,7 @@ mod tests {
                     }
                 }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         });
         let server_cfg: Config = serde_json::from_value(server_json).unwrap();
         let server_instance = Instance::from_config(server_cfg).unwrap();
@@ -384,7 +382,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_port,
-                        "users": [{ "id": uuid, "flow": "xtls-rprx-vision" }]
+                        "users": [{ "id": uuid, "encryption": "none", "flow": "xtls-rprx-vision" }]
                     }]
                 },
                 "streamSettings": {
@@ -392,7 +390,7 @@ mod tests {
                     "security": "tls",
                     "tlsSettings": {
                         "serverName": "localhost",
-                        "allowInsecure": true
+                        "pinnedPeerCertSha256": cert_pin
                     }
                 }
             }]
@@ -447,14 +445,13 @@ mod tests {
             }
         });
 
-        let cert_key =
-            rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
-        let cert_pem_lines: Vec<String> = cert_key
-            .cert
-            .pem()
-            .lines()
-            .map(|s| s.to_string())
-            .collect();
+        let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+        let cert_pin = {
+            use sha2::Digest;
+            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+        };
+        let cert_pem_lines: Vec<String> =
+            cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
         let key_pem_lines: Vec<String> = cert_key
             .key_pair
             .serialize_pem()
@@ -489,7 +486,7 @@ mod tests {
                     }
                 }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         });
         let server_cfg: Config = serde_json::from_value(server_json).unwrap();
         let server_instance = Instance::from_config(server_cfg).unwrap();
@@ -505,7 +502,7 @@ mod tests {
                     "vnext": [{
                         "address": "127.0.0.1",
                         "port": server_port,
-                        "users": [{ "id": uuid }]
+                        "users": [{ "id": uuid, "encryption": "none" }]
                     }]
                 },
                 "streamSettings": {
@@ -514,7 +511,7 @@ mod tests {
                     "httpupgradeSettings": { "path": "/hu" },
                     "tlsSettings": {
                         "serverName": "localhost",
-                        "allowInsecure": true
+                        "pinnedPeerCertSha256": cert_pin
                     }
                 }
             }]
@@ -552,16 +549,25 @@ mod tests {
         let dest_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let dest_addr = dest_listener.local_addr().unwrap();
         let dest_task = tokio::spawn(async move {
-            if let Ok((mut sock, _)) = dest_listener.accept().await {
-                let mut buf = [0u8; 256];
-                if let Ok(n) = sock.read(&mut buf).await
-                    && n > 0
-                {
-                    let mut reply = b"CAMOUFLAGE:".to_vec();
-                    reply.extend_from_slice(&buf[..n]);
-                    let _ = sock.write_all(&reply).await;
-                    let _ = sock.flush().await;
-                }
+            // Startup dest probing (increment 226) connects
+            // first with TLS ClientHellos; only the mirrored
+            // plain-HTTP probe gets the camouflage reply.
+            loop {
+                let Ok((mut sock, _)) = dest_listener.accept().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 256];
+                    if let Ok(n) = sock.read(&mut buf).await
+                        && n > 0
+                        && buf[0] != 0x16
+                    {
+                        let mut reply = b"CAMOUFLAGE:".to_vec();
+                        reply.extend_from_slice(&buf[..n]);
+                        let _ = sock.write_all(&reply).await;
+                        let _ = sock.flush().await;
+                    }
+                });
             }
         });
 
@@ -591,7 +597,7 @@ mod tests {
                     }
                 }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         });
         let server_cfg: Config = serde_json::from_value(server_json).unwrap();
         let server_instance = Instance::from_config(server_cfg).unwrap();

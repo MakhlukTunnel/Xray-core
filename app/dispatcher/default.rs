@@ -1,13 +1,6 @@
-use async_trait::async_trait;
-use regex::Regex;
-use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use pingora_timeout::timeout;
-use tracing::{debug, info, warn};
 use crate::app::dispatcher::sniffer::{SniffResult, Sniffer};
 use crate::app::dns::fakedns::FakeDnsHolder;
+use crate::common::buf::copy::Shutdown;
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxStream, Destination};
 use crate::common::protocol::SessionContext;
@@ -17,7 +10,14 @@ use crate::features::outbound::{OutboundHandler, OutboundManager};
 use crate::features::policy::PolicyManager;
 use crate::features::routing::{Dispatcher, DispatcherFeature, RouterFeature};
 use crate::features::stats::StatsManagerTrait;
+use async_trait::async_trait;
+use pingora_timeout::timeout;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::AsyncReadExt;
 
+#[derive(Clone)]
 pub struct DefaultDispatcher {
     outbounds: HashMap<String, Arc<dyn OutboundHandler>>,
     default_outbound_tag: Option<String>,
@@ -26,11 +26,18 @@ pub struct DefaultDispatcher {
     policy: Option<Arc<dyn PolicyManager>>,
     stats: Option<Arc<dyn StatsManagerTrait>>,
     fakedns: Option<Arc<FakeDnsHolder>>,
+    observatory: Option<Arc<crate::app::observatory::Observatory>>,
     sniffer: Sniffer,
+    inbound_local: Option<std::net::SocketAddr>,
+    inbound_gateway: Option<std::net::SocketAddr>,
+    pub(crate) inbound_counters: crate::app::stats::TrafficCounters,
 }
 
 impl DefaultDispatcher {
-    pub fn new(outbounds: HashMap<String, Arc<dyn OutboundHandler>>, router: Arc<dyn RouterFeature>) -> Self {
+    pub fn new(
+        outbounds: HashMap<String, Arc<dyn OutboundHandler>>,
+        router: Arc<dyn RouterFeature>,
+    ) -> Self {
         Self {
             outbounds,
             default_outbound_tag: None,
@@ -39,12 +46,34 @@ impl DefaultDispatcher {
             policy: None,
             stats: None,
             fakedns: None,
+            observatory: None,
             sniffer: Sniffer::new(None),
+            inbound_local: None,
+            inbound_gateway: None,
+            inbound_counters: Default::default(),
         }
     }
     pub fn with_default_outbound(mut self, tag: impl Into<String>) -> Self {
         self.default_outbound_tag = Some(tag.into());
         self
+    }
+    /// Per-connection metadata shared by protocol callbacks and mux children.
+    /// Managers, routing snapshots and counters remain shared through Arc.
+    pub fn with_inbound_local(&self, local: std::net::SocketAddr) -> Self {
+        let mut scoped = self.clone();
+        scoped.inbound_local = Some(local);
+        scoped
+    }
+    pub(crate) fn inbound_local(&self) -> Option<std::net::SocketAddr> {
+        self.inbound_local
+    }
+    pub fn with_inbound_gateway(&self, gateway: std::net::SocketAddr) -> Self {
+        let mut scoped = self.clone();
+        scoped.inbound_gateway = Some(gateway);
+        scoped
+    }
+    pub(crate) fn inbound_gateway(&self) -> Option<std::net::SocketAddr> {
+        self.inbound_gateway
     }
     pub fn with_outbound_manager(mut self, om: Arc<dyn OutboundManager>) -> Self {
         self.outbound_manager = Some(om);
@@ -62,75 +91,371 @@ impl DefaultDispatcher {
         self.stats = Some(stats);
         self
     }
+    pub(crate) fn system_counters(&self) -> Option<crate::app::stats::SystemCounters> {
+        Some(crate::app::stats::SystemCounters::new(
+            self.stats.clone()?,
+            self.policy.as_ref()?.for_system().stats,
+        ))
+    }
     pub fn with_fakedns(mut self, fakedns: Arc<FakeDnsHolder>) -> Self {
         self.sniffer = Sniffer::new(Some(fakedns.clone()));
         self.fakedns = Some(fakedns);
         self
     }
-    pub fn get_handler(&self, tag: &str) -> Option<Arc<dyn OutboundHandler>> { self.outbounds.get(tag).cloned() }
-    pub fn r#type(&self) -> &'static str { TYPE_DISPATCHER }
-    pub fn start(&self) -> Result<()> { Ok(()) }
-    pub fn close(&self) -> Result<()> { Ok(()) }
-    pub fn should_override(&self, result: &SniffResult, request: &SniffingRequest, destination: &Destination) -> bool {
+    pub fn outbound_manager(&self) -> Option<Arc<dyn OutboundManager>> {
+        self.outbound_manager.clone()
+    }
+    pub fn with_observatory(
+        mut self,
+        observatory: Option<Arc<crate::app::observatory::Observatory>>,
+    ) -> Self {
+        self.observatory = observatory;
+        self
+    }
+    pub fn observatory(&self) -> Option<Arc<crate::app::observatory::Observatory>> {
+        self.observatory.clone()
+    }
+    pub fn get_handler(&self, tag: &str) -> Option<Arc<dyn OutboundHandler>> {
+        match &self.outbound_manager {
+            Some(manager) => manager.get_handler_sync(tag),
+            None => self.outbounds.get(tag).cloned(),
+        }
+    }
+    /// Adapt a dispatched link to a connection, like cnc.NewConnection over
+    /// Dispatcher.Dispatch in Xray-core. Dropping it interrupts the relay.
+    pub fn dispatch_link(self: &Arc<Self>, session: SessionContext) -> BoxStream {
+        let (connection, link) = tokio::io::duplex(64 * 1024);
+        let dispatcher = self.clone();
+        let relay = crate::common::ctx::spawn_with_session_id(async move {
+            let _ = dispatcher.dispatch(Box::pin(link), session).await;
+        });
+        let (reader, writer) = tokio::io::split(connection);
+        Box::pin(
+            crate::common::net::CncConnection::new(reader, writer, None, None)
+                .with_on_close(move || relay.abort()),
+        )
+    }
+    // Follow routedDispatch in Xray-core: an explicit missing tag is terminal;
+    // only a route miss consults the manager's current default handler.
+    async fn select_outbound(
+        &self,
+        session: &mut SessionContext,
+    ) -> Result<Arc<dyn OutboundHandler>> {
+        let forced = session
+            .forced_outbound_tag
+            .take()
+            .filter(|tag| !tag.is_empty());
+        // Go routedDispatch isPickRoute: 1 forced, 2 rule, 0 default.
+        let (selected, pick_route) = if let Some(tag) = forced {
+            (Some(tag), 1)
+        } else if let Some((tag, rule_tag)) = self
+            .router
+            .as_ref()
+            .and_then(|router| router.pick_outbound_detailed(session))
+        {
+            if let Some(rule_tag) = rule_tag {
+                session
+                    .attributes
+                    .insert("xray.rule_tag".to_string(), rule_tag);
+            }
+            (Some(tag), 2)
+        } else {
+            (None, 0)
+        };
+        session
+            .attributes
+            .insert("xray.pick_route".to_string(), pick_route.to_string());
+        let handler = if let Some(tag) = selected {
+            let found = match &self.outbound_manager {
+                Some(manager) => manager.get_handler(&tag).await,
+                None => self.outbounds.get(&tag).cloned(),
+            };
+            if found.is_none() {
+                if pick_route == 1 {
+                    crate::common::errors::log_error(format!(
+                        "non existing tag for platform initialized detour: {tag}"
+                    ));
+                } else {
+                    crate::common::errors::log_warning(format!("non existing outTag: {tag}"));
+                }
+            }
+            found.ok_or_else(|| Error::NotFound(format!("Outbound handler '{}' not found", tag)))?
+        } else {
+            match &self.outbound_manager {
+                Some(manager) => manager.get_default_handler().await,
+                None => self
+                    .default_outbound_tag
+                    .as_ref()
+                    .and_then(|tag| self.outbounds.get(tag))
+                    .cloned(),
+            }
+            .ok_or_else(|| {
+                crate::common::errors::log_info("default outbound handler not exist");
+                Error::NotFound("Default outbound handler not exist".into())
+            })?
+        };
+        session.outbound_tag = Some(handler.tag().to_owned());
+        Ok(handler)
+    }
+    pub fn r#type(&self) -> &'static str {
+        TYPE_DISPATCHER
+    }
+    pub fn start(&self) -> Result<()> {
+        Ok(())
+    }
+    pub fn close(&self) -> Result<()> {
+        if let Some(manager) = &self.outbound_manager {
+            manager.shutdown();
+        }
+        for handler in self.outbounds.values() {
+            handler.shutdown();
+        }
+        Ok(())
+    }
+    pub async fn connect_packet(
+        &self,
+        session: SessionContext,
+    ) -> Result<crate::common::net::BoxPacketConn> {
+        self.connect_packet_inner(session, None).await
+    }
+
+    /// Select the outbound using the original destination, then connect its
+    /// packet path to a different transport endpoint. This is used by
+    /// destination-aware services such as UDPGW DNS forwarding: routing sees
+    /// the client request while the selected outbound reaches the resolver.
+    pub async fn connect_packet_to(
+        &self,
+        session: SessionContext,
+        destination: Destination,
+    ) -> Result<crate::common::net::BoxPacketConn> {
+        self.connect_packet_inner(session, Some(destination)).await
+    }
+
+    async fn connect_packet_inner(
+        &self,
+        mut session: SessionContext,
+        transport_destination: Option<Destination>,
+    ) -> Result<crate::common::net::BoxPacketConn> {
+        session.local = session.local.or(self.inbound_local);
+        if session.destination.network != crate::common::net::Network::Udp {
+            return Err(Error::Config("Packet dispatch requires UDP".into()));
+        }
+        if transport_destination
+            .as_ref()
+            .is_some_and(|destination| destination.network != crate::common::net::Network::Udp)
+        {
+            return Err(Error::Config(
+                "Packet dispatch destination must be UDP".into(),
+            ));
+        }
+        if let Some(request) = session
+            .sniffing_request
+            .clone()
+            .filter(|request| request.enabled)
+            && let Some(ip) = session.destination.address.as_ip()
+            && let Some(domain) = self.sniffer.sniff_ip(ip)
+        {
+            let result = SniffResult {
+                protocol: "fakedns".into(),
+                domain,
+            };
+            self.apply_sniff(&mut session, &result, &request, false);
+        }
+        let handler = self.select_outbound(&mut session).await?;
+        let tag = handler.tag().to_owned();
+        if let Some(destination) = transport_destination {
+            session.destination = destination;
+        }
+        let connection = handler.connect_packet(&session).await?;
+        if let Some(stats) = self.system_counters() {
+            let counters = stats.outbound(&tag);
+            if counters.uplink.is_some() || counters.downlink.is_some() {
+                return Ok(Arc::new(PacketStats {
+                    inner: connection,
+                    uplink: counters.uplink,
+                    downlink: counters.downlink,
+                }));
+            }
+        }
+        Ok(connection)
+    }
+    pub(crate) fn packet_timeouts(
+        &self,
+        session: &SessionContext,
+    ) -> crate::features::policy::Timeout {
+        let level = session.user.as_ref().map_or(0, |user| user.level);
+        self.timeouts_for_level(level)
+    }
+    pub(crate) fn timeouts_for_level(&self, level: u32) -> crate::features::policy::Timeout {
+        self.policy
+            .as_ref()
+            .map(|policy| policy.for_level(level).timeouts)
+            .unwrap_or_default()
+    }
+    pub fn should_override(
+        &self,
+        result: &SniffResult,
+        request: &SniffingRequest,
+        destination: &Destination,
+    ) -> bool {
         let domain = &result.domain;
-        if domain.is_empty() { return false; }
-        if request.exclude_for_domain.iter().any(|exc| {
-            exc.strip_prefix("regexp:")
-                .map_or_else(|| domain.eq_ignore_ascii_case(exc), |pat| Regex::new(pat).is_ok_and(|re| re.is_match(domain)))
-        }) {
+        if domain.is_empty() {
+            return false;
+        }
+        // Go shouldOverride: ExcludeForDomain.MatchAny(lower(domain)),
+        // then ExcludeForIP.Match(destination IP).
+        if let Some(matcher) = &request.exclude_for_domain
+            && matcher.match_any(&domain.to_lowercase())
+        {
+            return false;
+        }
+        if let Some(matcher) = &request.exclude_for_ip
+            && let Some(ip) = destination.address.as_ip()
+            && matcher.matches(ip)
+        {
             return false;
         }
         let proto = &result.protocol;
         request.override_destination_for_protocol.iter().any(|p| {
-            proto.starts_with(p) || p.starts_with(proto)
-                || (p == "fakedns" && proto != "bittorrent" && destination.address.as_ip().is_some_and(|ip| self.sniffer.is_in_fake_ip_pool(&ip)))
+            proto.starts_with(p)
+                || p.starts_with(proto)
+                || (p == "fakedns"
+                    && proto != "bittorrent"
+                    && destination
+                        .address
+                        .as_ip()
+                        .is_some_and(|ip| self.sniffer.is_in_fake_ip_pool(&ip)))
         })
     }
-    fn apply_sniff(&self, session: &mut SessionContext, res: &SniffResult, req: &SniffingRequest, log_hit: bool) {
+    fn apply_sniff(
+        &self,
+        session: &mut SessionContext,
+        res: &SniffResult,
+        req: &SniffingRequest,
+        log_hit: bool,
+    ) {
         session.sniffed_protocol = Some(res.protocol.clone());
-        session.sniffed_domain = Some(res.domain.clone());
+        // Go: content.Protocol is always set, but the domain only
+        // reaches routing (RouteTarget/Target) when shouldOverride
+        // passes; an excluded domain must not leak into routing.
         if self.should_override(res, req, &session.destination) {
-            if log_hit { info!("Sniffed domain: {} (protocol: {})", res.domain, res.protocol); }
-            let is_fake_ip = session.destination.address.as_ip().is_some_and(|ip| self.sniffer.is_in_fake_ip_pool(&ip));
-            let dst = Destination::new(Address::Domain(res.domain.clone()), session.destination.port);
-            if req.route_only && res.protocol != "fakedns" && res.protocol != "fakedns+others" && !is_fake_ip {
+            session.sniffed_domain = Some(res.domain.clone());
+            if log_hit {
+                crate::common::errors::log_info(format!("sniffed domain: {}", res.domain));
+            }
+            let is_fake_ip = session
+                .destination
+                .address
+                .as_ip()
+                .is_some_and(|ip| self.sniffer.is_in_fake_ip_pool(&ip));
+            let dst = Destination {
+                address: Address::Domain(res.domain.clone()),
+                port: session.destination.port,
+                network: session.destination.network,
+            };
+            if req.route_only
+                && res.protocol != "fakedns"
+                && res.protocol != "fakedns+others"
+                && !is_fake_ip
+            {
                 session.route_target = Some(dst);
             } else {
                 session.destination = dst;
             }
         }
     }
-    pub async fn dispatch(&self, mut inbound_stream: BoxStream, mut session: SessionContext) -> Result<()> {
-        let mut initial_payload: Vec<u8> = Vec::new();
-        #[cfg(debug_assertions)]
-        let debug_trace_origin = std::time::Instant::now();
-        #[cfg(debug_assertions)]
-        let debug_trace_id = {
-            let init_host = session.sniffed_domain.clone().unwrap_or_else(|| session.destination.address.to_string());
-            let tid = crate::debug_panel::metrics().start_trace(
-                &init_host,
-                &session.destination.to_string(),
-                &session.inbound_tag,
-            );
-            session.debug_trace_id = Some(tid);
-            session.debug_trace_origin = Some(debug_trace_origin);
-            tid
-        };
-        #[cfg(debug_assertions)]
-        let _sniff_t0 = std::time::Instant::now();
-        if let Some(sniff_req) = session.sniffing_request.clone() && sniff_req.enabled
+    pub async fn dispatch(&self, inbound_stream: BoxStream, session: SessionContext) -> Result<()> {
+        self.dispatch_stream(inbound_stream, session, false).await
+    }
+
+    /// An accepted native link reports backend failures through its child
+    /// completion, separately from admission. A missing selected handler closes
+    /// the link normally, following Go's routedDispatch close/interrupt path.
+    pub async fn dispatch_accepted(
+        &self,
+        inbound_stream: BoxStream,
+        session: SessionContext,
+    ) -> Result<()> {
+        self.dispatch_stream(inbound_stream, session, true).await
+    }
+
+    async fn dispatch_stream(
+        &self,
+        stream: BoxStream,
+        session: SessionContext,
+        native_completion: bool,
+    ) -> Result<()> {
+        // These servers own a link with its own lifetime before routing. Other
+        // TCP servers hand the connection directly to DispatchLink.
+        let protocol = session.inbound_name.as_deref();
+        if session.destination.network != crate::common::net::Network::Tcp
+            || !matches!(protocol, Some("shadowsocks" | "trojan"))
+        {
+            return self.relay_stream(stream, session, native_completion).await;
+        }
+        let level = session.user.as_ref().map_or(0, |user| user.level);
+        let policy = self
+            .policy
+            .as_ref()
+            .map(|p| p.for_level(level))
+            .unwrap_or_default();
+        let capacity = usize::try_from(policy.buffer.per_connection)
+            .unwrap_or(usize::MAX)
+            .max(crate::common::buf::buffer::DEFAULT_BUFFER_SIZE);
+        let (inbound, outbound) = tokio::io::duplex(capacity);
+        let server = relay_inbound(
+            stream,
+            inbound,
+            policy.timeouts,
+            protocol == Some("shadowsocks"),
+        );
+        let dispatch = self.relay_stream(Box::pin(outbound), session, native_completion);
+        tokio::pin!(server);
+        // Dropping the outbound link signals response EOF. The server still
+        // owns its TCP connection until the upload or its own timer finishes.
+        tokio::select! {
+            biased;
+            result = &mut server => result,
+            result = dispatch => {
+                let finished = server.await;
+                result.and(finished)
+            }
+        }
+    }
+
+    async fn relay_stream(
+        &self,
+        mut inbound_stream: BoxStream,
+        mut session: SessionContext,
+        native_completion: bool,
+    ) -> Result<()> {
+        session.local = session.local.or(self.inbound_local);
+        let mut initial_payload = Vec::new();
+        if let Some(sniff_req) = session.sniffing_request.clone()
+            && sniff_req.enabled
         {
             if !sniff_req.metadata_only {
                 let mut buf = vec![0u8; 4096];
                 let deadline = tokio::time::Instant::now() + Duration::from_millis(200);
                 for _ in 0..4 {
                     let rem = deadline.saturating_duration_since(tokio::time::Instant::now());
-                    if rem.is_zero() || initial_payload.len() >= 32767 { break; }
+                    if rem.is_zero() || initial_payload.len() >= 32767 {
+                        break;
+                    }
                     let cap = buf.len().min(32767 - initial_payload.len());
                     match timeout(rem, inbound_stream.read(&mut buf[..cap])).await {
                         Ok(Ok(n)) if n > 0 => {
                             initial_payload.extend_from_slice(&buf[..n]);
-                            if let Ok(res) = self.sniffer.sniff(&initial_payload, session.destination.network) {
+                            if session.destination.network == crate::common::net::Network::Tcp {
+                                Sniffer::sniff_http_attributes(
+                                    &initial_payload,
+                                    &mut session.attributes,
+                                );
+                            }
+                            if let Ok(res) = self
+                                .sniffer
+                                .sniff(&initial_payload, session.destination.network)
+                            {
                                 self.apply_sniff(&mut session, &res, &sniff_req, true);
                                 break;
                             }
@@ -142,296 +467,338 @@ impl DefaultDispatcher {
                     }
                 }
             }
-            if session.sniffed_domain.is_none()
-                && let Some(ip) = session.destination.address.as_ip() && let Some(domain) = self.sniffer.sniff_ip(ip)
+            if session.sniffed_protocol.is_none()
+                && let Some(ip) = session.destination.address.as_ip()
+                && let Some(domain) = self.sniffer.sniff_ip(ip)
             {
-                let res = SniffResult { protocol: "fakedns".into(), domain };
+                let res = SniffResult {
+                    protocol: "fakedns".into(),
+                    domain,
+                };
                 self.apply_sniff(&mut session, &res, &sniff_req, false);
             }
         }
-        #[cfg(debug_assertions)]
-        let debug_host = session.sniffed_domain.clone().unwrap_or_else(|| session.destination.address.to_string());
-        #[cfg(debug_assertions)]
-        {
-            let detail = match (&session.sniffed_protocol, &session.sniffed_domain) {
-                (Some(p), Some(d)) => format!("proto={} SNI={} ({}B)", p, d, initial_payload.len()),
-                _ if !initial_payload.is_empty() => format!("已读首包 {}B (无 SNI)", initial_payload.len()),
-                _ => "未触发嗅探".into(),
+        let source = session.source;
+        let src_unknown = || {
+            source
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| "unknown".into())
+        };
+        let (outbound_tag, connected) = {
+            let outbound = match self.select_outbound(&mut session).await {
+                Ok(outbound) => outbound,
+                Err(Error::NotFound(_)) if native_completion => return Ok(()),
+                Err(error) => return Err(error),
             };
-            dbg_trace_step(debug_trace_id, "1. 本机嗅探 (Sniff)", debug_trace_origin, _sniff_t0, detail);
-        }
-        #[cfg(debug_assertions)]
-        let debug_bypass = crate::debug_panel::should_bypass_direct(&debug_host);
-        #[cfg(debug_assertions)]
-        if debug_bypass && initial_payload.is_empty() {
-            let mut peek_buf = [0u8; 2048];
-            if let Ok(Ok(n)) = timeout(Duration::from_millis(80), inbound_stream.read(&mut peek_buf)).await && n > 0
-            { initial_payload.extend_from_slice(&peek_buf[..n]); }
-        }
-        #[cfg(debug_assertions)]
-        let debug_features = (!initial_payload.is_empty())
-            .then(|| crate::debug_panel::inspect_initial_payload(&initial_payload));
-        #[cfg(debug_assertions)]
-        let debug_connect_start = std::time::Instant::now();
-        let src_unknown = || { session.source.map(|s| s.to_string()).unwrap_or_else(|| "unknown".into()) };
-        let (outbound_tag, mut outbound_stream) = {
-            #[cfg(debug_assertions)]
-            let bypass_now = debug_bypass;
-            #[cfg(not(debug_assertions))]
-            let bypass_now = false;
-            if bypass_now {
-                let tag = "debug-direct-bypass".to_string();
-                session.outbound_tag = Some(tag.clone());
-                info!("[DEBUG DIRECT BYPASS] [{}] -> [{}] (kernel direct, no proxy)", src_unknown(), session.destination);
-                #[cfg(debug_assertions)]
-                let _bypass_t0 = std::time::Instant::now();
-                #[cfg(debug_assertions)]
-                crate::debug_panel::metrics().update_trace_meta(debug_trace_id, Some(&debug_host), Some(&tag), Some("bypass"), None);
-                let stream = match crate::transport::internet::TcpDialer::dial(&session.destination).await {
-                    Ok(s) => {
-                        #[cfg(debug_assertions)]
-                        dbg_trace_step(debug_trace_id, "3. 内核直连 TCP 建连", debug_trace_origin, _bypass_t0, format!("target={}", session.destination));
-                        s
-                    }
-                    Err(e) => {
-                        #[cfg(debug_assertions)]
-                        dbg_trace_fail(debug_trace_id, debug_trace_origin, debug_connect_start, &debug_host, &tag, true, &e.to_string());
-                        warn!("[DEBUG DIRECT BYPASS] Failed direct kernel connect for {}: {}", session.destination, e);
-                        return Err(e);
-                    }
-                };
-                (tag, stream)
+            let outbound_tag = outbound.tag().to_owned();
+            // Go app/dispatcher routedDispatch log lines + access log.
+            let pick_route: u8 = session
+                .attributes
+                .get("xray.pick_route")
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(0);
+            let destination = session.destination.go_string();
+            match pick_route {
+                1 => crate::common::errors::log_info(format!(
+                    "taking platform initialized detour [{outbound_tag}] for [{destination}]"
+                )),
+                2 => match session.attributes.get("xray.rule_tag") {
+                    Some(rule_tag) => crate::common::errors::log_info(format!(
+                        "Hit route rule: [{rule_tag}] so taking detour [{outbound_tag}] for [{destination}]"
+                    )),
+                    None => crate::common::errors::log_info(format!(
+                        "taking detour [{outbound_tag}] for [{destination}]"
+                    )),
+                },
+                _ => crate::common::errors::log_info(format!("default route for {destination}")),
+            }
+            // Go: socks/http inbounds set From to a net.Destination
+            // (`tcp:1.2.3.4:1234`); other inbounds use the raw
+            // remote address string.
+            let from = match session.source {
+                Some(source) if matches!(session.inbound_name.as_deref(), Some("socks")) => {
+                    format!(
+                        "{}:{source}",
+                        match session.destination.network {
+                            crate::common::net::Network::Tcp => "tcp",
+                            crate::common::net::Network::Udp => "udp",
+                        }
+                    )
+                }
+                Some(source) => source.to_string(),
+                None => src_unknown(),
+            };
+            let detour = if session.inbound_tag.is_empty() {
+                outbound_tag.clone()
             } else {
-                #[cfg(debug_assertions)]
-                let _route_t0 = std::time::Instant::now();
-                let outbound_tag = if let Some(forced) = &session.forced_outbound_tag {
-                    forced.clone()
-                } else if let Some(router) = &self.router {
-                    #[cfg(debug_assertions)]
-                    let _rt0 = std::time::Instant::now();
-                    let picked = router
-                        .pick_outbound(&session)
-                        .map(|s| s.to_string())
-                        .or_else(|| self.default_outbound_tag.clone())
-                        .ok_or_else(|| Error::NotFound("No matching outbound route found".into()));
-                    #[cfg(debug_assertions)]
-                    crate::debug_panel::record_stage("路由/Geo分流 (router)", _rt0.elapsed());
-                    picked?
-                } else {
-                    self.default_outbound_tag
-                        .clone()
-                        .or_else(|| self.outbounds.keys().next().cloned())
-                        .ok_or_else(|| Error::NotFound("No outbound handlers configured".into()))?
+                let arrow = match pick_route {
+                    1 => "==>",
+                    2 => "->",
+                    _ => ">>",
                 };
-                session.outbound_tag = Some(outbound_tag.clone());
-                #[cfg(debug_assertions)]
-                {
-                    let mode_str = match outbound_tag.as_str() {
-                        "direct" | "freedom" => "direct",
-                        "block" | "blackhole" => "block",
-                        "dns" => "dns",
-                        _ => "proxy",
-                    };
-                    crate::debug_panel::metrics().update_trace_meta(debug_trace_id, Some(&debug_host), Some(&outbound_tag), Some(mode_str), None);
-                    dbg_trace_step(debug_trace_id, "2. 路由分流 (Route)", debug_trace_origin, _route_t0, format!("outbound={} ({})", outbound_tag, mode_str));
-                }
-                let outbound = match &self.outbound_manager {
-                    Some(om) => om.get_handler(&outbound_tag).await,
-                    None => None,
-                }
-                .or_else(|| self.outbounds.get(&outbound_tag).cloned())
-                .ok_or_else(|| Error::NotFound(format!("Outbound handler '{}' not found", outbound_tag)))?;
-                info!("Dispatching [{}] -> [{}] via tag '{}'", src_unknown(), session.destination, outbound_tag);
-                #[cfg(debug_assertions)]
-                let _ct0 = std::time::Instant::now();
-                let stream = match outbound.connect(&session).await {
-                    Ok(stream) => {
-                        #[cfg(debug_assertions)]
-                        {
-                            crate::debug_panel::record_stage("出站建连握手 (TLS/WS/VLESS)", _ct0.elapsed());
-                            if matches!(outbound_tag.as_str(), "direct" | "freedom" | "block" | "blackhole" | "dns") {
-                                let label = match outbound_tag.as_str() {
-                                    "block" | "blackhole" => "3. 规则拦截 (Blackhole)",
-                                    "dns" => "3. 内置 DNS 处理",
-                                    _ => "3. 直连 TCP 建连 (Direct)",
-                                };
-                                dbg_trace_step(debug_trace_id, label, debug_trace_origin, _ct0, format!("target={}", session.destination));
-                            }
-                        }
-                        stream
+                format!("{} {arrow} {outbound_tag}", session.inbound_tag)
+            };
+            crate::common::log::record(&crate::common::log::AccessMessage {
+                from,
+                to: session
+                    .attributes
+                    .get("xray.access_to")
+                    .cloned()
+                    .unwrap_or(destination),
+                status: crate::common::log::AccessStatus::Accepted,
+                reason: String::new(),
+                email: session
+                    .user
+                    .as_ref()
+                    .map(|user| user.email.clone())
+                    .unwrap_or_default(),
+                detour,
+            });
+            let stream = match outbound
+                .connect_for_dispatch(&session, &mut inbound_stream, &mut initial_payload)
+                .await
+            {
+                Ok(stream) => stream,
+                Err(e) => {
+                    // Go app/proxyman/outbound Handler.Dispatch:
+                    // LogInfo(ctx, err) where err is
+                    // "failed to process outbound traffic" based on
+                    // the proxy error. EOF/closed/canceled causes
+                    // are suppressed there.
+                    let text = e.to_string();
+                    if !matches!(e, Error::Closed)
+                        && !text.contains("End of file")
+                        && !text.contains("Connection closed")
+                    {
+                        crate::common::errors::do_log_package(
+                            crate::common::log::Severity::Info,
+                            "app/proxyman/outbound",
+                            None,
+                            format!(
+                                "app/proxyman/outbound: failed to process outbound traffic > {text}"
+                            ),
+                        );
                     }
-                    Err(e) => {
-                        #[cfg(debug_assertions)]
-                        {
-                            crate::debug_panel::record_stage("出站建连握手 (TLS/WS/VLESS)", _ct0.elapsed());
-                            dbg_trace_fail(debug_trace_id, debug_trace_origin, debug_connect_start, &debug_host, &outbound_tag, false, &e.to_string());
-                        }
-                        warn!("Failed to establish outbound connection for {}: {}", session.destination, e);
-                        return Err(e);
-                    }
-                };
-                (outbound_tag, stream)
-            }
+                    return Err(e);
+                }
+            };
+            (outbound_tag, stream)
         };
-        #[cfg(debug_assertions)]
-        let debug_conn_id = crate::debug_panel::capture().next_conn_id();
-        #[cfg(debug_assertions)]
-        crate::debug_panel::metrics().record_connect_start(
-            &debug_host,
-            &outbound_tag,
-            debug_bypass,
-            false,
-            dbg_ms(debug_connect_start.elapsed()),
-            debug_features,
-        );
         let initial_len = initial_payload.len();
-        if !initial_payload.is_empty() {
-            #[cfg(debug_assertions)]
-            {
-                let src_str = session.source.map(|s| s.to_string()).unwrap_or_else(|| "127.0.0.1:0".into());
-                crate::debug_panel::capture().record_chunk(
-                    debug_conn_id,
-                    &debug_host,
-                    &src_str,
-                    &session.destination.to_string(),
-                    crate::debug_panel::Direction::ClientToServer,
-                    &outbound_tag,
-                    debug_bypass,
-                    &initial_payload,
-                );
-            }
-            #[cfg(debug_assertions)]
-            let _send0 = std::time::Instant::now();
-            if let Err(e) = outbound_stream.write_all(&initial_payload).await {
-                #[cfg(debug_assertions)]
-                {
-                    let err_str = e.to_string();
-                    crate::debug_panel::metrics().record_connect_end(
-                        &debug_host,
-                        debug_bypass,
-                        0,
-                        0,
-                        dbg_ms(debug_connect_start.elapsed()),
-                        crate::debug_panel::capture().flow_snapshot(debug_conn_id),
-                    );
-                    crate::debug_panel::metrics().finish_trace(debug_trace_id, dbg_ms(debug_trace_origin.elapsed()), Some(&err_str));
+        drop(initial_payload);
+        let mut outbound_stream = connected.stream;
+        let level = connected
+            .policy_level
+            .unwrap_or_else(|| session.user.as_ref().map_or(0, |user| user.level));
+        let timeouts = self.timeouts_for_level(level);
+        let (uplink_counter, downlink_counter, online_map, user_ip) =
+            match (&session.user, &self.policy, &self.stats) {
+                (Some(user), Some(policy_mgr), Some(stats_mgr)) if !user.email.is_empty() => {
+                    let p = policy_mgr.for_level(user.level);
+                    let up = p
+                        .stats
+                        .user_uplink
+                        .then(|| {
+                            stats_mgr.get_or_register_counter(&format!(
+                                "user>>>{}>>>traffic>>>uplink",
+                                user.email
+                            ))
+                        })
+                        .and_then(Result::ok);
+                    let down = p
+                        .stats
+                        .user_downlink
+                        .then(|| {
+                            stats_mgr.get_or_register_counter(&format!(
+                                "user>>>{}>>>traffic>>>downlink",
+                                user.email
+                            ))
+                        })
+                        .and_then(Result::ok);
+                    if initial_len > 0
+                        && let Some(c) = &up
+                    {
+                        c.add(initial_len as i64);
+                    }
+                    let (om, ip_str) = if p.stats.user_online {
+                        let om = stats_mgr
+                            .get_or_register_online_map(&format!("user>>>{}>>>online", user.email))
+                            .ok();
+                        let ip = session
+                            .source
+                            .map(|s| Address::ip(s.ip()).to_string())
+                            .unwrap_or_else(|| "127.0.0.1".into());
+                        if let Some(map) = &om {
+                            map.add_ip(&ip);
+                        }
+                        (om, Some(ip))
+                    } else {
+                        (None, None)
+                    };
+                    (up, down, om, ip_str)
                 }
-                warn!("Failed to forward initial sniffed payload: {}", e);
-                return Err(Error::Io(e));
-            }
-            #[cfg(debug_assertions)]
-            {
-                let step = if debug_bypass || matches!(outbound_tag.as_str(), "direct" | "freedom") {
-                    "4. 发送首包 (ClientHello/请求)"
-                } else {
-                    "6. 发送首包 (VLESS头+ClientHello)"
-                };
-                dbg_trace_step(debug_trace_id, step, debug_trace_origin, _send0, format!("{} B", initial_payload.len()));
-            }
-            drop(initial_payload);
+                _ => (None, None, None, None),
+            };
+        let _online = online_map
+            .zip(user_ip)
+            .map(|(map, ip)| OnlineGuard(map, ip));
+        let outbound = self
+            .system_counters()
+            .map(|stats| stats.outbound(&outbound_tag))
+            .unwrap_or_default();
+        if initial_len > 0
+            && let Some(up) = &outbound.uplink
+        {
+            up.add(initial_len as i64);
         }
-        let level = session.user.as_ref().map(|u| u.level).unwrap_or(0);
-        let timeouts = self
-            .policy
-            .as_ref()
-            .map(|m| m.for_level(level).timeouts)
-            .unwrap_or_else(|| crate::features::policy::session_default().timeouts);
-        let (uplink_counter, downlink_counter, online_map, user_ip) = match (&session.user, &self.policy, &self.stats) {
-            (Some(user), Some(policy_mgr), Some(stats_mgr)) if !user.email.is_empty() => {
-                let p = policy_mgr.for_level(user.level);
-                let up = p.stats.user_uplink.then(|| stats_mgr.register_counter(&format!("user>>>{}>>>traffic>>>uplink", user.email)));
-                let down = p.stats.user_downlink.then(|| stats_mgr.register_counter(&format!("user>>>{}>>>traffic>>>downlink", user.email)));
-                if initial_len > 0 && let Some(c) = &up { c.add(initial_len as i64); }
-                let (om, ip_str) = if p.stats.user_online {
-                    let om = stats_mgr.register_online_map(&format!("user>>>{}>>>online", user.email));
-                    let ip = session.source.map(|s| s.ip().to_string()).unwrap_or_else(|| "127.0.0.1".into());
-                    om.add_ip(&ip);
-                    (Some(om), Some(ip))
-                } else {
-                    (None, None)
-                };
-                (up, down, om, ip_str)
-            }
-            _ => (None, None, None, None),
-        };
-        #[cfg(debug_assertions)]
-        let debug_tap = Some(DebugTapMeta {
-            conn_id: debug_conn_id,
-            trace_id: debug_trace_id,
-            trace_origin: debug_trace_origin,
-            after_send_offset_ms: dbg_ms(debug_trace_origin.elapsed()),
-            host: debug_host.clone(),
-            src: session.source.map(|s| s.to_string()).unwrap_or_else(|| "127.0.0.1:0".into()),
-            dst: session.destination.to_string(),
-            outbound: outbound_tag.clone(),
-            bypassed: debug_bypass,
-            connect_start: debug_connect_start,
-        });
-        let (out_up_counter, out_down_counter) = if let Some(stats_mgr) = &self.stats {
-            let up = stats_mgr.register_counter(&format!("outbound>>>{}>>>traffic>>>uplink", outbound_tag));
-            let down = stats_mgr.register_counter(&format!("outbound>>>{}>>>traffic>>>downlink", outbound_tag));
-            if initial_len > 0 { up.add(initial_len as i64); }
-            (Some(up), Some(down))
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        let download = if connected.splice {
+            crate::proxy::proxy::raw_copy::Download::new(&outbound_stream, &inbound_stream)
         } else {
-            (None, None)
+            None
         };
-        #[cfg(debug_assertions)]
         let result = copy_bidirectional_with_timeout(
             &mut inbound_stream,
             &mut outbound_stream,
             timeouts,
-            out_up_counter,
-            out_down_counter,
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            download,
+            outbound.uplink,
+            outbound.downlink,
             uplink_counter,
             downlink_counter,
-            debug_tap,
+            if native_completion {
+                Shutdown::OnSuccess
+            } else if session.inbound_name.as_deref() == Some("socks") {
+                Shutdown::OnDrop
+            } else {
+                Shutdown::Always
+            },
         )
         .await;
-        #[cfg(not(debug_assertions))]
-        let result = copy_bidirectional_with_timeout(
-            &mut inbound_stream,
-            &mut outbound_stream,
-            timeouts,
-            out_up_counter,
-            out_down_counter,
-            uplink_counter,
-            downlink_counter,
-        )
-        .await;
-        match result {
-            Ok((from_client, from_server)) => {
-                let total_uplink = from_client as i64 + initial_len as i64;
-                #[cfg(debug_assertions)]
-                crate::debug_panel::metrics().record_connect_end(
-                    &debug_host,
-                    debug_bypass,
-                    total_uplink.max(0) as u64,
-                    from_server,
-                    dbg_ms(debug_connect_start.elapsed()),
-                    crate::debug_panel::capture().flow_snapshot(debug_conn_id),
-                );
-                debug!("Connection closed for {}: client->server {} bytes, server->client {} bytes", session.destination, total_uplink, from_server);
-            }
-            Err(e) => {
-                #[cfg(debug_assertions)]
-                crate::debug_panel::metrics().record_connect_end(
-                    &debug_host,
-                    debug_bypass,
-                    initial_len as u64,
-                    0,
-                    dbg_ms(debug_connect_start.elapsed()),
-                    crate::debug_panel::capture().flow_snapshot(debug_conn_id),
-                );
-                debug!("Stream relay ended for {}: {}", session.destination, e);
-            }
+        if native_completion {
+            result.map(|_| ()).map_err(Error::Io)
+        } else {
+            Ok(())
         }
-        if let (Some(om), Some(ip)) = (&online_map, &user_ip) { om.remove_ip(ip); }
+    }
+}
+// Dropping the relay on inbound timeout must also unregister its online IP.
+struct OnlineGuard(Arc<dyn crate::features::stats::OnlineMap>, String);
+impl Drop for OnlineGuard {
+    fn drop(&mut self) {
+        self.0.remove_ip(&self.1);
+    }
+}
+
+struct StopTimer(Arc<crate::common::signal::ActivityTimer>);
+impl Drop for StopTimer {
+    fn drop(&mut self) {
+        self.0.finish();
+    }
+}
+
+async fn relay_inbound(
+    stream: BoxStream,
+    link: tokio::io::DuplexStream,
+    timeouts: crate::features::policy::Timeout,
+    shadowsocks: bool,
+) -> Result<()> {
+    use crate::common::buf::copy::copy_one_way_with_shutdown;
+    let (source, target) = tokio::io::split(stream);
+    let (response, request) = tokio::io::split(link);
+    let expired = tokio_util::sync::CancellationToken::new();
+    let cancel = expired.clone();
+    let timer = crate::common::signal::cancel_after_inactivity(
+        move || cancel.cancel(),
+        timeouts.connection_idle,
+    );
+    let _guard = StopTimer(timer.clone());
+    let upload = async {
+        let result = copy_one_way_with_shutdown(
+            source,
+            request,
+            None,
+            |_| timer.update(),
+            Shutdown::OnSuccess,
+        )
+        .await;
+        timer.set_timeout(timeouts.downlink_only);
+        result
+    };
+    let download = async {
+        // Shadowsocks writes the buffered response before starting buf.Copy.
+        let mut first = shadowsocks;
+        let result = copy_one_way_with_shutdown(
+            response,
+            target,
+            None,
+            |_| {
+                if !std::mem::take(&mut first) {
+                    timer.update();
+                }
+            },
+            Shutdown::OnDrop,
+        )
+        .await;
+        timer.set_timeout(timeouts.uplink_only);
+        if shadowsocks && matches!(result, Ok(0)) {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        result
+    };
+    tokio::select! {
+        biased;
+        _ = expired.cancelled() => Err(Error::Timeout),
+        result = async { tokio::try_join!(upload, download) } => result.map(|_| ()).map_err(Error::Io),
+    }
+}
+
+struct PacketStats {
+    inner: crate::common::net::BoxPacketConn,
+    uplink: Option<Arc<crate::features::stats::Counter>>,
+    downlink: Option<Arc<crate::features::stats::Counter>>,
+}
+
+#[async_trait]
+impl crate::common::net::PacketConn for PacketStats {
+    async fn send(&self, payload: &[u8]) -> Result<()> {
+        self.inner.send(payload).await?;
+        if let Some(counter) = &self.uplink {
+            counter.add(payload.len() as i64);
+        }
         Ok(())
+    }
+    async fn recv(&self) -> Result<Vec<u8>> {
+        let payload = self.inner.recv().await?;
+        if let Some(counter) = &self.downlink {
+            counter.add(payload.len() as i64);
+        }
+        Ok(payload)
+    }
+    async fn send_to(&self, payload: &[u8], destination: &Destination) -> Result<()> {
+        self.inner.send_to(payload, destination).await?;
+        if let Some(counter) = &self.uplink {
+            counter.add(payload.len() as i64);
+        }
+        Ok(())
+    }
+    async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
+        let (payload, source) = self.inner.recv_from().await?;
+        if let Some(counter) = &self.downlink {
+            counter.add(payload.len() as i64);
+        }
+        Ok((payload, source))
+    }
+    fn close(&self) {
+        self.inner.close();
     }
 }
 
 impl Feature for DefaultDispatcher {
-    fn feature_type(&self) -> &'static str { TYPE_DISPATCHER }
+    fn feature_type(&self) -> &'static str {
+        TYPE_DISPATCHER
+    }
 }
 
 #[async_trait]
@@ -448,100 +815,30 @@ impl DispatcherFeature for DefaultDispatcher {
     }
 }
 
-#[cfg(debug_assertions)]
-fn dbg_ms(d: Duration) -> f64 { d.as_secs_f64() * 1000.0 }
-
-#[cfg(debug_assertions)]
-fn dbg_trace_step(tid: u64, name: &str, origin: std::time::Instant, t0: std::time::Instant, detail: String) {
-    crate::debug_panel::metrics().add_trace_step(
-        tid,
-        name,
-        dbg_ms(t0.saturating_duration_since(origin)),
-        dbg_ms(t0.elapsed()),
-        detail,
-    );
-}
-
-#[cfg(debug_assertions)]
-fn dbg_trace_fail(
-    tid: u64,
-    origin: std::time::Instant,
-    start: std::time::Instant,
-    host: &str,
-    tag: &str,
-    bypass: bool,
-    err: &str,
-) {
-    crate::debug_panel::metrics().record_connect_failed(host, tag, bypass, dbg_ms(start.elapsed()), err);
-    crate::debug_panel::metrics().finish_trace(tid, dbg_ms(origin.elapsed()), Some(err));
-}
-
-#[cfg(debug_assertions)]
-#[derive(Clone)]
-struct DebugTapMeta {
-    conn_id: u64,
-    trace_id: u64,
-    trace_origin: std::time::Instant,
-    after_send_offset_ms: f64,
-    host: String,
-    src: String,
-    dst: String,
-    outbound: String,
-    bypassed: bool,
-    connect_start: std::time::Instant,
-}
-
 async fn copy_one_dir<R, W>(
     reader: R,
     writer: W,
-    activity_tx: tokio::sync::mpsc::Sender<()>,
+    timer: &crate::common::signal::ActivityTimer,
     counter: Option<Arc<crate::features::stats::Counter>>,
     user_counter: Option<Arc<crate::features::stats::Counter>>,
-    #[cfg(debug_assertions)] tap: Option<(DebugTapMeta, crate::debug_panel::Direction)>,
+    shutdown: Shutdown,
 ) -> std::io::Result<u64>
 where
     R: tokio::io::AsyncRead + Unpin,
     W: tokio::io::AsyncWrite + Unpin,
 {
-    #[cfg(debug_assertions)]
-    let mut ttfb_recorded = false;
-    crate::common::buf::copy::copy_one_way(reader, writer, activity_tx, counter, move |_chunk| {
-        if let Some(c) = &user_counter { c.add(_chunk.len() as i64); }
-        #[cfg(debug_assertions)]
-        if let Some((ref meta, dir)) = tap {
-            if !ttfb_recorded && dir == crate::debug_panel::Direction::ServerToClient {
-                ttfb_recorded = true;
-                let ttfb_ms = meta.connect_start.elapsed().as_secs_f64() * 1000.0;
-                let total_from_origin = meta.trace_origin.elapsed().as_secs_f64() * 1000.0;
-                let wait_ms = (total_from_origin - meta.after_send_offset_ms).max(0.0);
-                crate::debug_panel::metrics().record_ttfb(&meta.host, meta.bypassed, ttfb_ms);
-                let step_name = if meta.bypassed || matches!(meta.outbound.as_str(), "direct" | "freedom")
-                {
-                    "5. 等待目标首响应 (TTFB)"
-                } else {
-                    "7. 首包穿透 -> 目标首响应 (TTFB)"
-                };
-                crate::debug_panel::metrics().add_trace_step(
-                    meta.trace_id,
-                    step_name,
-                    meta.after_send_offset_ms,
-                    wait_ms,
-                    format!("收到首包 {}B (累计 {:.1}ms)", _chunk.len(), total_from_origin),
-                );
-                crate::debug_panel::metrics().finish_trace(meta.trace_id, total_from_origin, None);
+    crate::common::buf::copy::copy_one_way_with_shutdown(
+        reader,
+        writer,
+        counter,
+        move |chunk| {
+            timer.update();
+            if let Some(c) = &user_counter {
+                c.add(chunk.len() as i64);
             }
-            crate::debug_panel::capture().record_chunk(
-                meta.conn_id,
-                &meta.host,
-                &meta.src,
-                &meta.dst,
-                dir,
-                &meta.outbound,
-                meta.bypassed,
-                _chunk,
-            );
-        }
-    })
+        },
+        shutdown,
+    )
     .await
 }
 
@@ -550,75 +847,198 @@ async fn copy_bidirectional_with_timeout<A, B>(
     a: &mut A,
     b: &mut B,
     timeouts: crate::features::policy::Timeout,
+    #[cfg(any(target_os = "linux", target_os = "android"))] download: Option<
+        crate::proxy::proxy::raw_copy::Download,
+    >,
     up_counter: Option<Arc<crate::features::stats::Counter>>,
     down_counter: Option<Arc<crate::features::stats::Counter>>,
     user_up_counter: Option<Arc<crate::features::stats::Counter>>,
     user_down_counter: Option<Arc<crate::features::stats::Counter>>,
-    #[cfg(debug_assertions)] tap: Option<DebugTapMeta>,
+    shutdown: Shutdown,
 ) -> std::io::Result<(u64, u64)>
 where
     A: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + ?Sized,
     B: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + ?Sized,
 {
-    let idle_dur = if timeouts.connection_idle.is_zero() { Duration::from_secs(300) } else { timeouts.connection_idle };
-    let (mut a_read, mut a_write) = tokio::io::split(a);
-    let (mut b_read, mut b_write) = tokio::io::split(b);
-    let (activity_tx, mut activity_rx) = tokio::sync::mpsc::channel::<()>(1);
-    let activity_tx_b = activity_tx.clone();
-    let (shrink_tx, mut shrink_rx) = tokio::sync::mpsc::channel::<Duration>(2);
-    let shrink_tx_b = shrink_tx.clone();
-    let timer_task = async {
-        let mut current_timeout = idle_dur;
-        let sleep = tokio::time::sleep(current_timeout);
-        tokio::pin!(sleep);
-        loop {
-            tokio::select! {
-                _ = &mut sleep => break,
-                msg = activity_rx.recv() => match msg {
-                    Some(()) => sleep.as_mut().reset(tokio::time::Instant::now() + current_timeout),
-                    None => std::future::pending::<()>().await,
-                },
-                Some(new_dur) = shrink_rx.recv() => {
-                    if !new_dur.is_zero() && new_dur < current_timeout {
-                        current_timeout = new_dur;
-                        sleep.as_mut().reset(tokio::time::Instant::now() + current_timeout);
-                    }
-                }
+    let (a_read, a_write) = tokio::io::split(a);
+    let (b_read, b_write) = tokio::io::split(b);
+    let expired = tokio_util::sync::CancellationToken::new();
+    let cancel = expired.clone();
+    let timer = crate::common::signal::cancel_after_inactivity(
+        move || cancel.cancel(),
+        timeouts.connection_idle,
+    );
+    // The timer owns its scheduled task even if the dispatch future is dropped.
+    let _guard = StopTimer(timer.clone());
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if download.is_some() {
+        timer.set_timeout(Duration::from_secs(24 * 60 * 60));
+    }
+    let uplink = async {
+        let result = copy_one_dir(
+            a_read,
+            b_write,
+            &timer,
+            up_counter,
+            user_up_counter,
+            if shutdown == Shutdown::OnDrop {
+                Shutdown::Always
+            } else {
+                shutdown
+            },
+        )
+        .await;
+        timer.set_timeout(timeouts.downlink_only);
+        result
+    };
+    let downlink = async {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if let Some(download) = download {
+            use tokio::io::AsyncWriteExt;
+            let result = download
+                .copy(down_counter.into_iter().chain(user_down_counter))
+                .await;
+            if shutdown == Shutdown::Always || (shutdown == Shutdown::OnSuccess && result.is_ok()) {
+                let mut writer = a_write;
+                let _ = writer.shutdown().await;
             }
+            timer.set_timeout(timeouts.uplink_only);
+            return result;
         }
+        let result = copy_one_dir(
+            b_read,
+            a_write,
+            &timer,
+            down_counter,
+            user_down_counter,
+            shutdown,
+        )
+        .await;
+        timer.set_timeout(timeouts.uplink_only);
+        result
     };
     tokio::select! {
-        res = async {
-            #[cfg(debug_assertions)]
-            let (tap_a, tap_b) = tap.map_or((None, None), |m| (
-                Some((m.clone(), crate::debug_panel::Direction::ClientToServer)),
-                Some((m, crate::debug_panel::Direction::ServerToClient)),
-            ));
-            let fut_a = async {
-                #[cfg(debug_assertions)]
-                let r = copy_one_dir(&mut a_read, &mut b_write, activity_tx, up_counter, user_up_counter, tap_a).await;
-                #[cfg(not(debug_assertions))]
-                let r = copy_one_dir(&mut a_read, &mut b_write, activity_tx, up_counter, user_up_counter).await;
-                if r.is_ok() && !timeouts.downlink_only.is_zero() {
-                    let _ = shrink_tx.try_send(timeouts.downlink_only);
-                }
-                r
-            };
-            let fut_b = async {
-                #[cfg(debug_assertions)]
-                let r = copy_one_dir(&mut b_read, &mut a_write, activity_tx_b, down_counter, user_down_counter, tap_b).await;
-                #[cfg(not(debug_assertions))]
-                let r = copy_one_dir(&mut b_read, &mut a_write, activity_tx_b, down_counter, user_down_counter).await;
-                if r.is_ok() && !timeouts.uplink_only.is_zero() {
-                    let _ = shrink_tx_b.try_send(timeouts.uplink_only);
-                }
-                r
-            };
-            tokio::try_join!(fut_a, fut_b)
-        } => res,
-        _ = timer_task => {
-            debug!("Session idle for {:?}, terminating connection", idle_dur);
-            Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "session idle timeout"))
-        }
+        biased;
+        _ = expired.cancelled() => Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "session idle timeout")),
+        result = async { tokio::try_join!(uplink, downlink) } => result,
+    }
+}
+
+#[cfg(test)]
+mod relay_tests {
+    use super::*;
+    use crate::features::policy::Timeout;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+
+    #[tokio::test(start_paused = true)]
+    async fn inbound_and_outbound_consume_activity_at_different_ticks() {
+        let (mut client, inbound) = duplex(32);
+        let (mut outbound, mut origin) = duplex(32);
+        let timeout = |secs| Timeout {
+            connection_idle: Duration::from_secs(secs),
+            ..Default::default()
+        };
+        let start = tokio::time::Instant::now();
+        let (link, mut dispatched) = duplex(32);
+        let relay = tokio::spawn(async move {
+            tokio::select! {
+                result = relay_inbound(Box::pin(inbound), link, timeout(5), false) => assert!(matches!(result, Err(Error::Timeout))),
+                result = copy_bidirectional_with_timeout(
+                    &mut dispatched, &mut outbound, timeout(4),
+                    #[cfg(any(target_os = "linux", target_os = "android"))]
+                    None,
+                    None, None, None, None, Shutdown::Always,
+                ) => panic!("outbound ended first: {result:?}"),
+            }
+        });
+        client.write_u8(1).await.unwrap();
+        assert_eq!(origin.read_u8().await.unwrap(), 1);
+        tokio::time::sleep(Duration::from_millis(4500)).await;
+        origin.write_u8(2).await.unwrap();
+        assert_eq!(client.read_u8().await.unwrap(), 2);
+        // The 4s timer has tokens at 4 and 8. Both bytes fall inside the
+        // 5s timer's first interval, so it runs out at 10, before 12.
+        relay.await.unwrap();
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shadowsocks_buffered_response_alone_does_not_extend_idle() {
+        let (_peer, stream) = duplex(32);
+        let start = tokio::time::Instant::now();
+        let timeout = Timeout {
+            connection_idle: Duration::from_secs(3),
+            ..Default::default()
+        };
+        let (link, mut dispatched) = duplex(32);
+        dispatched.write_all(b"first response").await.unwrap();
+        assert!(matches!(
+            relay_inbound(Box::pin(stream), link, timeout, true).await,
+            Err(Error::Timeout)
+        ));
+        assert_eq!(start.elapsed(), Duration::from_secs(3));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn half_close_rearms_periodic_checks_and_preserves_activity() {
+        let (mut client, mut inbound) = duplex(32);
+        let (mut outbound, mut server) = duplex(32);
+        let timeouts = Timeout {
+            connection_idle: Duration::from_secs(1),
+            downlink_only: Duration::from_secs(3),
+            ..Default::default()
+        };
+        let relay = tokio::spawn(async move {
+            copy_bidirectional_with_timeout(
+                &mut inbound,
+                &mut outbound,
+                timeouts,
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                None,
+                None,
+                None,
+                None,
+                None,
+                Shutdown::OnSuccess,
+            )
+            .await
+        });
+        client.write_all(b"request").await.unwrap();
+        client.shutdown().await.unwrap();
+        let mut request = Vec::new();
+        server.read_to_end(&mut request).await.unwrap();
+        assert_eq!(request, b"request");
+        let start = tokio::time::Instant::now();
+        let err = relay.await.unwrap().unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!(start.elapsed(), Duration::from_secs(6));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn zero_uplink_only_expires_on_downlink_eof() {
+        let (_client, mut inbound) = duplex(32);
+        let (mut outbound, mut server) = duplex(32);
+        server.shutdown().await.unwrap();
+        let timeouts = Timeout {
+            uplink_only: Duration::ZERO,
+            ..Default::default()
+        };
+        let start = tokio::time::Instant::now();
+        let err = copy_bidirectional_with_timeout(
+            &mut inbound,
+            &mut outbound,
+            timeouts,
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            None,
+            None,
+            None,
+            None,
+            None,
+            Shutdown::OnSuccess,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!(start.elapsed(), Duration::ZERO);
     }
 }

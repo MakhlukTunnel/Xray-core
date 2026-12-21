@@ -7,10 +7,12 @@ pub struct ConfigLoader;
 
 impl ConfigLoader {
     pub fn load_from_json_str(json_str: &str) -> Result<Config> {
-        serde_json::from_str::<Config>(json_str).map_err(|e| Error::Config(format!("JSON parsing error: {}", e)))
+        serde_json::from_str::<Config>(json_str)
+            .map_err(|e| Error::Config(format!("JSON parsing error: {}", e)))
     }
     pub fn load_from_json_value(val: Value) -> Result<Config> {
-        serde_json::from_value::<Config>(val).map_err(|e| Error::Config(format!("JSON value conversion error: {}", e)))
+        serde_json::from_value::<Config>(val)
+            .map_err(|e| Error::Config(format!("JSON value conversion error: {}", e)))
     }
     pub fn load_from_file<P: AsRef<Path>>(path: P) -> Result<Config> {
         let content = std::fs::read_to_string(path)

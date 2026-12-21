@@ -1,0 +1,90 @@
+{
+  "AddUserOperation": {
+    "text": "user { level: 7 email: \"user@test\" account { type: \"test.Account\" value: \"\\001\\002\" } }",
+    "hex": "0a21080712097573657240746573741a120a0c746573742e4163636f756e7412020102"
+  },
+  "RemoveUserOperation": {
+    "text": "email: \"user@test\"",
+    "hex": "0a09757365724074657374"
+  },
+  "AddInboundRequest": {
+    "text": "inbound { tag: \"in\" receiver_settings { type: \"test.Receiver\" value: \"\\001\\002\" } proxy_settings { type: \"test.Proxy\" value: \"\\003\" } }",
+    "hex": "0a2a0a02696e12130a0d746573742e5265636569766572120201021a0f0a0a746573742e50726f7879120103"
+  },
+  "RemoveInboundRequest": {
+    "text": "tag: \"in\"",
+    "hex": "0a02696e"
+  },
+  "AlterInboundRequest": {
+    "text": "tag: \"in\" operation { type: \"test.Op\" value: \"\\001\\002\" }",
+    "hex": "0a02696e120d0a07746573742e4f7012020102"
+  },
+  "ListInboundsRequest": {
+    "text": "isOnlyTags: true",
+    "hex": "0801"
+  },
+  "ListInboundsResponse": {
+    "text": "inbounds { tag: \"in\" } inbounds { tag: \"in2\" }",
+    "hex": "0a040a02696e0a050a03696e32"
+  },
+  "GetInboundUserRequest": {
+    "text": "tag: \"in\" email: \"user@test\"",
+    "hex": "0a02696e1209757365724074657374"
+  },
+  "GetInboundUserResponse": {
+    "text": "users { level: 7 email: \"user@test\" account { type: \"test.Account\" value: \"\\001\\002\" } }",
+    "hex": "0a21080712097573657240746573741a120a0c746573742e4163636f756e7412020102"
+  },
+  "GetInboundUsersCountResponse": {
+    "text": "count: 4294967296",
+    "hex": "088080808010"
+  },
+  "AddOutboundRequest": {
+    "text": "outbound { tag: \"out\" sender_settings { type: \"test.Sender\" value: \"\\001\\002\" } proxy_settings { type: \"test.Proxy\" value: \"\\003\" } expire: -1 comment: \"note\" }",
+    "hex": "0a3a0a036f757412110a0b746573742e53656e646572120201021a0f0a0a746573742e50726f787912010320ffffffffffffffffff012a046e6f7465"
+  },
+  "RemoveOutboundRequest": {
+    "text": "tag: \"out\"",
+    "hex": "0a036f7574"
+  },
+  "AlterOutboundRequest": {
+    "text": "tag: \"out\" operation { type: \"test.Op\" value: \"\\001\\002\" }",
+    "hex": "0a036f7574120d0a07746573742e4f7012020102"
+  },
+  "ListOutboundsResponse": {
+    "text": "outbounds { tag: \"out\" expire: -1 comment: \"note\" } outbounds { tag: \"out2\" }",
+    "hex": "0a160a036f757420ffffffffffffffffff012a046e6f74650a060a046f757432"
+  },
+  "AddInboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "RemoveInboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "AlterInboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "AddOutboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "RemoveOutboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "AlterOutboundResponse": {
+    "text": "",
+    "hex": ""
+  },
+  "ListOutboundsRequest": {
+    "text": "",
+    "hex": ""
+  },
+  "Config": {
+    "text": "",
+    "hex": ""
+  }
+}

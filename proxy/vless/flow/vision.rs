@@ -1,13 +1,13 @@
-use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 use crate::common::errors::Result;
 use crate::proxy::proxy::{
     COMMAND_PADDING_CONTINUE, COMMAND_PADDING_DIRECT, COMMAND_PADDING_END, TrafficState,
     is_complete_record, xtls_filter_tls, xtls_padding, xtls_unpadding,
 };
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 pub const FLOW_VISION: &str = "xtls-rprx-vision";
 pub const FLOW_VISION_UDP443: &str = "xtls-rprx-vision-udp443";
@@ -29,25 +29,41 @@ impl VisionContext {
             is_uplink,
         }
     }
-    pub fn is_direct_copy(&self) -> bool { self.direct_copy.load(Ordering::SeqCst) }
-    pub fn set_direct_copy(&self, val: bool) { self.direct_copy.store(val, Ordering::SeqCst); }
-    pub fn is_tls(&self) -> bool { self.is_tls.load(Ordering::SeqCst) }
-    pub fn set_tls(&self, val: bool) { self.is_tls.store(val, Ordering::SeqCst); }
+    pub fn is_direct_copy(&self) -> bool {
+        self.direct_copy.load(Ordering::SeqCst)
+    }
+    pub fn set_direct_copy(&self, val: bool) {
+        self.direct_copy.store(val, Ordering::SeqCst);
+    }
+    pub fn is_tls(&self) -> bool {
+        self.is_tls.load(Ordering::SeqCst)
+    }
+    pub fn set_tls(&self, val: bool) {
+        self.is_tls.store(val, Ordering::SeqCst);
+    }
 }
 
 impl Default for VisionContext {
-    fn default() -> Self { Self::new(vec![0u8; 16], true) }
+    fn default() -> Self {
+        Self::new(vec![0u8; 16], true)
+    }
 }
 
 pub struct VisionFilter;
 
 impl VisionFilter {
     pub fn inspect_tls_record_length(buf: &[u8]) -> Option<usize> {
-        if buf.len() < 5 { return None; }
+        if buf.len() < 5 {
+            return None;
+        }
         let length = u16::from_be_bytes([buf[3], buf[4]]) as usize;
         Some(length + 5)
     }
-    pub async fn write_padded<W: AsyncWrite + Unpin>(writer: &mut W, data: &[u8], padding_len: usize) -> Result<()> {
+    pub async fn write_padded<W: AsyncWrite + Unpin>(
+        writer: &mut W,
+        data: &[u8],
+        padding_len: usize,
+    ) -> Result<()> {
         writer.write_all(data).await?;
         if padding_len > 0 {
             let padding = vec![0u8; padding_len];
@@ -84,13 +100,23 @@ impl<S> VisionStream<S> {
             write_buf: Vec::with_capacity(4096),
         }
     }
-    pub fn into_inner(self) -> S { self.inner }
-    pub fn get_ref(&self) -> &S { &self.inner }
-    pub fn get_mut(&mut self) -> &mut S { &mut self.inner }
+    pub fn into_inner(self) -> S {
+        self.inner
+    }
+    pub fn get_ref(&self) -> &S {
+        &self.inner
+    }
+    pub fn get_mut(&mut self) -> &mut S {
+        &mut self.inner
+    }
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
-    fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
         let this = self.get_mut();
         if !this.read_buf.is_empty() {
             let n = buf.remaining().min(this.read_buf.len());
@@ -98,7 +124,9 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
             this.read_buf.drain(..n);
             return Poll::Ready(Ok(()));
         }
-        if this.read_direct || this.context.is_direct_copy() { return Pin::new(&mut this.inner).poll_read(cx, buf); }
+        if this.read_direct || this.context.is_direct_copy() {
+            return Pin::new(&mut this.inner).poll_read(cx, buf);
+        }
         let mut raw = [0u8; 4096];
         let mut read_buf = ReadBuf::new(&mut raw);
         match Pin::new(&mut this.inner).poll_read(cx, &mut read_buf) {
@@ -133,21 +161,46 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
                         filled
                     };
                     let data = xtls_unpadding(input, &mut state, this.is_inbound);
-                    if !data.is_empty() { xtls_filter_tls(&data, &mut state); }
+                    if !data.is_empty() {
+                        xtls_filter_tls(&data, &mut state);
+                    }
                     let (cmd, direct_flag, rem_c, rem_p) = if this.is_inbound {
                         let s = &state.inbound;
-                        (s.current_command, s.uplink_reader_direct_copy, s.remaining_content, s.remaining_padding)
+                        (
+                            s.current_command,
+                            s.uplink_reader_direct_copy,
+                            s.remaining_content,
+                            s.remaining_padding,
+                        )
                     } else {
                         let s = &state.outbound;
-                        (s.current_command, s.downlink_reader_direct_copy, s.remaining_content, s.remaining_padding)
+                        (
+                            s.current_command,
+                            s.downlink_reader_direct_copy,
+                            s.remaining_content,
+                            s.remaining_padding,
+                        )
                     };
-                    let should_direct = (cmd == COMMAND_PADDING_DIRECT as i32 || cmd == COMMAND_PADDING_END as i32 || direct_flag)
-                        && rem_c <= 0 && rem_p <= 0;
+                    if rem_c <= 0
+                        && rem_p <= 0
+                        && cmd != COMMAND_PADDING_CONTINUE as i32
+                        && cmd != COMMAND_PADDING_END as i32
+                        && cmd != COMMAND_PADDING_DIRECT as i32
+                    {
+                        crate::proxy::proxy::log_xtls_unknown_command(cmd, data.len());
+                    }
+                    let should_direct = (cmd == COMMAND_PADDING_DIRECT as i32
+                        || cmd == COMMAND_PADDING_END as i32
+                        || direct_flag)
+                        && rem_c <= 0
+                        && rem_p <= 0;
                     (data, should_direct)
                 };
                 if switch_direct {
                     this.read_direct = true;
-                    if this.write_direct { this.context.set_direct_copy(true); }
+                    if this.write_direct {
+                        this.context.set_direct_copy(true);
+                    }
                 }
                 if unpadded.is_empty() {
                     cx.waker().wake_by_ref();
@@ -164,18 +217,29 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
 }
 
 impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
-    fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<std::io::Result<usize>> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
         let this = self.get_mut();
         while !this.write_buf.is_empty() {
             match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "vision inner write zero")));
+                    return Poll::Ready(Err(std::io::Error::new(
+                        std::io::ErrorKind::WriteZero,
+                        "vision inner write zero",
+                    )));
                 }
-                Poll::Ready(Ok(n)) => { this.write_buf.drain(..n); }
+                Poll::Ready(Ok(n)) => {
+                    this.write_buf.drain(..n);
+                }
                 other => return other,
             }
         }
-        if this.write_direct || this.context.is_direct_copy() { return Pin::new(&mut this.inner).poll_write(cx, buf); }
+        if this.write_direct || this.context.is_direct_copy() {
+            return Pin::new(&mut this.inner).poll_write(cx, buf);
+        }
         const MAX_VISION_CHUNK: usize = 2048 - 21;
         let chunk = &buf[..buf.len().min(MAX_VISION_CHUNK)];
         let (padded_frame, switch_direct) = {
@@ -199,19 +263,29 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
             });
             let long_padding = state.is_tls;
             let frame = xtls_padding(Some(chunk), cmd, uuid, long_padding, None);
-            (frame, cmd == COMMAND_PADDING_DIRECT || cmd == COMMAND_PADDING_END)
+            (
+                frame,
+                cmd == COMMAND_PADDING_DIRECT || cmd == COMMAND_PADDING_END,
+            )
         };
         if switch_direct {
             this.write_direct = true;
-            if this.read_direct { this.context.set_direct_copy(true); }
+            if this.read_direct {
+                this.context.set_direct_copy(true);
+            }
         }
         this.write_buf = padded_frame;
         while !this.write_buf.is_empty() {
             match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "vision inner write zero")));
+                    return Poll::Ready(Err(std::io::Error::new(
+                        std::io::ErrorKind::WriteZero,
+                        "vision inner write zero",
+                    )));
                 }
-                Poll::Ready(Ok(n)) => { this.write_buf.drain(..n); }
+                Poll::Ready(Ok(n)) => {
+                    this.write_buf.drain(..n);
+                }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => break,
             }
@@ -223,9 +297,14 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
         while !s.write_buf.is_empty() {
             match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "vision flush write zero")));
+                    return Poll::Ready(Err(std::io::Error::new(
+                        std::io::ErrorKind::WriteZero,
+                        "vision flush write zero",
+                    )));
                 }
-                Poll::Ready(Ok(n)) => { s.write_buf.drain(..n); }
+                Poll::Ready(Ok(n)) => {
+                    s.write_buf.drain(..n);
+                }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => return Poll::Pending,
             }
@@ -237,9 +316,14 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
         while !s.write_buf.is_empty() {
             match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "vision shutdown write zero")));
+                    return Poll::Ready(Err(std::io::Error::new(
+                        std::io::ErrorKind::WriteZero,
+                        "vision shutdown write zero",
+                    )));
                 }
-                Poll::Ready(Ok(n)) => { s.write_buf.drain(..n); }
+                Poll::Ready(Ok(n)) => {
+                    s.write_buf.drain(..n);
+                }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => return Poll::Pending,
             }

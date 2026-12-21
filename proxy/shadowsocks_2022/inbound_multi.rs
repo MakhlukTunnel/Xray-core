@@ -26,9 +26,13 @@ impl MultiUserInbound {
         Ok(())
     }
     pub fn remove_user(&self, email: &str) -> Result<()> {
-        if email.is_empty() { return Err(Error::Other("Email must not be empty".into())); }
+        if email.is_empty() {
+            return Err(Error::Other("Email must not be empty".into()));
+        }
         let mut users = self.users.write().unwrap();
-        if let Some(pos) = users.iter().position(|u| u.email.eq_ignore_ascii_case(email))
+        if let Some(pos) = users
+            .iter()
+            .position(|u| u.email.eq_ignore_ascii_case(email))
         {
             users.remove(pos);
             Ok(())
@@ -37,14 +41,27 @@ impl MultiUserInbound {
         }
     }
     pub fn get_user(&self, email: &str) -> Option<MemoryUser> {
-        if email.is_empty() { return None; }
+        if email.is_empty() {
+            return None;
+        }
         let users = self.users.read().unwrap();
-        users.iter().find(|u| u.email.eq_ignore_ascii_case(email)).cloned()
+        users
+            .iter()
+            .find(|u| u.email.eq_ignore_ascii_case(email))
+            .cloned()
     }
-    pub fn get_users(&self) -> Vec<MemoryUser> { self.users.read().unwrap().clone() }
-    pub fn get_users_count(&self) -> usize { self.users.read().unwrap().len() }
-    pub fn method(&self) -> &str { &self.method }
-    pub fn psk(&self) -> &[u8] { &self.psk }
+    pub fn get_users(&self) -> Vec<MemoryUser> {
+        self.users.read().unwrap().clone()
+    }
+    pub fn get_users_count(&self) -> usize {
+        self.users.read().unwrap().len()
+    }
+    pub fn method(&self) -> &str {
+        &self.method
+    }
+    pub fn psk(&self) -> &[u8] {
+        &self.psk
+    }
 }
 
 pub use MultiUserInbound as Shadowsocks2022MultiInbound;

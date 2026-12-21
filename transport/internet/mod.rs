@@ -1,20 +1,29 @@
 pub mod browser_dialer;
+pub mod carrier;
 pub mod config;
 #[path = "config.pb.rs"]
 pub mod config_pb;
 pub mod dialer;
+pub mod dialer_proxy;
+pub mod dns_skip;
+#[cfg(test)]
+mod dns_skip_test;
+pub use dns_skip::{is_skipped_dns_server, skip_dns_servers};
 pub mod filelocker;
 pub mod finalmask;
 pub mod grpc;
 pub mod happy_eyeballs;
 pub mod header;
 pub mod headers;
+pub mod httpcustom;
 pub mod httpupgrade;
 pub mod hysteria;
 pub mod internet;
 pub mod kcp;
+pub mod masque;
 pub mod memory_settings;
 pub mod reality;
+pub mod slowdns;
 pub mod sockopt;
 pub mod sockopt_freebsd;
 pub mod sockopt_linux;
@@ -23,6 +32,7 @@ pub mod sockopt_other;
 pub mod splithttp;
 pub mod stat;
 pub mod system_dialer;
+pub use system_dialer::{protect_outbound_socket, register_dialer_controller};
 pub mod system_listener;
 pub mod tagged;
 pub mod tcp;
@@ -38,9 +48,12 @@ pub mod sockopt_linux_test;
 #[cfg(test)]
 pub mod sockopt_test;
 #[cfg(test)]
+mod system_dialer_windows_test;
+#[cfg(test)]
 pub mod system_listener_test;
 
-pub use finalmask::{FragmentConfig, Fragmenter, NoiseConfig, NoiseGenerator, SalamanderObfuscator};
+pub use carrier::ByteStreamCarrier;
+pub use finalmask::{FragmentConfig, Fragmenter, NoiseConfig, SalamanderObfuscator};
 pub use grpc::GrpcStream;
 pub use happy_eyeballs::{HappyEyeballsConfig, sort_ips};
 pub use httpupgrade::HttpUpgradeStream;

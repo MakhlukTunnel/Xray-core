@@ -1,0 +1,347 @@
+[
+  {
+    "op": "add",
+    "email": "A@example.com",
+    "level": 1,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "A@example.com"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "a@example.com",
+    "level": 2,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "A@example.com",
+      "a@example.com"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "last",
+    "level": 3,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "A@example.com",
+      "a@example.com",
+      "last"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "a@EXAMPLE.com",
+    "level": 0,
+    "error": false,
+    "found_level": 1,
+    "users": [
+      "A@example.com",
+      "a@example.com",
+      "last"
+    ]
+  },
+  {
+    "op": "del",
+    "email": "a@EXAMPLE.com",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "a@example.com",
+    "level": 0,
+    "error": false,
+    "found_level": 2,
+    "users": [
+      "last",
+      "a@example.com"
+    ]
+  },
+  {
+    "op": "del",
+    "email": "",
+    "level": 0,
+    "error": true,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com"
+    ]
+  },
+  {
+    "op": "del",
+    "email": "missing",
+    "level": 0,
+    "error": true,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "Σ",
+    "level": 4,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "ς",
+    "level": 0,
+    "error": false,
+    "found_level": 4,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "ſ",
+    "level": 5,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "S",
+    "level": 0,
+    "error": false,
+    "found_level": 5,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "ϐ",
+    "level": 6,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "Β",
+    "level": 0,
+    "error": false,
+    "found_level": 6,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "K",
+    "level": 7,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "k",
+    "level": 0,
+    "error": false,
+    "found_level": 7,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "İ",
+    "level": 8,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "i̇",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "İ",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "i",
+    "level": 9,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ",
+      "i"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "İ",
+    "level": 0,
+    "error": false,
+    "found_level": 9,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ",
+      "i"
+    ]
+  },
+  {
+    "op": "del",
+    "email": "İ",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ"
+    ]
+  },
+  {
+    "op": "get",
+    "email": "i",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ"
+    ]
+  },
+  {
+    "op": "add",
+    "email": "",
+    "level": 10,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ",
+      ""
+    ]
+  },
+  {
+    "op": "get",
+    "email": "",
+    "level": 0,
+    "error": false,
+    "found_level": null,
+    "users": [
+      "last",
+      "a@example.com",
+      "Σ",
+      "ſ",
+      "ϐ",
+      "K",
+      "İ",
+      ""
+    ]
+  }
+]

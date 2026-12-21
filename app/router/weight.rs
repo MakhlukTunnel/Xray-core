@@ -1,3 +1,4 @@
+use crate::common::errors::log_error;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::{LazyLock, RwLock};
@@ -47,20 +48,37 @@ impl WeightManager {
         }
     }
     pub fn get(&self, tag: &str) -> f64 {
-        if let Ok(guard) = self.cache.read() && let Some(&w) = guard.get(tag)
-        { return w; }
+        if let Ok(guard) = self.cache.read()
+            && let Some(&w) = guard.get(tag)
+        {
+            return w;
+        }
         let w = self.find_value(tag);
-        if let Ok(mut guard) = self.cache.write() { guard.insert(tag.to_string(), w); }
+        if let Ok(mut guard) = self.cache.write() {
+            guard.insert(tag.to_string(), w);
+        }
         w
     }
-    pub fn apply(&self, tag: &str, value: f64) -> f64 { (self.scaler)(value, self.get(tag)) }
+    pub fn apply(&self, tag: &str, value: f64) -> f64 {
+        (self.scaler)(value, self.get(tag))
+    }
     fn find_value(&self, tag: &str) -> f64 {
         for w in &self.weights {
             let matched = self.get_match(tag, &w.pattern, w.is_regexp);
-            if matched.is_empty() { continue; }
-            if w.value > 0.0 { return w.value; }
-            if let Some(mat) = NUMBER_FINDER.find(&matched) && let Ok(val) = mat.as_str().parse::<f64>()
-            { return val; }
+            if matched.is_empty() {
+                continue;
+            }
+            if w.value > 0.0 {
+                return w.value;
+            }
+            if let Some(mat) = NUMBER_FINDER.find(&matched) {
+                match mat.as_str().parse::<f64>() {
+                    Ok(val) => return val,
+                    Err(error) => {
+                        log_error(format!("unexpected error from ParseFloat: {error}"));
+                    }
+                }
+            }
             return self.default_weight;
         }
         self.default_weight
@@ -72,10 +90,17 @@ impl WeightManager {
             } else {
                 String::new()
             }
-        } else if let Ok(re) = Regex::new(find) {
-            re.find(tag).map(|m| m.as_str().to_string()).unwrap_or_default()
         } else {
-            String::new()
+            match Regex::new(find) {
+                Ok(re) => re
+                    .find(tag)
+                    .map(|m| m.as_str().to_string())
+                    .unwrap_or_default(),
+                Err(error) => {
+                    log_error(format!("invalid regexp: {find}err: {error}"));
+                    String::new()
+                }
+            }
         }
     }
 }

@@ -1,0 +1,43 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "hysteria",
+      "settings": {
+        "version": 2,
+        "address": "203.0.113.10",
+        "port": 443
+      },
+      "streamSettings": {
+        "network": "hysteria",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "example.com",
+          "pinnedPeerCertSha256": "af722d7e9b34d07ea4c4426e37ae6797266834478b66819a1b2d342d494812b6",
+          "echConfigList": "AEL+DQA+QgAgACCPQMWtto8lYkrlshTqdnpuyU2CnT17XhrRum8+ITgoXwAIAAEAAQABAAMAC2V4YW1wbGUuY29tAAA=",
+          "echSockopt": {
+            "mark": 0
+          }
+        },
+        "hysteriaSettings": {
+          "version": 2,
+          "auth": "example-password-change-me"
+        }
+      }
+    }
+  ]
+}

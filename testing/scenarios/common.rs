@@ -33,22 +33,30 @@ pub fn xor(data: &[u8], key: u8) -> Vec<u8> {
 
 pub struct TestEnvironment {
     tasks: Vec<JoinHandle<()>>,
+    instances: Vec<Instance>,
 }
 
 impl TestEnvironment {
     pub fn new() -> Self {
-        Self { tasks: Vec::new() }
+        Self {
+            tasks: Vec::new(),
+            instances: Vec::new(),
+        }
     }
 
     pub async fn start_node(&mut self, config: Config) -> Result<()> {
         let instance = Instance::from_config(config)?;
         let mut handles = instance.start().await?;
         self.tasks.append(&mut handles);
+        self.instances.push(instance);
         tokio::time::sleep(Duration::from_millis(50)).await;
         Ok(())
     }
 
     pub fn close_all(&mut self) {
+        for instance in self.instances.drain(..) {
+            let _ = instance.close();
+        }
         for handle in self.tasks.drain(..) {
             handle.abort();
         }

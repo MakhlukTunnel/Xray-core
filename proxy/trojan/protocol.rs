@@ -69,11 +69,20 @@ impl TrojanRequestHeader {
         let mut hdr = [0u8; 60];
         reader.read_exact(&mut hdr).await?;
         let password_hash: [u8; 56] = hdr[..56].try_into().unwrap();
-        if &hdr[56..58] != CRLF { return Err(Error::Protocol("Invalid Trojan CRLF after password hash".into())); }
+        if &hdr[56..58] != CRLF {
+            return Err(Error::Protocol(
+                "Invalid Trojan CRLF after password hash".into(),
+            ));
+        }
         let command = match hdr[58] {
             1 => RequestCommand::Tcp,
             3 => RequestCommand::Udp,
-            other => return Err(Error::Protocol(format!("Invalid Trojan command: {}", other))),
+            other => {
+                return Err(Error::Protocol(format!(
+                    "Invalid Trojan command: {}",
+                    other
+                )));
+            }
         };
         let address = match hdr[59] {
             1 => {
@@ -85,25 +94,40 @@ impl TrojanRequestHeader {
                 let len = reader.read_u8().await? as usize;
                 let mut dom = vec![0u8; len];
                 reader.read_exact(&mut dom).await?;
-                Address::Domain(String::from_utf8(dom).map_err(|e| Error::Protocol(format!("Invalid UTF-8 domain in Trojan header: {}", e)))?)
+                Address::Domain(String::from_utf8(dom).map_err(|e| {
+                    Error::Protocol(format!("Invalid UTF-8 domain in Trojan header: {}", e))
+                })?)
             }
             4 => {
                 let mut ip = [0u8; 16];
                 reader.read_exact(&mut ip).await?;
                 Address::Ipv6(std::net::Ipv6Addr::from(ip))
             }
-            other => return Err(Error::Protocol(format!("Invalid Trojan address type: {}", other))),
+            other => {
+                return Err(Error::Protocol(format!(
+                    "Invalid Trojan address type: {}",
+                    other
+                )));
+            }
         };
         let mut tail = [0u8; 4];
         reader.read_exact(&mut tail).await?;
-        if &tail[2..4] != CRLF { return Err(Error::Protocol("Invalid Trojan CRLF after destination".into())); }
+        if &tail[2..4] != CRLF {
+            return Err(Error::Protocol(
+                "Invalid Trojan CRLF after destination".into(),
+            ));
+        }
         let port = u16::from_be_bytes([tail[0], tail[1]]);
         let destination = if command == RequestCommand::Udp {
             Destination::udp(address, port)
         } else {
             Destination::tcp(address, port)
         };
-        Ok(Self { password_hash, command, destination })
+        Ok(Self {
+            password_hash,
+            command,
+            destination,
+        })
     }
 }
 
@@ -123,9 +147,18 @@ impl TrojanUdpPacket {
     pub async fn encode<W: AsyncWrite + Unpin>(&self, writer: &mut W) -> Result<()> {
         let mut buf = Vec::new();
         match &self.destination.address {
-            Address::Ipv4(v4) => { buf.push(1); buf.extend_from_slice(&v4.octets()); }
-            Address::Domain(d) => { buf.extend_from_slice(&[3, d.len() as u8]); buf.extend_from_slice(d.as_bytes()); }
-            Address::Ipv6(v6) => { buf.push(4); buf.extend_from_slice(&v6.octets()); }
+            Address::Ipv4(v4) => {
+                buf.push(1);
+                buf.extend_from_slice(&v4.octets());
+            }
+            Address::Domain(d) => {
+                buf.extend_from_slice(&[3, d.len() as u8]);
+                buf.extend_from_slice(d.as_bytes());
+            }
+            Address::Ipv6(v6) => {
+                buf.push(4);
+                buf.extend_from_slice(&v6.octets());
+            }
         }
         buf.extend_from_slice(&self.destination.port.to_be_bytes());
         buf.extend_from_slice(&(self.payload.len() as u16).to_be_bytes());
@@ -146,21 +179,33 @@ impl TrojanUdpPacket {
                 let len = reader.read_u8().await? as usize;
                 let mut dom = vec![0u8; len];
                 reader.read_exact(&mut dom).await?;
-                Address::Domain(String::from_utf8(dom).map_err(|e| Error::Protocol(format!("Invalid UTF-8 domain in Trojan UDP packet: {}", e)))?)
+                Address::Domain(String::from_utf8(dom).map_err(|e| {
+                    Error::Protocol(format!("Invalid UTF-8 domain in Trojan UDP packet: {}", e))
+                })?)
             }
             4 => {
                 let mut ip = [0u8; 16];
                 reader.read_exact(&mut ip).await?;
                 Address::Ipv6(std::net::Ipv6Addr::from(ip))
             }
-            other => return Err(Error::Protocol(format!("Invalid Trojan UDP address type: {}", other))),
+            other => {
+                return Err(Error::Protocol(format!(
+                    "Invalid Trojan UDP address type: {}",
+                    other
+                )));
+            }
         };
         let mut tail = [0u8; 6];
         reader.read_exact(&mut tail).await?;
-        if &tail[4..6] != CRLF { return Err(Error::Protocol("Invalid Trojan UDP CRLF".into())); }
+        if &tail[4..6] != CRLF {
+            return Err(Error::Protocol("Invalid Trojan UDP CRLF".into()));
+        }
         let port = u16::from_be_bytes([tail[0], tail[1]]);
         let mut payload = vec![0u8; u16::from_be_bytes([tail[2], tail[3]]) as usize];
         reader.read_exact(&mut payload).await?;
-        Ok(Self { destination: Destination::udp(address, port), payload })
+        Ok(Self {
+            destination: Destination::udp(address, port),
+            payload,
+        })
     }
 }

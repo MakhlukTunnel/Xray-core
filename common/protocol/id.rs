@@ -19,11 +19,19 @@ impl Id {
         cmd_key.copy_from_slice(&result);
         Self { uuid, cmd_key }
     }
-    pub fn uuid(&self) -> Uuid { self.uuid }
-    pub fn bytes(&self) -> &[u8; 16] { self.uuid.as_bytes() }
-    pub fn cmd_key(&self) -> &[u8; ID_BYTES_LEN] { &self.cmd_key }
+    pub fn uuid(&self) -> Uuid {
+        self.uuid
+    }
+    pub fn bytes(&self) -> &[u8; 16] {
+        self.uuid.as_bytes()
+    }
+    pub fn cmd_key(&self) -> &[u8; ID_BYTES_LEN] {
+        &self.cmd_key
+    }
 }
 
 impl std::fmt::Display for Id {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}", self.uuid) }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.uuid)
+    }
 }

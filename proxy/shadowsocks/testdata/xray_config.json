@@ -1,0 +1,383 @@
+[
+  {
+    "direction": "server",
+    "input": {
+      "method": "aes-256-GCM",
+      "password": "xray-password"
+    },
+    "wire": "0a351a330a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412110a0d787261792d70617373776f72641006120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "aead_aes_128_gcm",
+      "password": "p",
+      "email": "e",
+      "level": 255,
+      "network": "tcp,UDP"
+    },
+    "wire": "0a2f08ff011201651a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a0170100512020203"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "xchacha20-poly1305",
+      "password": "p",
+      "network": [
+        "udp",
+        "unix",
+        "invalid",
+        " tcp"
+      ]
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701008120403040000"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "chacha20-poly1305",
+      "password": "p",
+      "iv_check": true
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701007120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": []
+    },
+    "wire": "120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": null
+    },
+    "error": true
+  },
+  {
+    "direction": "server",
+    "input": {
+      "clients": []
+    },
+    "wire": "120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": [],
+      "clients": null
+    },
+    "wire": "120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "invalid",
+      "password": "ignored",
+      "users": [
+        {
+          "method": "aes-128-gcm",
+          "password": "p",
+          "email": "a",
+          "level": 3
+        }
+      ]
+    },
+    "wire": "0a2e08031201611a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": [
+        {
+          "method": "aes-256-gcm",
+          "password": "p",
+          "email": "a"
+        }
+      ],
+      "clients": [
+        {
+          "method": "chacha20-ietf-poly1305",
+          "password": "q",
+          "email": "b"
+        }
+      ]
+    },
+    "wire": "0a2c1201621a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01711007120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": [
+        {
+          "method": "invalid",
+          "password": "ignored"
+        }
+      ],
+      "clients": []
+    },
+    "wire": "120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "clients": [
+        {
+          "method": "aes-128-gcm",
+          "password": "p"
+        }
+      ],
+      "network": []
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "aes-128-gcm",
+      "password": "p",
+      "network": null
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "aes-128-gcm",
+      "password": "p",
+      "network": ""
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005120100"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "aes-128-gcm",
+      "password": ""
+    },
+    "error": true
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "none",
+      "password": "p"
+    },
+    "error": true
+  },
+  {
+    "direction": "server",
+    "input": {
+      "users": [
+        {
+          "method": "aes-128-gcm",
+          "password": ""
+        }
+      ]
+    },
+    "error": true
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": "aes-128-gcm",
+      "password": "p",
+      "level": 256
+    },
+    "error": true
+  },
+  {
+    "direction": "server",
+    "input": {
+      "method": null,
+      "password": null,
+      "clients": []
+    },
+    "wire": "120102"
+  },
+  {
+    "direction": "server",
+    "input": {
+      "clients": [
+        {
+          "method": "aes-128-gcm",
+          "password": "p",
+          "level": null,
+          "email": null
+        }
+      ],
+      "iv_check": {
+        "ignored": true
+      }
+    },
+    "wire": "0a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005120102"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "127.0.0.1",
+      "port": 1234,
+      "method": "aes-256-gcm",
+      "password": "p",
+      "level": 255,
+      "email": "e"
+    },
+    "wire": "0a3c0a060a047f00000110d2091a2f08ff011201651a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701006"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "::1",
+      "port": 1234,
+      "method": "aead_aes_128_gcm",
+      "password": "p"
+    },
+    "wire": "0a420a120a100000000000000000000000000000000110d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "[::1]",
+      "port": 1234,
+      "method": "aes-128-gcm",
+      "password": "p"
+    },
+    "wire": "0a420a120a100000000000000000000000000000000110d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "::ffff:127.0.0.1",
+      "port": 1234,
+      "method": "aes-128-gcm",
+      "password": "p"
+    },
+    "wire": "0a360a060a047f00000110d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": " 127.0.0.1 ",
+      "port": 1234,
+      "method": "aes-128-gcm",
+      "password": "p"
+    },
+    "wire": "0a360a060a047f00000110d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "host",
+      "port": 1234,
+      "method": "aes-128-gcm",
+      "password": "p",
+      "uot": {
+        "ignored": true
+      }
+    },
+    "wire": "0a360a061204686f737410d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "example.com",
+      "port": 1234,
+      "method": "xchacha20-ietf-poly1305",
+      "password": "p",
+      "servers": [
+        {},
+        {}
+      ]
+    },
+    "wire": "0a3d0a0d120b6578616d706c652e636f6d10d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701008"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "servers": [
+        {
+          "address": "example.com",
+          "port": 1234,
+          "method": "chacha20-poly1305",
+          "password": "p",
+          "email": "b",
+          "level": 5
+        }
+      ]
+    },
+    "wire": "0a420a0d120b6578616d706c652e636f6d10d2091a2e08051201621a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701007"
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": null,
+      "servers": [
+        {
+          "address": "example.com",
+          "port": 1234,
+          "method": "aes-128-gcm",
+          "password": "p"
+        }
+      ]
+    },
+    "wire": "0a3d0a0d120b6578616d706c652e636f6d10d2091a291a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005"
+  },
+  {
+    "direction": "client",
+    "input": {},
+    "error": true
+  },
+  {
+    "direction": "client",
+    "input": {
+      "servers": [
+        {},
+        {}
+      ]
+    },
+    "error": true
+  },
+  {
+    "direction": "client",
+    "input": {
+      "servers": [
+        {
+          "port": 1234,
+          "method": "aes-128-gcm",
+          "password": "p"
+        }
+      ]
+    },
+    "error": true
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "host",
+      "method": "aes-128-gcm",
+      "password": "p"
+    },
+    "error": true
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "host",
+      "port": 1234,
+      "method": "none",
+      "password": "p"
+    },
+    "error": true
+  },
+  {
+    "direction": "client",
+    "input": {
+      "address": "host",
+      "port": 1234,
+      "method": "aes-128-gcm",
+      "password": ""
+    },
+    "error": true
+  }
+]

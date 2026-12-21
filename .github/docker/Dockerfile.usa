@@ -1,0 +1,89 @@
+# syntax=docker/dockerfile:latest
+# xray-rs — additional architectures (linux/386, linux/arm/v7, linux/riscv64).
+#
+# "usa" is kept from upstream (unsupported/additional architectures). Unlike
+# the Go upstream, which cross-compiles trivially and reuses an amd64
+# distroless base, the Rust binary is glibc-dynamic, so this image
+# cross-compiles on the build platform with a GNU cross toolchain and uses
+# a real per-architecture Debian slim runtime.
+#
+# Supported TARGETPLATFORM values: linux/386, linux/arm/v7, linux/riscv64.
+# Anything else fails the build loudly instead of producing a wrong-arch
+# image. These targets are not part of the release binary matrix and get
+# less testing than amd64/arm64; treat them accordingly.
+FROM --platform=$BUILDPLATFORM rust:1-slim AS build
+
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETVARIANT
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential pkg-config \
+      gcc-i686-linux-gnu gcc-arm-linux-gnueabihf gcc-riscv64-linux-gnu \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY . .
+
+RUN set -eu; \
+    case "${TARGETOS}/${TARGETARCH}/${TARGETVARIANT}" in \
+      linux/386/)    TARGET=i686-unknown-linux-gnu;       CROSS_CC=i686-linux-gnu-gcc ;; \
+      linux/arm/v7)  TARGET=armv7-unknown-linux-gnueabihf; CROSS_CC=arm-linux-gnueabihf-gcc ;; \
+      linux/riscv64/) TARGET=riscv64gc-unknown-linux-gnu; CROSS_CC=riscv64-linux-gnu-gcc ;; \
+      *) echo "Dockerfile.usa: unsupported platform ${TARGETOS}/${TARGETARCH}/${TARGETVARIANT}" >&2; exit 1 ;; \
+    esac; \
+    rustup target add "${TARGET}"; \
+    TARGET_ENV=$(echo "${TARGET}" | tr 'a-z-' 'A-Z_'); \
+    TARGET_CC=$(echo "${TARGET}" | tr '-' '_'); \
+    env "CARGO_TARGET_${TARGET_ENV}_LINKER=${CROSS_CC}" \
+        "CC_${TARGET_CC}=${CROSS_CC}" \
+        cargo build --release --locked --bin xray -j 2 --target "${TARGET}"; \
+    cp "target/${TARGET}/release/xray" /usr/local/bin/xray
+
+# Geodata assets, same upstream source the Go project packages.
+ADD https://github.com/XTLS/Xray-rules-dat/releases/latest/download/geoip-full.dat /tmp/geodat/geoip.dat
+ADD https://github.com/XTLS/Xray-rules-dat/releases/latest/download/geosite-expand.dat /tmp/geodat/geosite.dat
+
+RUN mkdir -p /tmp/usr/local/etc/xray /tmp/empty
+RUN cat <<'EOF' > /tmp/usr/local/etc/xray/00_log.json
+{
+  "log": {
+    "error": "/var/log/xray/error.log",
+    "logLevel": "warning",
+    "access": "none",
+    "dnsLog": false
+  }
+}
+EOF
+RUN for f in 01_api 02_dns 03_routing 04_policy 05_inbounds 06_outbounds \
+             07_stats 08_fakedns 09_metrics 10_observatory 11_geodata \
+             12_env 99_version; do \
+      echo '{}' > "/tmp/usr/local/etc/xray/${f}.json"; \
+    done
+
+FROM debian:stable-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd -g 65532 nonroot \
+ && useradd -u 65532 -g 65532 -s /usr/sbin/nologin nonroot
+
+COPY --from=build --chown=0:0 --chmod=755 /usr/local/bin/xray /usr/local/bin/xray
+COPY --from=build --chown=65532:65532 --chmod=755 /tmp/empty /usr/local/share/xray
+COPY --from=build --chown=65532:65532 --chmod=644 /tmp/geodat/*.dat /usr/local/share/xray/
+COPY --from=build --chown=0:65532 --chmod=750 /tmp/empty /usr/local/etc/xray
+COPY --from=build --chown=0:65532 --chmod=640 /tmp/usr/local/etc/xray/*.json /usr/local/etc/xray/
+COPY --from=build --chown=65532:65532 --chmod=700 /tmp/empty /var/log/xray
+
+VOLUME /usr/local/etc/xray
+VOLUME /var/log/xray
+
+ARG TZ=Etc/UTC
+ENV TZ=$TZ
+ENV XRAY_LOCATION_ASSET=/usr/local/share/xray/
+
+USER nonroot
+ENTRYPOINT [ "/usr/local/bin/xray" ]
+CMD [ "run", "-confdir", "/usr/local/etc/xray/" ]

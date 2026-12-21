@@ -19,8 +19,14 @@ impl MetricsConfig {
     }
     pub fn build(&self) -> Result<MetricsConfigProto> {
         if self.listen.is_empty() && self.tag.is_empty() {
-            return Err(Error::Config("Metrics must have a tag or listen address.".into()));
+            return Err(Error::Config(
+                "Metrics must have a tag or listen address.".into(),
+            ));
         }
+        // Go infra/conf/metrics.go: an empty tag with listen set
+        // defaults to "Metrics" for compatibility, so the JSON path
+        // registers that outbound. Only a proto Config built directly
+        // (app/metrics test) can be listen-only without an outbound.
         let tag = if self.tag.is_empty() {
             "Metrics".to_string()
         } else {

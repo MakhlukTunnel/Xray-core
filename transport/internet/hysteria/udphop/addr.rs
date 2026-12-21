@@ -15,8 +15,15 @@ impl UDPHopAddr {
             port_str: port_str.into(),
         }
     }
-    pub fn network(&self) -> &'static str { "udphop" }
-    pub fn addrs(&self) -> Vec<SocketAddr> { self.ports.iter().map(|&p| SocketAddr::new(self.ip, p)).collect() }
+    pub fn network(&self) -> &'static str {
+        "udphop"
+    }
+    pub fn addrs(&self) -> Vec<SocketAddr> {
+        self.ports
+            .iter()
+            .map(|&p| SocketAddr::new(self.ip, p))
+            .collect()
+    }
 }
 
 impl std::fmt::Display for UDPHopAddr {

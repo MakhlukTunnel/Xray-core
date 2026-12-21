@@ -1,13 +1,14 @@
 [alias]
-# Cargo 官方别名系统 (Official Cargo Aliases)
-# 1. 运行完整代码风格检查
+# Cargo Official Aliases
+
+# 1. Run a full code style check
 fmt-check = "fmt --all -- --check"
 
-# 2. 全量检查所有 target (lib, bins, tests, benches)
+# 2. Perform a full check on all targets (lib, bins, tests, benches)
 check-all = "check --all-targets"
 
-# 3. 运行 Clippy 深度检查
+# 3. Run a deep Clippy check
 lint = "clippy --all-targets"
 
-# 4. 严格模式 Clippy 检查 (警告视作错误)
+# 4. Strict Mode Clippy Check (Warnings Treated as Errors)
 lint-strict = "clippy --all-targets -- -D warnings"

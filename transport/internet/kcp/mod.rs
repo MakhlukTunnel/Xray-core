@@ -19,14 +19,16 @@ pub mod kcp_test;
 pub mod segment_test;
 
 pub use config::KcpConfig;
-pub use connection::KcpConnection;
-pub use dialer::KcpDialer;
+pub use connection::{KcpConnection, KcpStream};
+pub use dialer::{KcpDialer, client_stream};
 pub use io::KcpIoQueue;
 pub use kcp::PROTOCOL_NAME;
-pub use listener::KcpListener;
+pub use listener::{KcpListener, server_sessions};
 pub use output::SegmentWriter;
 pub use receiving::ReceivingWindow;
 pub use segment::{AckSegment, DataSegment};
 pub use sending::SendingWindow;
 #[cfg(test)]
 mod scen_kcp_test;
+#[cfg(test)]
+mod stream_test;

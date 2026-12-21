@@ -68,7 +68,7 @@ mod tests {
         writer.close().await.unwrap();
 
         let rb = reader.read_multi_buffer().await.unwrap();
-        assert_eq!(rb.to_vec(), b"1234");
+        assert_eq!(rb.to_vec(), b"12345678");
     }
 
     #[tokio::test]

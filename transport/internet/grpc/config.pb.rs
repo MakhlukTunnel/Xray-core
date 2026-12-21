@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+/// Go `grpc.Config` (config.proto field order).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
+    pub authority: String,
     pub service_name: String,
     pub multi_mode: bool,
     pub idle_timeout: i32,

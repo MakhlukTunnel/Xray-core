@@ -1,15 +1,18 @@
+// Mirrors app/observatory/command/command.proto (prost tags follow the .proto).
 use crate::app::observatory::config_pb::ObservationResult;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, ::prost::Message, Serialize, Deserialize)]
 pub struct GetOutboundStatusRequest {}
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, ::prost::Message, Serialize, Deserialize)]
 pub struct GetOutboundStatusResponse {
+    #[prost(message, optional, tag = "1")]
+    #[serde(default)]
     pub status: Option<ObservationResult>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, ::prost::Message, Serialize, Deserialize)]
 pub struct Config {}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

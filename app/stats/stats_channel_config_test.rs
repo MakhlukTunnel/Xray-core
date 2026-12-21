@@ -6,6 +6,7 @@ mod tests {
     #[tokio::test]
     async fn test_stats_channel_pub_sub() {
         let channel = StatsChannel::new(32, 5);
+        channel.start().unwrap();
         let mut rx1 = channel.subscribe().unwrap();
         let mut rx2 = channel.subscribe().unwrap();
 

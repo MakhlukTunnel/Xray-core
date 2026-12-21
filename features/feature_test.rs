@@ -27,8 +27,8 @@ mod tests {
         RoutingContext, SessionRouteContext, dispatcher_type, router_type,
     };
     use crate::features::stats::{
-        Counter, DefaultOnlineMap, DefaultStatsManager, NoopStatsManager, OnlineMap,
-        get_or_register_counter, get_or_register_online_map, manager_type as stats_manager_type,
+        Counter, DefaultOnlineMap, DefaultStatsManager, NoopStatsManager, get_or_register_counter,
+        get_or_register_online_map, manager_type as stats_manager_type,
     };
 
     #[test]
@@ -310,18 +310,18 @@ mod tests {
         let mgr = DefaultStatsManager::new();
         assert_eq!(mgr.feature_type(), TYPE_STATS_MANAGER);
 
-        let c1 = mgr.register_counter("bytes_sent");
+        let c1 = mgr.register_counter("bytes_sent").unwrap();
         c1.add(1024);
         assert_eq!(mgr.get_counter("bytes_sent").unwrap().value(), 1024);
 
-        let c1_again = get_or_register_counter(&mgr, "bytes_sent");
+        let c1_again = get_or_register_counter(&mgr, "bytes_sent").unwrap();
         assert_eq!(c1_again.value(), 1024);
 
-        let m1 = mgr.register_online_map("user_online");
+        let m1 = mgr.register_online_map("user_online").unwrap();
         m1.add_ip("1.2.3.4");
         assert_eq!(mgr.get_online_map("user_online").unwrap().count(), 1);
 
-        let m1_again = get_or_register_online_map(&mgr, "user_online");
+        let m1_again = get_or_register_online_map(&mgr, "user_online").unwrap();
         assert_eq!(m1_again.count(), 1);
 
         assert!(
@@ -329,7 +329,7 @@ mod tests {
                 .contains(&"user_online".to_string())
         );
 
-        let ch = mgr.register_channel("traffic_channel");
+        let ch = mgr.register_channel("traffic_channel").unwrap();
         ch.publish(2048);
         assert_eq!(ch.subscriber_count(), 0);
 

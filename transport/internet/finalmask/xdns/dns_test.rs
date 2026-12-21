@@ -98,7 +98,6 @@ mod tests {
 
     #[test]
     fn test_base32_rfc4648_test_vectors() {
-
         assert_eq!(base32_encode(b""), "");
         assert_eq!(base32_encode(b"f"), "MY");
         assert_eq!(base32_encode(b"fo"), "MZXQ");

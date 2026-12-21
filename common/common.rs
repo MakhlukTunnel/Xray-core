@@ -26,7 +26,9 @@ pub fn must2<T, E: std::fmt::Debug>(val: T, result: std::result::Result<(), E>) 
     val
 }
 
-pub fn error2<T, E>(result: std::result::Result<T, E>) -> Option<E> { result.err() }
+pub fn error2<T, E>(result: std::result::Result<T, E>) -> Option<E> {
+    result.err()
+}
 
 pub fn close_if_exists<T: Closable>(obj: Option<&T>) -> Result<()> {
     if let Some(o) = obj { o.close() } else { Ok(()) }
@@ -37,7 +39,9 @@ mod tests {
     use super::*;
     struct DummyClosable;
     impl Closable for DummyClosable {
-        fn close(&self) -> Result<()> { Ok(()) }
+        fn close(&self) -> Result<()> {
+            Ok(())
+        }
     }
     #[test]
     fn test_must_success() {

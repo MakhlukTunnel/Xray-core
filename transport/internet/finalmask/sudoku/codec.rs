@@ -48,8 +48,12 @@ impl SudokuCodec {
         }
     }
     pub fn should_pad(&mut self) -> bool {
-        if self.padding_chance == 0 { return false; }
-        if self.padding_chance >= 100 { return true; }
+        if self.padding_chance == 0 {
+            return false;
+        }
+        if self.padding_chance >= 100 {
+            return true;
+        }
         self.rng.intn(100) < self.padding_chance
     }
     pub fn current_table(&self) -> Option<Arc<SudokuTable>> {
@@ -64,21 +68,38 @@ impl SudokuCodec {
         pool[self.rng.intn(pool.len())]
     }
     pub fn encode(&mut self, input: &[u8]) -> Result<Vec<u8>> {
-        if input.is_empty() { return Ok(Vec::new()); }
+        if input.is_empty() {
+            return Ok(Vec::new());
+        }
         let mut out = Vec::with_capacity(input.len() * 6 + 8);
         for &b in input {
-            let t = self.current_table().ok_or_else(|| Error::Config("sudoku table set missing".into()))?;
-            if self.should_pad() { let p = self.random_padding(&t); out.push(p); }
+            let t = self
+                .current_table()
+                .ok_or_else(|| Error::Config("sudoku table set missing".into()))?;
+            if self.should_pad() {
+                let p = self.random_padding(&t);
+                out.push(p);
+            }
             let enc = &t.encode[b as usize];
-            if enc.is_empty() { return Err(Error::Config(format!("sudoku encode table missing for byte {}", b))); }
+            if enc.is_empty() {
+                return Err(Error::Config(format!(
+                    "sudoku encode table missing for byte {}",
+                    b
+                )));
+            }
             let hints = enc[self.rng.intn(enc.len())];
             for idx in PERM4[self.rng.intn(PERM4.len())] {
-                if self.should_pad() { let p = self.random_padding(&t); out.push(p); }
+                if self.should_pad() {
+                    let p = self.random_padding(&t);
+                    out.push(p);
+                }
                 out.push(hints[idx]);
             }
             self.table_index += 1;
         }
-        if self.should_pad() && let Some(t) = self.current_table() {
+        if self.should_pad()
+            && let Some(t) = self.current_table()
+        {
             let p = self.random_padding(&t);
             out.push(p);
         }
@@ -87,10 +108,18 @@ impl SudokuCodec {
 }
 
 pub fn pick_padding_chance(rng: &mut GoRand, mut p_min: usize, mut p_max: usize) -> usize {
-    if p_max < p_min { p_max = p_min; }
-    if p_min > 100 { p_min = 100; }
-    if p_max > 100 { p_max = 100; }
-    if p_max == p_min { return p_min; }
+    if p_max < p_min {
+        p_max = p_min;
+    }
+    if p_min > 100 {
+        p_min = 100;
+    }
+    if p_max > 100 {
+        p_max = 100;
+    }
+    if p_max == p_min {
+        return p_min;
+    }
     p_min + rng.intn(p_max - p_min + 1)
 }
 
@@ -101,14 +130,24 @@ pub fn decode_bytes(
     hint_buf: &mut Vec<u8>,
     out: &mut Vec<u8>,
 ) -> Result<()> {
-    if tables.is_empty() { return Err(Error::Config("sudoku table set missing".into())); }
+    if tables.is_empty() {
+        return Err(Error::Config("sudoku table set missing".into()));
+    }
     for &b in input {
         let t = &tables[*table_index % tables.len()];
-        if !t.layout.is_hint(b) { continue; }
+        if !t.layout.is_hint(b) {
+            continue;
+        }
         hint_buf.push(b);
-        if hint_buf.len() < 4 { continue; }
+        if hint_buf.len() < 4 {
+            continue;
+        }
         let key = pack_key(sort4([hint_buf[0], hint_buf[1], hint_buf[2], hint_buf[3]]));
-        out.push(*t.decode.get(&key).ok_or_else(|| Error::Protocol("invalid sudoku hint tuple".into()))?);
+        out.push(
+            *t.decode
+                .get(&key)
+                .ok_or_else(|| Error::Protocol("invalid sudoku hint tuple".into()))?,
+        );
         hint_buf.clear();
         *table_index += 1;
     }

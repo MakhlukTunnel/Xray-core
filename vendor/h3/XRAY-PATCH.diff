@@ -1,0 +1,440 @@
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/client/builder.rs b/src/client/builder.rs
+--- a/src/client/builder.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/client/builder.rs	2026-12-16 05:44:08.729044922 +0000
+@@ -126,6 +126,15 @@
+         self
+     }
+ 
++    /// Advertise an extension SETTINGS parameter without a dedicated
++    /// builder option (xray-rs patch, e.g. MASQUE datagram-draft-00
++    /// `0x276`). At most eight are sent; duplicates or reserved
++    /// identifiers fail connection setup.
++    pub fn additional_setting(&mut self, id: u64, value: u64) -> &mut Self {
++        self.config.settings.add_additional_setting(id, value);
++        self
++    }
++
+     /// Create a new HTTP/3 client from a `quic` connection
+     pub async fn build<C, O, B>(
+         &mut self,
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/client/connection.rs b/src/client/connection.rs
+--- a/src/client/connection.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/client/connection.rs	2026-12-16 05:44:14.652014631 +0000
+@@ -142,6 +142,20 @@
+     T: quic::OpenStreams<B>,
+     B: Buf,
+ {
++    /// The peer's HTTP/3 SETTINGS, once received (xray-rs patch;
++    /// quic-go `ClientConn.Settings`).
++    pub fn peer_settings(&self) -> Option<crate::Settings> {
++        self.conn_state.peer_settings()
++    }
++
++    /// Wait for the peer's HTTP/3 SETTINGS (xray-rs patch; quic-go
++    /// `ClientConn.ReceivedSettings`). Resolves to `None` if the
++    /// connection closes or errors first. The connection driver must
++    /// be polled concurrently for settings to arrive.
++    pub async fn wait_peer_settings(&self) -> Option<crate::Settings> {
++        futures_util::future::poll_fn(|cx| self.conn_state.poll_peer_settings(cx)).await
++    }
++
+     /// Send an HTTP/3 request to the server
+     #[cfg_attr(feature = "tracing", instrument(skip_all, level = "trace"))]
+     pub async fn send_request(
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/config.rs b/src/config.rs
+--- a/src/config.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/config.rs	2026-12-16 05:47:36.891576587 +0000
+@@ -44,12 +44,30 @@
+     pub(crate) enable_datagram: bool,
+     /// The maximum number of concurrent streams that can be opened by the peer.
+     pub(crate) max_webtransport_sessions: u64,
++    /// xray-rs patch: extension settings without a dedicated field
++    /// (for example the MASQUE datagram-draft-00 setting 0x276),
++    /// mirroring quic-go's `Settings.AdditionalSettings`/`Other`.
++    pub(crate) additional_settings: [(u64, u64); MAX_ADDITIONAL_SETTINGS],
++    pub(crate) additional_settings_len: usize,
+ }
+ 
++/// Maximum number of extension settings retained/sent.
++pub(crate) const MAX_ADDITIONAL_SETTINGS: usize = 8;
++
+ impl From<&frame::Settings> for Settings {
+     fn from(settings: &frame::Settings) -> Self {
+         let defaults: Self = Default::default();
++        let mut additional_settings = [(0, 0); MAX_ADDITIONAL_SETTINGS];
++        let mut additional_settings_len = 0;
++        for (id, value) in settings.entries() {
++            if !id.is_supported() && additional_settings_len < MAX_ADDITIONAL_SETTINGS {
++                additional_settings[additional_settings_len] = (id.0, *value);
++                additional_settings_len += 1;
++            }
++        }
+         Self {
++            additional_settings,
++            additional_settings_len,
+             max_field_section_size: settings
+                 .get(frame::SettingId::MAX_HEADER_LIST_SIZE)
+                 .unwrap_or(defaults.max_field_section_size),
+@@ -89,6 +107,8 @@
+                     enable_extended_connect,
+                     enable_datagram,
+                     max_webtransport_sessions,
++                    additional_settings,
++                    additional_settings_len,
+                 },
+         } = value;
+ 
+@@ -133,6 +153,9 @@
+             frame::SettingId::WEBTRANSPORT_MAX_SESSIONS,
+             max_webtransport_sessions,
+         )?;
++        for (id, value) in &additional_settings[..additional_settings_len] {
++            settings.insert(frame::SettingId(*id), *value)?;
++        }
+ 
+         Ok(settings)
+     }
+@@ -146,6 +169,8 @@
+             enable_extended_connect: false,
+             enable_datagram: false,
+             max_webtransport_sessions: 0,
++            additional_settings: [(0, 0); MAX_ADDITIONAL_SETTINGS],
++            additional_settings_len: 0,
+         }
+     }
+ }
+@@ -169,6 +194,24 @@
+     pub fn enable_extended_connect(&self) -> bool {
+         self.enable_extended_connect
+     }
++
++    /// Value of an extension setting without a dedicated field, if the
++    /// peer sent one (xray-rs patch; quic-go `Settings.Other`).
++    pub fn additional_setting(&self, id: u64) -> Option<u64> {
++        self.additional_settings[..self.additional_settings_len]
++            .iter()
++            .find(|(entry_id, _)| *entry_id == id)
++            .map(|(_, value)| *value)
++    }
++
++    /// Record an extension setting to send to the peer. At most
++    /// `MAX_ADDITIONAL_SETTINGS` are kept; extras are ignored.
++    pub(crate) fn add_additional_setting(&mut self, id: u64, value: u64) {
++        if self.additional_settings_len < MAX_ADDITIONAL_SETTINGS {
++            self.additional_settings[self.additional_settings_len] = (id, value);
++            self.additional_settings_len += 1;
++        }
++    }
+ }
+ 
+ impl Default for Config {
+@@ -182,3 +225,34 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use bytes::BytesMut;
++
++    #[test]
++    fn additional_settings_round_trip_through_frame() {
++        let mut config = Config::default();
++        config.settings.enable_extended_connect = true;
++        config.settings.enable_datagram = true;
++        config.settings.add_additional_setting(0x276, 1);
++        let frame = frame::Settings::try_from(config).unwrap();
++        let settings = Settings::from(&frame);
++        assert!(settings.enable_extended_connect());
++        assert!(settings.enable_datagram());
++        assert_eq!(settings.additional_setting(0x276), Some(1));
++        assert_eq!(settings.additional_setting(0x277), None);
++    }
++
++    #[test]
++    fn unknown_peer_settings_are_retained() {
++        // SETTINGS frame payload: 0x276 = 1, grease 0x21 = 0.
++        let mut buf = BytesMut::new();
++        buf.extend_from_slice(&[0x42, 0x76, 0x01, 0x21, 0x00]);
++        let frame = frame::Settings::decode(&mut buf).unwrap();
++        let settings = Settings::from(&frame);
++        assert_eq!(settings.additional_setting(0x276), Some(1));
++        assert_eq!(settings.additional_setting(0x21), Some(0));
++    }
++}
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/ext.rs b/src/ext.rs
+--- a/src/ext.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/ext.rs	2026-12-16 05:56:00.543456825 +0000
+@@ -17,6 +17,9 @@
+     pub const CONNECT_IP: Protocol = Protocol(ProtocolInner::ConnectIp);
+     /// RFC 9220 (WebSocket) protocol
+     pub const WEBSOCKET: Protocol = Protocol(ProtocolInner::WebSocket);
++    /// Cloudflare WARP CONNECT-IP protocol (`cf-connect-ip`), used by
++    /// Xray-core's MASQUE WARP client instead of `connect-ip`.
++    pub const CF_CONNECT_IP: Protocol = Protocol(ProtocolInner::CfConnectIp);
+ 
+     /// Return a &str representation of the `:protocol` pseudo-header value
+     #[inline]
+@@ -26,6 +29,7 @@
+             ProtocolInner::ConnectUdp => "connect-udp",
+             ProtocolInner::ConnectIp => "connect-ip",
+             ProtocolInner::WebSocket => "websocket",
++            ProtocolInner::CfConnectIp => "cf-connect-ip",
+         }
+     }
+ }
+@@ -36,6 +40,7 @@
+     ConnectUdp,
+     ConnectIp,
+     WebSocket,
++    CfConnectIp,
+ }
+ 
+ /// Error when parsing the protocol
+@@ -50,7 +55,23 @@
+             "connect-udp" => Ok(Self(ProtocolInner::ConnectUdp)),
+             "connect-ip" => Ok(Self(ProtocolInner::ConnectIp)),
+             "websocket" => Ok(Self(ProtocolInner::WebSocket)),
++            "cf-connect-ip" => Ok(Self(ProtocolInner::CfConnectIp)),
+             _ => Err(InvalidProtocol),
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn cf_connect_ip_round_trips() {
++        assert_eq!(Protocol::CF_CONNECT_IP.as_str(), "cf-connect-ip");
++        assert_eq!(
++            "cf-connect-ip".parse::<Protocol>().ok().unwrap(),
++            Protocol::CF_CONNECT_IP
++        );
++        assert!("connect-ip".parse::<Protocol>().ok().unwrap() != Protocol::CF_CONNECT_IP);
++    }
++}
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/lib.rs	2026-12-16 05:44:03.754297928 +0000
+@@ -5,6 +5,8 @@
+ pub mod client;
+ 
+ mod config;
++
++pub use config::Settings;
+ //pub mod error;
+ pub mod ext;
+ pub mod quic;
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/proto/frame.rs b/src/proto/frame.rs
+--- a/src/proto/frame.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/proto/frame.rs	2026-12-16 05:56:00.542567823 +0000
+@@ -436,7 +436,7 @@
+         SettingId(fastrand::u64(0..0x210842108421083) * 0x1f + 0x21)
+     }
+ 
+-    fn is_supported(self) -> bool {
++    pub(crate) fn is_supported(self) -> bool {
+         matches!(
+             self,
+             SettingId::MAX_HEADER_LIST_SIZE
+@@ -496,7 +496,7 @@
+     WEBTRANSPORT_MAX_SESSIONS = 0x2b603743,
+ }
+ 
+-const SETTINGS_LEN: usize = 8;
++const SETTINGS_LEN: usize = 16;
+ 
+ #[derive(Debug, PartialEq)]
+ pub struct Settings {
+@@ -542,6 +542,10 @@
+         Ok(())
+     }
+ 
++    pub(crate) fn entries(&self) -> &[(SettingId, u64)] {
++        &self.entries[..self.len]
++    }
++
+     pub fn get(&self, id: SettingId) -> Option<u64> {
+         for (entry_id, value) in self.entries.iter() {
+             if id == *entry_id {
+@@ -559,7 +563,7 @@
+         }
+     }
+ 
+-    pub(super) fn decode<T: Buf>(buf: &mut T) -> Result<Settings, SettingsError> {
++    pub(crate) fn decode<T: Buf>(buf: &mut T) -> Result<Settings, SettingsError> {
+         let mut settings = Settings::default();
+         while buf.has_remaining() {
+             if buf.remaining() < 2 {
+@@ -580,21 +584,14 @@
+                 return Err(SettingsError::InvalidSettingId(identifier.0));
+             }
+ 
+-            if identifier.is_supported() {
+-                //= https://www.rfc-editor.org/rfc/rfc9114#section-7.2.4.1
+-                //# Setting identifiers that were defined in [HTTP/2] where there is no
+-                //# corresponding HTTP/3 setting have also been reserved
+-                //# (Section 11.2.2).  These reserved settings MUST NOT be sent, and
+-                //# their receipt MUST be treated as a connection error of type
+-                //# H3_SETTINGS_ERROR.
+-                settings.insert(identifier, value)?;
+-            } else {
+-                //= https://www.rfc-editor.org/rfc/rfc9114#section-7.2.4.1
+-                //# Endpoints MUST NOT consider such settings to have
+-                //# any meaning upon receipt.
+-                #[cfg(feature = "tracing")]
+-                tracing::debug!("Unsupported setting: {:#x?}", identifier);
+-            }
++            // xray-rs patch: retain unknown settings (bounded by
++            // SETTINGS_LEN) so extensions such as the MASQUE
++            // datagram-draft-00 setting (0x276) can be inspected via
++            // `Settings::additional_setting`, mirroring quic-go's
++            // `Settings.Other`. Unknown identifiers still carry no
++            // meaning for this implementation itself (RFC 9114
++            // section 7.2.4.1).
++            settings.insert(identifier, value)?;
+         }
+         Ok(settings)
+     }
+@@ -758,6 +755,14 @@
+                     (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
+                 ],
+                 len: 4,
+             }),
+@@ -769,14 +774,22 @@
+                     (SettingId::MAX_HEADER_LIST_SIZE, 0xfad1),
+                     (SettingId::QPACK_MAX_TABLE_CAPACITY, 0xfad2),
+                     (SettingId::QPACK_MAX_BLOCKED_STREAMS, 0xfad3),
+-                    // check without the Grease setting because this is ignored
+-                    (SettingId(0), 0),
++                    // xray-rs patch: unknown (grease) settings are retained
++                    (SettingId(95), 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
++                    (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
+                     (SettingId::NONE, 0),
+                 ],
+-                len: 3,
++                len: 4,
+             }),
+         );
+     }
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/server/builder.rs b/src/server/builder.rs
+--- a/src/server/builder.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/server/builder.rs	2026-12-16 05:44:08.729503579 +0000
+@@ -122,6 +122,15 @@
+         self
+     }
+ 
++    /// Advertise an extension SETTINGS parameter without a dedicated
++    /// builder option (xray-rs patch, e.g. MASQUE datagram-draft-00
++    /// `0x276`). At most eight are sent; duplicates or reserved
++    /// identifiers fail connection setup.
++    pub fn additional_setting(&mut self, id: u64, value: u64) -> &mut Self {
++        self.config.settings.add_additional_setting(id, value);
++        self
++    }
++
+     /// Limits the maximum number of WebTransport sessions
+     pub fn max_webtransport_sessions(&mut self, value: u64) -> &mut Self {
+         self.config.settings.max_webtransport_sessions = value;
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/server/connection.rs b/src/server/connection.rs
+--- a/src/server/connection.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/server/connection.rs	2026-12-16 05:44:51.744987595 +0000
+@@ -119,6 +119,11 @@
+     C: quic::Connection<B>,
+     B: Buf,
+ {
++    /// The peer's HTTP/3 SETTINGS, once received (xray-rs patch).
++    pub fn peer_settings(&self) -> Option<crate::Settings> {
++        ConnectionState::peer_settings(self)
++    }
++
+     /// Accept an incoming request.
+     ///
+     /// This method returns a [`RequestResolver`] which can be used to read the request and send the response.
+diff -ruN '--exclude=XRAY-PATCH.md' '--exclude=XRAY-PATCH.diff' a/src/shared_state.rs b/src/shared_state.rs
+--- a/src/shared_state.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/shared_state.rs	2026-12-16 05:44:08.728544192 +0000
+@@ -21,6 +21,8 @@
+     closing: AtomicBool,
+     /// Waker for the connection
+     waker: AtomicWaker,
++    /// xray-rs patch: waker for tasks waiting on the peer SETTINGS.
++    settings_waker: AtomicWaker,
+     ignored_frames: Mutex<Option<IgnoredFrames>>,
+ }
+ 
+@@ -31,6 +33,7 @@
+             connection_error: OnceLock::new(),
+             closing: AtomicBool::new(false),
+             waker: AtomicWaker::new(),
++            settings_waker: AtomicWaker::new(),
+             ignored_frames: Mutex::new(None),
+         }
+     }
+@@ -112,6 +115,7 @@
+     fn set_conn_error_and_wake<T: Into<ErrorOrigin>>(&self, error: T) -> ErrorOrigin {
+         let err = self.set_conn_error(error.into());
+         self.waker().wake();
++        self.shared_state().settings_waker.wake();
+         err
+     }
+ 
+@@ -143,6 +147,35 @@
+     /// Set the settings
+     fn set_settings(&self, settings: Settings) {
+         let _ = self.shared_state().settings.set(settings);
++        self.shared_state().settings_waker.wake();
++    }
++
++    /// xray-rs patch: the peer's SETTINGS, once received.
++    fn peer_settings(&self) -> Option<Settings> {
++        self.shared_state().settings.get().copied()
++    }
++
++    /// xray-rs patch: poll for the peer's SETTINGS; `Ready(None)` when
++    /// the connection errored or is closing before they arrived.
++    fn poll_peer_settings(
++        &self,
++        cx: &mut std::task::Context<'_>,
++    ) -> std::task::Poll<Option<Settings>> {
++        if let Some(settings) = self.peer_settings() {
++            return std::task::Poll::Ready(Some(settings));
++        }
++        if self.get_conn_error().is_some() || self.is_closing() {
++            return std::task::Poll::Ready(None);
++        }
++        self.shared_state().settings_waker.register(cx.waker());
++        // Re-check after registering to avoid a lost wakeup.
++        if let Some(settings) = self.peer_settings() {
++            return std::task::Poll::Ready(Some(settings));
++        }
++        if self.get_conn_error().is_some() || self.is_closing() {
++            return std::task::Poll::Ready(None);
++        }
++        std::task::Poll::Pending
+     }
+ 
+     /// Returns the waker for the connection

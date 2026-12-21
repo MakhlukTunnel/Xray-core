@@ -1,0 +1,11 @@
+{
+  "baseline": "/root/proyek/rust_proxy",
+  "sources": {
+    "src/slowdns/server/mod.rs": "db8d930a8dcc2d9e2079841680117588a431721dc82021c7da760e535c107dd5",
+    "src/slowdns/server/state.rs": "a0d7da04ef7a9c202430d93ec459f1fea662955203b6428d4d32fe41e32faae8",
+    "src/slowdns/server/output.rs": "f1eb6dd345a7dea547b1073b8f2a485221c78ada3cb75596634e823b923869b7",
+    "src/slowdns/server/session.rs": "8c20bf09437eaa0aa2aaca05f4b6b5401a9d69aec93e18989dd3e98ede3f891f",
+    "src/slowdns/transport/packet.rs": "cce250b5429cd46ae511450b134d8490bdd0f797699a160a8c65ce6648f88305"
+  },
+  "notes": "Protocol-neutral listener adaptation: DNS admission/output/lifecycle retain reference flow; SSH forwarding replaced by AcceptedStream. HashMap under standard Mutex replaces DashMap to avoid an additional dependency. Session window 1024 follows rust_proxy server; client session window remains 4096."
+}

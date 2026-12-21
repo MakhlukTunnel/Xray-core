@@ -42,10 +42,14 @@ impl Addons {
             let tag_wire = bytes[idx];
             idx += 1;
             let field_num = tag_wire >> 3;
-            if idx >= bytes.len() { break; }
+            if idx >= bytes.len() {
+                break;
+            }
             let len = bytes[idx] as usize;
             idx += 1;
-            if idx + len > bytes.len() { break; }
+            if idx + len > bytes.len() {
+                break;
+            }
             let data = &bytes[idx..idx + len];
             idx += len;
             match field_num {
@@ -86,9 +90,18 @@ impl RequestHeader {
         if !matches!(self.command, RequestCommand::Mux | RequestCommand::Rvs) {
             buf.extend_from_slice(&self.destination.port.to_be_bytes());
             match &self.destination.address {
-                Address::Ipv4(v4) => { buf.push(1); buf.extend_from_slice(&v4.octets()); }
-                Address::Domain(d) => { buf.extend_from_slice(&[2, d.len() as u8]); buf.extend_from_slice(d.as_bytes()); }
-                Address::Ipv6(v6) => { buf.push(3); buf.extend_from_slice(&v6.octets()); }
+                Address::Ipv4(v4) => {
+                    buf.push(1);
+                    buf.extend_from_slice(&v4.octets());
+                }
+                Address::Domain(d) => {
+                    buf.extend_from_slice(&[2, d.len() as u8]);
+                    buf.extend_from_slice(d.as_bytes());
+                }
+                Address::Ipv6(v6) => {
+                    buf.push(3);
+                    buf.extend_from_slice(&v6.octets());
+                }
             }
         }
         buf
@@ -102,7 +115,12 @@ impl RequestHeader {
     pub async fn decode<R: AsyncRead + Unpin>(reader: &mut R) -> Result<Self> {
         let mut head = [0u8; 18];
         reader.read_exact(&mut head).await?;
-        if head[0] != VLESS_VERSION { return Err(Error::Protocol(format!("Unsupported VLESS version: {}", head[0]))); }
+        if head[0] != VLESS_VERSION {
+            return Err(Error::Protocol(format!(
+                "Unsupported VLESS version: {}",
+                head[0]
+            )));
+        }
         let user_id = Uuid::from_bytes(head[1..17].try_into().unwrap());
         let addons = if head[17] > 0 {
             let mut addons_buf = vec![0u8; head[17] as usize];
@@ -130,14 +148,21 @@ impl RequestHeader {
                     let len = reader.read_u8().await? as usize;
                     let mut dom = vec![0u8; len];
                     reader.read_exact(&mut dom).await?;
-                    Address::Domain(String::from_utf8(dom).map_err(|e| Error::Protocol(format!("Invalid UTF-8 domain in VLESS header: {}", e)))?)
+                    Address::Domain(String::from_utf8(dom).map_err(|e| {
+                        Error::Protocol(format!("Invalid UTF-8 domain in VLESS header: {}", e))
+                    })?)
                 }
                 3 => {
                     let mut ip = [0u8; 16];
                     reader.read_exact(&mut ip).await?;
                     Address::Ipv6(std::net::Ipv6Addr::from(ip))
                 }
-                other => return Err(Error::Protocol(format!("Invalid VLESS address type: {}", other))),
+                other => {
+                    return Err(Error::Protocol(format!(
+                        "Invalid VLESS address type: {}",
+                        other
+                    )));
+                }
             };
             if command == RequestCommand::Udp {
                 Destination::udp(address, port)
@@ -145,7 +170,12 @@ impl RequestHeader {
                 Destination::tcp(address, port)
             }
         };
-        Ok(Self { user_id, command, destination, addons })
+        Ok(Self {
+            user_id,
+            command,
+            destination,
+            addons,
+        })
     }
 }
 
@@ -155,7 +185,11 @@ pub struct ResponseHeader {
 }
 
 impl ResponseHeader {
-    pub fn new() -> Self { Self { addons: Addons::default(), } }
+    pub fn new() -> Self {
+        Self {
+            addons: Addons::default(),
+        }
+    }
     pub async fn encode<W: AsyncWrite + Unpin>(&self, writer: &mut W) -> Result<()> {
         let mut buf = Vec::new();
         buf.push(VLESS_VERSION);
@@ -169,7 +203,10 @@ impl ResponseHeader {
     pub async fn decode<R: AsyncRead + Unpin>(reader: &mut R) -> Result<Self> {
         let version = reader.read_u8().await?;
         if version != VLESS_VERSION {
-            return Err(Error::Protocol(format!("Unsupported VLESS response version: {}", version)));
+            return Err(Error::Protocol(format!(
+                "Unsupported VLESS response version: {}",
+                version
+            )));
         }
         let addons_len = reader.read_u8().await? as usize;
         let addons = if addons_len > 0 {

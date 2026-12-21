@@ -168,8 +168,11 @@ mod tests {
         });
 
         let delay_conn = DelayDialConn::new(dial_fn, 2048);
-        let mut vless =
-            VlessStream::with_pending_header(Box::pin(delay_conn), false, b"\x00\xaa\xbb\xcc".to_vec());
+        let mut vless = VlessStream::with_pending_header(
+            Box::pin(delay_conn),
+            false,
+            b"\x00\xaa\xbb\xcc".to_vec(),
+        );
 
         let part1 = vec![0x11u8; 1360];
         vless.write_all(&part1).await.unwrap();
@@ -186,10 +189,9 @@ mod tests {
             assert_eq!(&out[..n], b"ECHO_OK");
         };
 
-        tokio::time::timeout(
-            std::time::Duration::from_secs(3),
-            async { tokio::join!(write_fut, read_fut) },
-        )
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            tokio::join!(write_fut, read_fut)
+        })
         .await
         .expect("DelayDialConn + VlessStream deadlocked!");
 

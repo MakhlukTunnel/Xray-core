@@ -1,7 +1,12 @@
 #[cfg(test)]
 mod tests {
     use crate::app::router::condition::Rule;
-    use crate::common::net::{Address, Destination, ProcessFinder};
+    #[cfg(any(
+        target_os = "windows",
+        all(target_os = "linux", not(target_os = "android"))
+    ))]
+    use crate::common::net::ProcessFinder;
+    use crate::common::net::{Address, Destination};
     use crate::common::protocol::SessionContext;
     use std::net::{Ipv4Addr, TcpListener, TcpStream};
 
@@ -14,6 +19,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "windows")]
     fn test_find_process_current_pid() {
         let cur_pid = std::process::id();
         #[cfg(target_os = "windows")]
@@ -27,6 +33,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "windows")]
     fn test_find_process_by_listening_tcp_socket() {
         let (_listener, client, _server) = make_established_pair();
         let local_addr = client.local_addr().expect("Failed to get local addr");
@@ -49,6 +56,28 @@ mod tests {
     }
 
     #[test]
+    #[cfg(all(target_os = "linux", not(target_os = "android")))]
+    fn test_linux_find_process_by_socket() {
+        let (_listener, client, _server) = make_established_pair();
+        let local = client.local_addr().unwrap();
+        let remote = client.peer_addr().unwrap();
+        let (pid, name, path) = crate::common::net::find_process::find_process(
+            "tcp",
+            &local.ip().to_string(),
+            local.port(),
+            &remote.ip().to_string(),
+            remote.port(),
+        )
+        .expect("Linux process lookup should find the client socket");
+        assert_eq!(pid, std::process::id());
+        assert!(!name.is_empty() && !path.is_empty(), "{name} {path}");
+        let info = ProcessFinder::find_process_by_socket(local, true)
+            .expect("search should succeed")
+            .expect("process info for local TCP socket");
+        assert_eq!(info.pid, std::process::id());
+    }
+
+    #[test]
     fn test_rule_matches_process_self() {
         let (_listener, client, _server) = make_established_pair();
         let local_addr = client.local_addr().expect("Failed to get local addr");
@@ -60,7 +89,10 @@ mod tests {
         let mut session = SessionContext::new("tun-in", dest);
         session.source = Some(local_addr);
 
-        #[cfg(target_os = "windows")]
+        #[cfg(any(
+            target_os = "windows",
+            all(target_os = "linux", not(target_os = "android"))
+        ))]
         {
             assert!(
                 rule.matches(&session),

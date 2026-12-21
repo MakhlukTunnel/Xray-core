@@ -6,11 +6,16 @@ pub struct Timestamp(pub i64);
 
 impl Timestamp {
     pub fn now() -> Self {
-        let sec = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+        let sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
         Timestamp(sec)
     }
     pub fn with_jitter(&self, delta: i64) -> Self {
-        if delta <= 0 { return *self; }
+        if delta <= 0 {
+            return *self;
+        }
         let r = roll((delta * 2) as usize) as i64 - delta;
         Timestamp(self.0 + r)
     }

@@ -1,23 +1,18 @@
-use super::client::XDnsClient;
-use super::server::XDnsServer;
+//! Port of Go `xdns/config.go`.
+
+use super::client::{XdnsClient, new_client};
+use super::config_pb::Config;
+use super::server::{XdnsServer, new_server};
 use crate::common::errors::Result;
-use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tokio::net::UdpSocket;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct XDnsConfig {
-    #[serde(default)]
-    pub domain: String,
-    #[serde(default)]
-    pub fake_ip: String,
-}
-
-impl XDnsConfig {
-    pub fn new(domain: impl Into<String>) -> Self {
-        Self {
-            domain: domain.into(),
-            fake_ip: String::new(),
-        }
+impl Config {
+    pub async fn wrap_packet_conn_client(&self) -> Result<Arc<XdnsClient>> {
+        new_client(self).await
     }
-    pub fn create_client(&self) -> Result<XDnsClient> { XDnsClient::from_config(self) }
-    pub fn create_server(&self) -> Result<XDnsServer> { XDnsServer::from_config(self) }
+
+    pub async fn wrap_packet_conn_server(&self, conn: Arc<UdpSocket>) -> Result<Arc<XdnsServer>> {
+        new_server(self, conn).await
+    }
 }

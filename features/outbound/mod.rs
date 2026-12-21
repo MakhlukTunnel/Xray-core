@@ -1,3 +1,6 @@
 pub mod outbound;
 
-pub use outbound::{HandlerSelector, OutboundHandler, OutboundManager, manager_type};
+pub use outbound::{
+    DispatchConnection, HandlerSelector, OutboundHandler, OutboundManager, SendThrough,
+    SendThroughHandler, manager_type,
+};

@@ -3,6 +3,27 @@ mod tests {
     use super::super::freedom::FreedomConfig;
 
     #[test]
+    fn firewall_runtime_configs_build_and_preserve_empty_precedence() {
+        for settings in [
+            serde_json::json!({"firewall":[{"action":"block"}]}),
+            serde_json::json!({"finalRules":[{"action":"allow"}]}),
+        ] {
+            let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
+                "outbounds":[{"protocol":"freedom","settings":settings}]
+            }))
+            .unwrap();
+            assert!(config.build().is_ok());
+        }
+        let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
+            "outbounds":[{"protocol":"freedom","settings":{"firewall":[],"finalRules":[{"action":"block"}]}}]
+        })).unwrap();
+        assert!(
+            config.build().is_ok(),
+            "explicit empty firewall supersedes finalRules"
+        );
+    }
+
+    #[test]
     fn test_freedom_json_parsing_comprehensive() {
         let json = r#"{
             "domainStrategy": "UseIP4",

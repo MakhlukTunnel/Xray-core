@@ -22,14 +22,23 @@ pub enum IpStackError {
     AcceptError,
 
     #[error("Send Error {0}")]
-    SendError(#[from] Box<tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>>),
+    SendError(
+        #[from]
+        Box<
+            tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>,
+        >,
+    ),
 
     #[error("Invalid MTU size: {0} (bytes). Minimum MTU is 1280 bytes.")]
     InvalidMtuSize(u16),
 }
 
-impl From<tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>> for IpStackError {
-    fn from(e: tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>) -> Self {
+impl From<tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>>
+    for IpStackError
+{
+    fn from(
+        e: tokio::sync::mpsc::error::SendError<crate::proxy::tun::ipstack::stream::IpStackStream>,
+    ) -> Self {
         IpStackError::SendError(Box::new(e))
     }
 }

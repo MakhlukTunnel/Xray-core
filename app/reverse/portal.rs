@@ -15,7 +15,9 @@ impl StaticMuxPicker {
     }
     pub fn pick_available(&self) -> Result<String> {
         let guard = self.workers.lock().unwrap();
-        if guard.is_empty() { return Err(Error::NotFound("no mux client worker available".into())); }
+        if guard.is_empty() {
+            return Err(Error::NotFound("no mux client worker available".into()));
+        }
         Ok(guard[0].clone())
     }
     pub fn add_worker(&self, tag: impl Into<String>) {
@@ -24,7 +26,9 @@ impl StaticMuxPicker {
     }
 }
 
-pub fn new_static_mux_picker() -> Result<StaticMuxPicker> { StaticMuxPicker::new() }
+pub fn new_static_mux_picker() -> Result<StaticMuxPicker> {
+    StaticMuxPicker::new()
+}
 
 pub struct ReversePortal {
     pub tag: String,
@@ -44,7 +48,10 @@ impl ReversePortal {
         }
     }
     pub async fn dispatch(&self, stream: BoxStream) -> Result<()> {
-        self.channel_tx.send(stream).await.map_err(|_| Error::Closed)
+        self.channel_tx
+            .send(stream)
+            .await
+            .map_err(|_| Error::Closed)
     }
     pub async fn pull_stream(&self) -> Option<BoxStream> {
         let mut rx = self.channel_rx.lock().await;

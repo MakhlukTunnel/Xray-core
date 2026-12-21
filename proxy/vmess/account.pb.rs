@@ -1,9 +1,16 @@
-use serde::{Deserialize, Serialize};
+//! Wire types for proxy/vmess/account.proto.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SecurityConfig {
+    #[prost(int32, tag = "1")]
+    pub r#type: i32,
+}
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Account {
+    #[prost(string, tag = "1")]
     pub id: String,
-    pub alter_id: u32,
-    pub security_settings: Option<String>,
-    pub authenticated_length: bool,
+    #[prost(message, optional, tag = "3")]
+    pub security_settings: Option<SecurityConfig>,
+    #[prost(string, tag = "4")]
+    pub tests_enabled: String,
 }

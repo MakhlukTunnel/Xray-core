@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Community support and questions
+    url: https://github.com/MakhlukTunnel/Xray-core/discussions
+    about: Please ask and answer questions there. The issue tracker is for issues with xray-rs itself.
+  - name: Upstream Xray-core
+    url: https://github.com/XTLS/Xray-core
+    about: Protocol design and upstream Go Xray-core behaviour belong upstream; report here only when xray-rs differs or breaks.

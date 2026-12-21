@@ -1,0 +1,61 @@
+{
+  "queue": [
+    8192,
+    16384,
+    24576,
+    24576
+  ],
+  "packets": [
+    8192,
+    8192,
+    8192
+  ],
+  "traffic": [
+    [
+      0,
+      0
+    ],
+    [
+      24576,
+      0
+    ],
+    [
+      24576,
+      8
+    ],
+    [
+      24576,
+      8
+    ]
+  ],
+  "clean": [
+    true,
+    true,
+    false
+  ],
+  "sweep": [
+    true,
+    true,
+    false
+  ],
+  "timer": [
+    false,
+    false,
+    true
+  ],
+  "reopen": {
+    "after_wrong": 1,
+    "rays": [
+      {
+        "email": "first",
+        "level": 7,
+        "port": 1111
+      },
+      {
+        "email": "first",
+        "level": 7,
+        "port": 1111
+      }
+    ]
+  }
+}

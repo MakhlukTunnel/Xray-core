@@ -1,10 +1,5 @@
-use super::shared::ApiClientConfig;
 use crate::main::commands::base::command::Command;
 
 pub fn cmd_stats_online_ip_list() -> Command {
-    Command::new("online-ip-list", "xray api online-ip-list [-s=server:port]", "List active IP addresses for user")
-    .with_run(|args| {
-        let client = ApiClientConfig::parse(args);
-        Ok(format!("online-ip-list request sent to {}", client.server))
-    })
+    super::cli::command("stats_online_ip_list")
 }

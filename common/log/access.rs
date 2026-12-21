@@ -26,7 +26,9 @@ impl AccessStatus {
 }
 
 impl fmt::Display for AccessStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{}", self.as_str()) }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.as_str())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -56,17 +58,29 @@ impl Message for AccessMessage {
     fn to_log_string(&self) -> String {
         use std::fmt::Write;
         let mut s = format!("from {} {} {}", self.from, self.status.as_str(), self.to);
-        if !self.detour.is_empty() { let _ = write!(s, " [{}]", self.detour); }
-        if !self.reason.is_empty() { let _ = write!(s, " {}", self.reason); }
-        if !self.email.is_empty() { let _ = write!(s, " email: {}", self.email); }
+        if !self.detour.is_empty() {
+            let _ = write!(s, " [{}]", self.detour);
+        }
+        if !self.reason.is_empty() {
+            let _ = write!(s, " {}", self.reason);
+        }
+        if !self.email.is_empty() {
+            let _ = write!(s, " email: {}", self.email);
+        }
         s
     }
-    fn as_any(&self) -> &dyn std::any::Any { self }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
-pub fn context_with_access_message(ctx: &Context, msg: Arc<AccessMessage>) { ctx.set("access_message", msg); }
+pub fn context_with_access_message(ctx: &Context, msg: Arc<AccessMessage>) {
+    ctx.set("access_message", msg);
+}
 
-pub fn access_message_from_context(ctx: &Context) -> Option<Arc<AccessMessage>> { ctx.get("access_message") }
+pub fn access_message_from_context(ctx: &Context) -> Option<Arc<AccessMessage>> {
+    ctx.get("access_message")
+}
 
 #[derive(Debug, Clone)]
 pub struct AccessLogMessage {
@@ -82,7 +96,13 @@ impl AccessLogMessage {
             Some(addr) => addr.to_string(),
             None => "-".to_string(),
         };
-        format!("{} {} {} [{}]", from_str, self.status.as_str(), self.to, self.reason)
+        format!(
+            "{} {} {} [{}]",
+            from_str,
+            self.status.as_str(),
+            self.to,
+            self.reason
+        )
     }
     pub fn to_access_message(&self) -> AccessMessage {
         AccessMessage {

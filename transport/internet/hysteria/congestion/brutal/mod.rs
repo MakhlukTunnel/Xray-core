@@ -1,2 +1,6 @@
 pub mod brutal;
-pub use brutal::BrutalSender;
+
+#[cfg(test)]
+mod brutal_test;
+
+pub use brutal::{BrutalConfig, BrutalSender};

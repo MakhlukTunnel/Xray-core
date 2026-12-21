@@ -1,36 +1,69 @@
 use super::nameserver::NameServer;
-use crate::common::errors::{Error, Result};
+use crate::common::{
+    errors::{Result, log_info},
+    log::{DnsLog, record},
+};
+use crate::features::dns::{DnsClient, IPOption, LocalDnsClient};
 use async_trait::async_trait;
-use hickory_resolver::TokioResolver;
-use std::net::IpAddr;
-use std::sync::OnceLock;
+use std::{net::IpAddr, time::Instant};
 
+#[derive(Default)]
 pub struct LocalNameServer {
-    resolver: OnceLock<Option<TokioResolver>>,
+    client: LocalDnsClient,
 }
 
 impl LocalNameServer {
-    pub fn new() -> Self { Self { resolver: OnceLock::new(), } }
-    fn hickory(&self) -> Option<&TokioResolver> {
-        self.resolver.get_or_init(|| TokioResolver::builder_tokio().ok().and_then(|b| b.build().ok())).as_ref()
+    pub fn new() -> Self {
+        log_info("DNS: created localhost client");
+        Self::default()
     }
-}
-
-impl Default for LocalNameServer {
-    fn default() -> Self { Self::new() }
 }
 
 #[async_trait]
 impl NameServer for LocalNameServer {
-    fn name(&self) -> &str { "local" }
-    fn is_disable_cache(&self) -> bool { true }
+    fn uses_system_resolver(&self) -> bool {
+        true
+    }
+    fn name(&self) -> &str {
+        "localhost"
+    }
+    fn is_disable_cache(&self) -> bool {
+        true
+    }
     async fn query_ip(&self, domain: &str) -> Result<Vec<IpAddr>> {
-        let clean = domain.trim_end_matches('.');
-        if let Some(r) = self.hickory() && let Ok(lookup) = r.lookup_ip(clean).await {
-            let ips: Vec<IpAddr> = lookup.iter().collect();
-            if !ips.is_empty() { return Ok(ips); }
+        self.query_ip_with_opt(domain, true, true)
+            .await
+            .map(|answer| answer.0)
+    }
+    async fn query_ip_with_opt(
+        &self,
+        domain: &str,
+        ipv4_enable: bool,
+        ipv6_enable: bool,
+    ) -> Result<(Vec<IpAddr>, u32)> {
+        let start = Instant::now();
+        let answer = self
+            .client
+            .lookup_ip_with_option(
+                domain,
+                IPOption {
+                    ipv4_enable,
+                    ipv6_enable,
+                    fake_enable: false,
+                },
+            )
+            .await?;
+        if !answer.0.is_empty() {
+            let ips: Vec<String> = answer.0.iter().map(ToString::to_string).collect();
+            log_info(format!(
+                "Localhost got answer: {domain} -> [{}]",
+                ips.join(" ")
+            ));
         }
-        let ips: Vec<IpAddr> = tokio::net::lookup_host(format!("{}:53", clean)).await.map_err(Error::Io)?.map(|a| a.ip()).collect();
-        if ips.is_empty() { Err(Error::NotFound(format!("Domain '{}' not resolved locally", clean))) } else { Ok(ips) }
+        let mut log = DnsLog::new(self.name(), domain);
+        log.result = answer.0.clone();
+        log.elapsed = start.elapsed();
+        record(&log);
+        Ok(answer)
     }
 }

@@ -1,0 +1,204 @@
+name: Build and Release
+
+# Rust counterpart of upstream release.yml. Upstream cross-compiles Go for
+# a long OS/arch list from one runner; Rust needs a linker (and C compiler,
+# for ring and the vendored Lua) per target, so the matrix below is the
+# set that can be built honestly with rustup targets plus, where noted, a
+# GNU cross toolchain. Friendly archive names come from
+# .github/build/friendly-filenames.json, keyed by Rust target triple.
+#
+# Not in the matrix (no honest one-command build today): FreeBSD/OpenBSD,
+# Android, MIPS, LoongArch, s390x, ppc64, 32-bit Windows/Linux desktop.
+# Windows 7 has its own workflow file explaining why it is not built.
+
+"on":
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+          - target: armv7-unknown-linux-gnueabihf
+            os: ubuntu-latest
+            cross_cc: arm-linux-gnueabihf-gcc
+            apt_packages: gcc-arm-linux-gnueabihf
+          - target: riscv64gc-unknown-linux-gnu
+            os: ubuntu-latest
+            cross_cc: riscv64-linux-gnu-gcc
+            apt_packages: gcc-riscv64-linux-gnu
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            wintun_arch: amd64
+          - target: aarch64-pc-windows-msvc
+            os: windows-latest
+            wintun_arch: arm64
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+
+      - name: Resolve friendly asset name
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY="$(command -v python3 || command -v python)"
+          name="$("${PY}" -c 'import json,sys; print(json.load(open(".github/build/friendly-filenames.json"))[sys.argv[1]]["friendlyName"])' "${{ matrix.target }}")"
+          echo "Target: ${{ matrix.target }}, release name: ${name}"
+          echo "ASSET_NAME=${name}" >> "${GITHUB_ENV}"
+
+      - name: Install Rust (stable, edition 2024 needs >= 1.85)
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add "${{ matrix.target }}"
+          rustc --version
+
+      - name: Install cross toolchain
+        if: matrix.cross_cc
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.apt_packages }}
+          target_env="$(echo "${{ matrix.target }}" | tr 'a-z-' 'A-Z_')"
+          target_cc="$(echo "${{ matrix.target }}" | tr '-' '_')"
+          echo "CARGO_TARGET_${target_env}_LINKER=${{ matrix.cross_cc }}" >> "${GITHUB_ENV}"
+          echo "CC_${target_cc}=${{ matrix.cross_cc }}" >> "${GITHUB_ENV}"
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build xray
+        shell: bash
+        run: |
+          set -euo pipefail
+          # -j 2: one large crate; higher parallelism has OOM-killed test
+          # builds on constrained machines. --locked pins the vendored
+          # patched crates under vendor/.
+          cargo build --release --locked --bin xray -j 2 --target "${{ matrix.target }}"
+          mkdir -p build_assets
+          if [ -f "target/${{ matrix.target }}/release/xray.exe" ]; then
+            cp "target/${{ matrix.target }}/release/xray.exe" build_assets/
+          else
+            cp "target/${{ matrix.target }}/release/xray" build_assets/
+          fi
+
+      - name: Restore geodat cache
+        uses: actions/cache/restore@v6
+        with:
+          path: resources
+          key: xray-geodat-
+          restore-keys: |
+            xray-geodat-
+
+      - name: Restore wintun cache
+        if: matrix.wintun_arch
+        uses: actions/cache/restore@v6
+        with:
+          path: resources
+          key: xray-wintun-
+          restore-keys: |
+            xray-wintun-
+
+      - name: Add additional assets into package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p resources
+          # Geodat: use the cache populated by scheduled-assets-update.yml;
+          # fall back to downloading the same upstream files directly so a
+          # release is never silently shipped without them.
+          for entry in "geoip/geoip-lite geoip" "geosite/geosite geosite"; do
+            set -- $entry
+            if [ ! -s "resources/$2.dat" ]; then
+              echo "resources/$2.dat missing from cache, downloading ..."
+              curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+                "https://raw.githubusercontent.com/XTLS/Xray-rules-dat/release/$1.dat" \
+                -o "resources/$2.dat"
+            fi
+            cp "resources/$2.dat" build_assets/
+          done
+          if [ -n "${{ matrix.wintun_arch }}" ]; then
+            cp .github/build/windows/* build_assets/
+            dll="resources/wintun/bin/${{ matrix.wintun_arch }}/wintun.dll"
+            if [ -s "${dll}" ]; then
+              cp "${dll}" build_assets/
+              cp resources/wintun/LICENSE.txt build_assets/LICENSE-Wintun
+            else
+              echo "::warning::wintun.dll (${{ matrix.wintun_arch }}) not in cache; Windows TUN will need wintun.dll supplied separately. Run scheduled-assets-update.yml first."
+            fi
+          fi
+          cp README.md build_assets/README.md
+          cp LICENSE build_assets/LICENSE
+          ls -la build_assets
+
+      - name: Upload files to artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Xray-${{ env.ASSET_NAME }}
+          path: |
+            ./build_assets/*
+
+      - name: Create ZIP archive and digests
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY="$(command -v python3 || command -v python)"
+          "${PY}" - <<'PY'
+          import hashlib, os, zipfile
+          name = os.environ["ASSET_NAME"]
+          archive = f"Xray-{name}.zip"
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for root, _dirs, files in os.walk("build_assets"):
+                  for f in sorted(files):
+                      path = os.path.join(root, f)
+                      info = zipfile.ZipInfo(os.path.relpath(path, "build_assets"),
+                                             date_time=(1980, 1, 1, 0, 0, 0))
+                      info.external_attr = 0o755 << 16
+                      with open(path, "rb") as fh:
+                          z.writestr(info, fh.read(), compress_type=zipfile.ZIP_DEFLATED)
+          data = open(archive, "rb").read()
+          with open(archive + ".dgst", "w") as out:
+              for method in ("md5", "sha1", "sha256", "sha512"):
+                  out.write(f"{method.upper()}({archive})= {hashlib.new(method, data).hexdigest()}\n")
+          print(archive, len(data), "bytes")
+          PY
+          ls -la "Xray-${ASSET_NAME}.zip"*
+
+      - name: Upload binaries to release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" \
+            "Xray-${ASSET_NAME}.zip" "Xray-${ASSET_NAME}.zip.dgst" --clobber

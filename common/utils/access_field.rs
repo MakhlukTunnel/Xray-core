@@ -12,24 +12,50 @@ pub struct DynamicFieldHolder {
 }
 
 impl DynamicFieldHolder {
-    pub fn new() -> Self { Self { fields: HashMap::new(), } }
+    pub fn new() -> Self {
+        Self {
+            fields: HashMap::new(),
+        }
+    }
     pub fn set_field<T: 'static + Send + Sync>(&mut self, name: &str, value: T) {
         self.fields.insert(name.to_string(), Box::new(value));
     }
     pub fn access_field<T: 'static>(&self, field_name: &str) -> &T {
-        let b = self.fields.get(field_name).unwrap_or_else(|| panic!("field '{}' not found", field_name));
-        b.downcast_ref::<T>().unwrap_or_else(|| panic!("field type mismatch for field '{}': expected {}", field_name, std::any::type_name::<T>()))
+        let b = self
+            .fields
+            .get(field_name)
+            .unwrap_or_else(|| panic!("field '{}' not found", field_name));
+        b.downcast_ref::<T>().unwrap_or_else(|| {
+            panic!(
+                "field type mismatch for field '{}': expected {}",
+                field_name,
+                std::any::type_name::<T>()
+            )
+        })
     }
     pub fn access_field_mut<T: 'static>(&mut self, field_name: &str) -> &mut T {
-        let b = self.fields.get_mut(field_name).unwrap_or_else(|| panic!("field '{}' not found", field_name));
-        b.downcast_mut::<T>().unwrap_or_else(|| panic!("field type mismatch for field '{}': expected {}", field_name, std::any::type_name::<T>()))
+        let b = self
+            .fields
+            .get_mut(field_name)
+            .unwrap_or_else(|| panic!("field '{}' not found", field_name));
+        b.downcast_mut::<T>().unwrap_or_else(|| {
+            panic!(
+                "field type mismatch for field '{}': expected {}",
+                field_name,
+                std::any::type_name::<T>()
+            )
+        })
     }
     pub fn try_access_field<T: 'static>(&self, field_name: &str) -> Option<&T> {
-        self.fields.get(field_name).and_then(|b| b.downcast_ref::<T>())
+        self.fields
+            .get(field_name)
+            .and_then(|b| b.downcast_ref::<T>())
     }
 }
 
-pub fn get_field_or_default<'a>(val: Option<&'a str>, default: &'a str) -> &'a str { val.unwrap_or(default) }
+pub fn get_field_or_default<'a>(val: Option<&'a str>, default: &'a str) -> &'a str {
+    val.unwrap_or(default)
+}
 
 #[cfg(test)]
 mod tests {

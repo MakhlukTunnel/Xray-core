@@ -1,7 +1,7 @@
-use std::sync::Arc;
-use tokio::sync::RwLock;
 use crate::common::net::Destination;
 use crate::common::protocol::user::MemoryUser;
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
 pub struct ServerSpec {
     dest: Destination,
@@ -15,7 +15,9 @@ impl ServerSpec {
             users: RwLock::new(Vec::new()),
         }
     }
-    pub fn destination(&self) -> &Destination { &self.dest }
+    pub fn destination(&self) -> &Destination {
+        &self.dest
+    }
     pub async fn add_user(&self, user: Arc<MemoryUser>) {
         let mut guard = self.users.write().await;
         guard.push(user);

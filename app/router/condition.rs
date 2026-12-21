@@ -1,4 +1,5 @@
 use crate::app::router::geo::GeoDatabase;
+use crate::common::errors::log_error;
 use crate::common::net::{Address, Network};
 use crate::common::protocol::SessionContext;
 use regex::Regex;
@@ -21,7 +22,9 @@ pub enum DomainMatcher {
 impl DomainMatcher {
     pub fn parse(s: &str) -> Self {
         let s = s.trim();
-        if let Some(pat) = s.strip_prefix("regexp:").or_else(|| s.strip_prefix("REGEXP:"))
+        if let Some(pat) = s
+            .strip_prefix("regexp:")
+            .or_else(|| s.strip_prefix("REGEXP:"))
             && let Ok(re) = Regex::new(pat)
         {
             return Self::Regex(re);
@@ -34,22 +37,33 @@ impl DomainMatcher {
             };
             Self::GeoSite(tag.to_string(), neg_outer ^ neg_inner)
         };
-        if let Some(r) = lower.strip_prefix("!geosite:") { return parse_geosite_tag(r, true); }
-        if let Some(r) = lower.strip_prefix("geosite:") { return parse_geosite_tag(r, false); }
+        if let Some(r) = lower.strip_prefix("!geosite:") {
+            return parse_geosite_tag(r, true);
+        }
+        if let Some(r) = lower.strip_prefix("geosite:") {
+            return parse_geosite_tag(r, false);
+        }
         if let Some(r) = lower.strip_prefix("ext:") {
             if let Some((_, t)) = r.rsplit_once(':').filter(|(_, t)| !t.is_empty()) {
                 return parse_geosite_tag(t, false);
             }
             return Self::Plain(lower);
         }
-        if let Some(r) = lower.strip_prefix("full:") { Self::Exact(r.trim_end_matches('.').to_string()) }
-        else if let Some(r) = lower.strip_prefix("domain:") { Self::Suffix(r.trim_end_matches('.').to_string()) }
-        else if let Some(r) = lower.strip_prefix("keyword:") { Self::Keyword(r.to_string()) }
-        else { Self::Plain(lower) }
+        if let Some(r) = lower.strip_prefix("full:") {
+            Self::Exact(r.trim_end_matches('.').to_string())
+        } else if let Some(r) = lower.strip_prefix("domain:") {
+            Self::Suffix(r.trim_end_matches('.').to_string())
+        } else if let Some(r) = lower.strip_prefix("keyword:") {
+            Self::Keyword(r.to_string())
+        } else {
+            Self::Plain(lower)
+        }
     }
     pub fn matches(&self, domain: &str) -> bool {
         let d_raw = domain.trim_end_matches('.');
-        if let DomainMatcher::Regex(re) = self { return re.is_match(d_raw); }
+        if let DomainMatcher::Regex(re) = self {
+            return re.is_match(d_raw);
+        }
         let d = d_raw.to_lowercase();
         match self {
             DomainMatcher::Exact(pattern) => d == *pattern,
@@ -59,9 +73,13 @@ impl DomainMatcher {
                         && d.ends_with(pattern.as_str())
                         && d.as_bytes()[d.len() - pattern.len() - 1] == b'.')
             }
-            DomainMatcher::Keyword(pattern) | DomainMatcher::Plain(pattern) => d.contains(pattern.as_str()),
+            DomainMatcher::Keyword(pattern) | DomainMatcher::Plain(pattern) => {
+                d.contains(pattern.as_str())
+            }
             DomainMatcher::Regex(re) => re.is_match(&d),
-            DomainMatcher::GeoSite(group, invert) => GLOBAL_GEO_DB.match_geosite(group, &d) ^ invert,
+            DomainMatcher::GeoSite(group, invert) => {
+                GLOBAL_GEO_DB.match_geosite(group, &d) ^ invert
+            }
         }
     }
 }
@@ -85,18 +103,39 @@ impl IpMatcher {
                 None => (false, raw),
             };
             let inv = neg_outer ^ neg_inner;
-            if tag == "private" { Self::Private(inv) } else { Self::GeoIp(tag.to_string(), inv) }
+            if tag == "private" {
+                Self::Private(inv)
+            } else {
+                Self::GeoIp(tag.to_string(), inv)
+            }
         };
-        if let Some(rest) = lower.strip_prefix("!geoip:") { return Some(geo(rest, true)); }
-        if let Some(rest) = lower.strip_prefix("geoip:") { return Some(geo(rest, false)); }
-        if let Some(rest) = lower.strip_prefix("ext:") {
-            return rest.rsplit_once(':').filter(|(_, t)| !t.is_empty()).map(|(_, t)| geo(t, false));
+        if let Some(rest) = lower.strip_prefix("!geoip:") {
+            return Some(geo(rest, true));
         }
-        if lower == "private" { return Some(Self::Private(false)); }
-        if lower == "!private" { return Some(Self::Private(true)); }
-        if let Some((ip_part, mask_part)) = s.split_once('/') && let Ok(mask) = mask_part.parse::<u8>() {
-            if let Ok(v4) = Ipv4Addr::from_str(ip_part) { return Some(Self::CidrV4(v4, mask)); }
-            if let Ok(v6) = Ipv6Addr::from_str(ip_part) { return Some(Self::CidrV6(v6, mask)); }
+        if let Some(rest) = lower.strip_prefix("geoip:") {
+            return Some(geo(rest, false));
+        }
+        if let Some(rest) = lower.strip_prefix("ext:") {
+            return rest
+                .rsplit_once(':')
+                .filter(|(_, t)| !t.is_empty())
+                .map(|(_, t)| geo(t, false));
+        }
+        if lower == "private" {
+            return Some(Self::Private(false));
+        }
+        if lower == "!private" {
+            return Some(Self::Private(true));
+        }
+        if let Some((ip_part, mask_part)) = s.split_once('/')
+            && let Ok(mask) = mask_part.parse::<u8>()
+        {
+            if let Ok(v4) = Ipv4Addr::from_str(ip_part) {
+                return Some(Self::CidrV4(v4, mask));
+            }
+            if let Ok(v6) = Ipv6Addr::from_str(ip_part) {
+                return Some(Self::CidrV6(v6, mask));
+            }
         }
         IpAddr::from_str(s).ok().map(Self::Exact)
     }
@@ -106,14 +145,22 @@ impl IpMatcher {
             IpMatcher::Private(invert) => {
                 let hit = match ip {
                     IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
-                    IpAddr::V6(v6) => v6.is_loopback() || v6.is_unicast_link_local() || (v6.segments()[0] & 0xfe00) == 0xfc00,
+                    IpAddr::V6(v6) => {
+                        v6.is_loopback()
+                            || v6.is_unicast_link_local()
+                            || (v6.segments()[0] & 0xfe00) == 0xfc00
+                    }
                 };
                 hit ^ invert
             }
             IpMatcher::CidrV4(net, mask) => {
                 if let IpAddr::V4(v4) = ip {
-                    if *mask == 0 { return true; }
-                    if *mask > 32 { return false; }
+                    if *mask == 0 {
+                        return true;
+                    }
+                    if *mask > 32 {
+                        return false;
+                    }
                     let net_u32 = u32::from_be_bytes(net.octets());
                     let ip_u32 = u32::from_be_bytes(v4.octets());
                     let mask_u32 = !0u32 << (32 - mask);
@@ -124,8 +171,12 @@ impl IpMatcher {
             }
             IpMatcher::CidrV6(net, mask) => {
                 if let IpAddr::V6(v6) = ip {
-                    if *mask == 0 { return true; }
-                    if *mask > 128 { return false; }
+                    if *mask == 0 {
+                        return true;
+                    }
+                    if *mask > 128 {
+                        return false;
+                    }
                     let net_u128 = u128::from_be_bytes(net.octets());
                     let ip_u128 = u128::from_be_bytes(v6.octets());
                     let mask_u128 = !0u128 << (128 - mask);
@@ -140,16 +191,24 @@ impl IpMatcher {
 }
 
 fn current_goos() -> &'static str {
-    if cfg!(target_os = "windows") { "windows" }
-    else if cfg!(target_os = "android") { "android" }
-    else if cfg!(target_os = "macos") { "darwin" }
-    else if cfg!(target_os = "freebsd") { "freebsd" }
-    else { "linux" }
+    if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "android") {
+        "android"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else if cfg!(target_os = "freebsd") {
+        "freebsd"
+    } else {
+        "linux"
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct Rule {
+    pub compiled: Option<super::config::CompiledCondition>,
     pub tag: String,
+    pub rule_tag: String,
     pub balancer_tag: Option<String>,
     pub inbound_tags: Vec<String>,
     pub domain_matchers: Vec<DomainMatcher>,
@@ -169,10 +228,23 @@ pub struct Rule {
 impl Rule {
     pub fn new(tag: impl Into<String>) -> Self {
         Self {
-            tag: tag.into(), balancer_tag: None, inbound_tags: Vec::new(), domain_matchers: Vec::new(),
-            ip_matchers: Vec::new(), source_ip_matchers: Vec::new(), ports: Vec::new(), port_ranges: Vec::new(),
-            source_ports: Vec::new(), source_port_ranges: Vec::new(), network: None, protocols: Vec::new(),
-            user_emails: Vec::new(), process: Vec::new(), local_os: Vec::new(),
+            compiled: None,
+            tag: tag.into(),
+            rule_tag: String::new(),
+            balancer_tag: None,
+            inbound_tags: Vec::new(),
+            domain_matchers: Vec::new(),
+            ip_matchers: Vec::new(),
+            source_ip_matchers: Vec::new(),
+            ports: Vec::new(),
+            port_ranges: Vec::new(),
+            source_ports: Vec::new(),
+            source_port_ranges: Vec::new(),
+            network: None,
+            protocols: Vec::new(),
+            user_emails: Vec::new(),
+            process: Vec::new(),
+            local_os: Vec::new(),
         }
     }
     pub fn with_balancer(balancer_tag: impl Into<String>) -> Self {
@@ -194,14 +266,21 @@ impl Rule {
     }
     pub fn matches_protocol(&self, proto: &str) -> bool {
         let p_low = proto.to_ascii_lowercase();
-        self.protocols.iter().any(|rp| p_low.starts_with(&rp.to_ascii_lowercase()))
+        self.protocols
+            .iter()
+            .any(|rp| p_low.starts_with(&rp.to_ascii_lowercase()))
     }
     pub fn matches_local_os(&self) -> bool {
         let os = current_goos();
         self.local_os.is_empty() || self.local_os.iter().any(|n| n.eq_ignore_ascii_case(os))
     }
-    pub fn matches_process_info(&self, info: Option<&crate::common::net::find_process::ProcessInfo>) -> bool {
-        if self.process.is_empty() { return true; }
+    pub fn matches_process_info(
+        &self,
+        info: Option<&crate::common::net::find_process::ProcessInfo>,
+    ) -> bool {
+        if self.process.is_empty() {
+            return true;
+        }
         let Some(info) = info else { return false };
         let cur_pid = std::process::id();
         self.process.iter().any(|p| {
@@ -211,7 +290,9 @@ impl Rule {
             } else if p == "xray/" {
                 info.pid == cur_pid || info.name.eq_ignore_ascii_case("xray")
             } else if p.ends_with('/') {
-                info.path.to_ascii_lowercase().starts_with(&p.to_ascii_lowercase())
+                info.path
+                    .to_ascii_lowercase()
+                    .starts_with(&p.to_ascii_lowercase())
             } else if p.contains('/') {
                 info.path.eq_ignore_ascii_case(&p)
             } else {
@@ -220,10 +301,16 @@ impl Rule {
         })
     }
     pub fn matches_process(&self, src: Option<std::net::SocketAddr>, is_tcp: bool) -> bool {
-        if self.process.is_empty() { return true; }
+        if self.process.is_empty() {
+            return true;
+        }
         let Some(src) = src else { return false };
-        let Ok(info) = crate::common::net::ProcessFinder::find_process_by_socket(src, is_tcp) else {
-            return false;
+        let info = match crate::common::net::ProcessFinder::find_process_by_socket(src, is_tcp) {
+            Ok(info) => info,
+            Err(error) => {
+                log_error(format!("Unables to find local process name: {error}"));
+                return false;
+            }
         };
         self.matches_process_info(info.as_ref())
     }
@@ -240,70 +327,145 @@ impl Rule {
         resolved_ips: &[IpAddr],
         proc_cache: &mut Option<Option<crate::common::net::find_process::ProcessInfo>>,
     ) -> bool {
-        if !self.matches_local_os() { return false; }
-        if !self.inbound_tags.is_empty() && !self.inbound_tags.iter().any(|tag| tag == &session.inbound_tag)
-        { return false; }
-        if self.network.is_some_and(|net| net != session.destination.network) { return false; }
-        let target_port = session.route_target.as_ref().unwrap_or(&session.destination).port;
+        if let Some(condition) = &self.compiled {
+            return condition.matches(
+                &crate::features::routing::SessionRouteContext::new(session.clone()),
+                resolved_ips,
+            );
+        }
+        if !self.matches_local_os() {
+            return false;
+        }
+        if !self.inbound_tags.is_empty()
+            && !self
+                .inbound_tags
+                .iter()
+                .any(|tag| tag == &session.inbound_tag)
+        {
+            return false;
+        }
+        if self
+            .network
+            .is_some_and(|net| net != session.destination.network)
+        {
+            return false;
+        }
+        let target_port = session
+            .route_target
+            .as_ref()
+            .unwrap_or(&session.destination)
+            .port;
         if (!self.ports.is_empty() || !self.port_ranges.is_empty())
             && !self.ports.contains(&target_port)
-            && !self.port_ranges.iter().any(|&(s, e)| (s..=e).contains(&target_port))
-        { return false; }
+            && !self
+                .port_ranges
+                .iter()
+                .any(|&(s, e)| (s..=e).contains(&target_port))
+        {
+            return false;
+        }
         if !self.source_ports.is_empty() || !self.source_port_ranges.is_empty() {
             let sp = session.source.map(|s| s.port()).unwrap_or(0);
             if !self.source_ports.contains(&sp)
-                && !self.source_port_ranges.iter().any(|&(s, e)| (s..=e).contains(&sp))
-            { return false; }
+                && !self
+                    .source_port_ranges
+                    .iter()
+                    .any(|&(s, e)| (s..=e).contains(&sp))
+            {
+                return false;
+            }
         }
         if !self.source_ip_matchers.is_empty()
             && !session.source.is_some_and(|s| {
                 let ip = s.ip();
                 self.source_ip_matchers.iter().any(|m| m.matches(&ip))
             })
-        { return false; }
+        {
+            return false;
+        }
         if !self.protocols.is_empty()
-            && !session.sniffed_protocol.as_deref().is_some_and(|proto| self.matches_protocol(proto))
-        { return false; }
+            && !session
+                .sniffed_protocol
+                .as_deref()
+                .is_some_and(|proto| self.matches_protocol(proto))
+        {
+            return false;
+        }
         if !self.user_emails.is_empty()
-            && !session.user.as_ref().is_some_and(|u| self.matches_user(&u.email))
-        { return false; }
+            && !session
+                .user
+                .as_ref()
+                .is_some_and(|u| self.matches_user(&u.email))
+        {
+            return false;
+        }
         if !self.domain_matchers.is_empty() {
             let domain = session
                 .route_target
                 .as_ref()
-                .and_then(|d| match &d.address { Address::Domain(s) => Some(s.as_str()), _ => None })
+                .and_then(|d| match &d.address {
+                    Address::Domain(s) => Some(s.as_str()),
+                    _ => None,
+                })
                 .or(session.sniffed_domain.as_deref())
-                .or(match &session.destination.address { Address::Domain(s) => Some(s.as_str()), _ => None })
-                .or_else(|| session.original_destination.as_ref().and_then(|d| match &d.address { Address::Domain(s) => Some(s.as_str()), _ => None }));
+                .or(match &session.destination.address {
+                    Address::Domain(s) => Some(s.as_str()),
+                    _ => None,
+                })
+                .or_else(|| {
+                    session
+                        .original_destination
+                        .as_ref()
+                        .and_then(|d| match &d.address {
+                            Address::Domain(s) => Some(s.as_str()),
+                            _ => None,
+                        })
+                });
             if !domain.is_some_and(|d| self.domain_matchers.iter().any(|m| m.matches(d))) {
                 return false;
             }
         }
         if !self.ip_matchers.is_empty() {
             let mut ip_matched = [
-                session.route_target.as_ref().and_then(|d| d.address.as_ip()),
+                session
+                    .route_target
+                    .as_ref()
+                    .and_then(|d| d.address.as_ip()),
                 session.destination.address.as_ip(),
-                session.original_destination.as_ref().and_then(|d| d.address.as_ip()),
+                session
+                    .original_destination
+                    .as_ref()
+                    .and_then(|d| d.address.as_ip()),
             ]
             .into_iter()
             .flatten()
             .any(|ip| self.matches_destination_ip(&ip));
             if !ip_matched && !resolved_ips.is_empty() {
-                ip_matched = resolved_ips.iter().any(|ip| self.matches_destination_ip(ip));
+                ip_matched = resolved_ips
+                    .iter()
+                    .any(|ip| self.matches_destination_ip(ip));
             }
-            if !ip_matched { return false; }
+            if !ip_matched {
+                return false;
+            }
         }
         if !self.process.is_empty() {
             let info = proc_cache.get_or_insert_with(|| {
                 let src = session.source?;
-                crate::common::net::ProcessFinder::find_process_by_socket(
+                match crate::common::net::ProcessFinder::find_process_by_socket(
                     src,
                     session.destination.network == Network::Tcp,
-                )
-                .ok()
-                .flatten()
+                ) {
+                    Ok(info) => info,
+                    Err(error) => {
+                        log_error(format!("Unables to find local process name: {error}"));
+                        None
+                    }
+                }
             });
-            if !self.matches_process_info(info.as_ref()) { return false; }
+            if !self.matches_process_info(info.as_ref()) {
+                return false;
+            }
         }
         true
     }

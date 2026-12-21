@@ -20,7 +20,12 @@ pub struct RelayInbound {
 impl RelayInbound {
     pub fn new(method: impl Into<String>, key: impl Into<String>) -> Result<Self> {
         let method = method.into();
-        if !method.contains("aes") { return Err(Error::Unsupported(format!("unsupported relay method: {}", method))); }
+        if !method.contains("aes") {
+            return Err(Error::Unsupported(format!(
+                "unsupported relay method: {}",
+                method
+            )));
+        }
         Ok(Self {
             destinations: RwLock::new(Vec::new()),
             method,
@@ -31,13 +36,22 @@ impl RelayInbound {
         let mut destinations = self.destinations.write().unwrap();
         destinations.push(dest);
     }
-    pub fn destinations_count(&self) -> usize { self.destinations.read().unwrap().len() }
+    pub fn destinations_count(&self) -> usize {
+        self.destinations.read().unwrap().len()
+    }
     pub fn get_destination(&self, email: &str) -> Option<RelayDestination> {
         let destinations = self.destinations.read().unwrap();
-        destinations.iter().find(|d| d.email.eq_ignore_ascii_case(email)).cloned()
+        destinations
+            .iter()
+            .find(|d| d.email.eq_ignore_ascii_case(email))
+            .cloned()
     }
-    pub fn method(&self) -> &str { &self.method }
-    pub fn key(&self) -> &str { &self.key }
+    pub fn method(&self) -> &str {
+        &self.method
+    }
+    pub fn key(&self) -> &str {
+        &self.key
+    }
 }
 
 pub use RelayInbound as Shadowsocks2022RelayInbound;

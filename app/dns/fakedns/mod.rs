@@ -1,5 +1,7 @@
 pub mod fake;
 pub mod fakedns;
+#[path = "fakedns.pb.rs"]
+pub mod fakedns_pb;
 
 #[cfg(test)]
 pub mod fakedns_test;

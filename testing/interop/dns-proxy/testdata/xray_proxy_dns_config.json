@@ -1,0 +1,934 @@
+[
+  {
+    "input": {},
+    "wire": "1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "address": "8.8.8.8",
+      "port": 53,
+      "network": "TCP",
+      "userLevel": 7
+    },
+    "wire": "08071a0c080212060a04080808081835",
+    "error": ""
+  },
+  {
+    "input": {
+      "rewriteAddress": "[2001:db8::1]",
+      "rewritePort": 5353,
+      "rewriteNetwork": "udp"
+    },
+    "wire": "1a19080312120a1020010db800000000000000000000000118e929",
+    "error": ""
+  },
+  {
+    "input": {
+      "address": "::ffff:192.0.2.1",
+      "rewriteAddress": "ignored",
+      "port": 0,
+      "rewritePort": 55,
+      "network": "invalid",
+      "rewriteNetwork": "tcp"
+    },
+    "wire": "1a0a12060a04c00002011837",
+    "error": ""
+  },
+  {
+    "input": {
+      "rewriteNetwork": "unix",
+      "address": " dns.test "
+    },
+    "wire": "1a0e0804120a1208646e732e74657374",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": []
+    },
+    "wire": "1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "unknown"
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown action: unknown"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "return",
+          "rCode": 65536
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: rCode out of range: 65536"
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": null
+    },
+    "wire": "120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": []
+    },
+    "wire": "120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "120908021203011c412005120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: -1"
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: 65536"
+  },
+  {
+    "input": {
+      "nonIPQuery": "reject",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "120a0802120400ffff032005120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": null
+    },
+    "wire": "120608031202011c120208011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": []
+    },
+    "wire": "120608031202011c120208011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "120708011203011c41120608031202011c120208011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: -1"
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: 65536"
+  },
+  {
+    "input": {
+      "nonIPQuery": "drop",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "12080801120400ffff03120608031202011c120208011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": null
+    },
+    "wire": "120608031202011c12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": []
+    },
+    "wire": "120608031202011c12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "120708011203011c41120608031202011c12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: -1"
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: 65536"
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "12080801120400ffff03120608031202011c12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": null
+    },
+    "wire": "120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": []
+    },
+    "wire": "120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "120908021203011c412005120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: -1"
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: legacy blockTypes qType out of range: 65536"
+  },
+  {
+    "input": {
+      "nonIPQuery": "",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "120a0802120400ffff032005120608031202011c1204080220051a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": null
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": []
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "REJECT",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: REJECT"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": null
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": []
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": [
+        1,
+        28,
+        65
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": [
+        -1
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": [
+        65536
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "nonIPQuery": "bogus",
+      "blockTypes": [
+        0,
+        65535
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown nonIPQuery: bogus"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": null
+        }
+      ]
+    },
+    "wire": "12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 0
+        }
+      ]
+    },
+    "wire": "12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 1
+        }
+      ]
+    },
+    "wire": "12031201011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 65535
+        }
+      ]
+    },
+    "wire": "12051203ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 65536
+        }
+      ]
+    },
+    "wire": "120512038080041a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 2147483648
+        }
+      ]
+    },
+    "wire": "120c120a80808080f8ffffffff011a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": -1
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: -1 \u003e json: cannot unmarshal number -1 into Go value of type uint32"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": 1.5
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: 1.5 \u003e json: cannot unmarshal number 1.5 into Go value of type uint32"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": true
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: true \u003e json: cannot unmarshal bool into Go value of type uint32"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": []
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: [] \u003e json: cannot unmarshal array into Go value of type uint32"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": {}
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: {} \u003e json: cannot unmarshal object into Go value of type uint32"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": ""
+        }
+      ]
+    },
+    "wire": "12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "0"
+        }
+      ]
+    },
+    "wire": "12031201001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "1,28,65"
+        }
+      ]
+    },
+    "wire": "12051203011c411a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "1-3, 28"
+        }
+      ]
+    },
+    "wire": "120612040102031c1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "3-1"
+        }
+      ]
+    },
+    "wire": "12001a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "1-2-3"
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port range: 1-2-3 \u003e common/net: invalid port range: 2-3"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "65536"
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: 65536 \u003e common/net: invalid port range: 65536"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "01"
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: 01 \u003e invalid character '1' after top-level value"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "+1"
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: +1 \u003e invalid character '+' looking for beginning of value"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": "1, ,28"
+        }
+      ]
+    },
+    "wire": "12041202011c1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "DiReCt",
+          "qType": " 1 - 3 "
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port range: 1 - 3 \u003e common/net: invalid port range: 1 "
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": null,
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "1206080320ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "1206080320ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": "Example,full:Example.COM",
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "122608031a0b120912074578616d706c651a11120f0803120b4578616d706c652e434f4d20ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "domain:Example.com",
+            "regexp:^a.*$",
+            "keyword:Ab",
+            "dotless:",
+            "dotless:ab"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "125308031a11120f0802120b4578616d706c652e636f6d1a0b1209080112055e612e2a241a061204120241621a0d120b080112075e5b5e2e5d2a241a1412120801120e5e5b5e2e5d2a61625b5e2e5d2a2420ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "dotless:a.b"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: dotless:a.b \u003e common/geodata: substr in dotless rule should not contain a dot"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": 123,
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown format of a string list: 123"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            123
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: unknown format of a string list: [123]"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            null
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "120a08031a02120020ffff031a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "geosite:missing"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: geosite:missing \u003e common/geodata: failed to check code MISSING from geosite.dat \u003e EOF"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "ext:missing.dat:FOO"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: ext:missing.dat:FOO \u003e common/geodata: failed to open missing.dat \u003e stat \u003casset\u003e: no such file or directory"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "ext::FOO"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: ext::FOO \u003e common/geodata: empty file"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "ext:file:"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: ext:file: \u003e common/geodata: empty code"
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "hijack",
+          "domain": [
+            "ext:file:X@"
+          ],
+          "rCode": 65535
+        }
+      ]
+    },
+    "wire": "",
+    "error": "common/geodata: illegal domain rule: ext:file:X@ \u003e common/geodata: empty attr"
+  },
+  {
+    "input": {
+      "nonIPQuery": "skip",
+      "rules": []
+    },
+    "wire": "",
+    "error": "infra/conf: legacy nonIPQuery and blockTypes cannot be mixed with rules"
+  },
+  {
+    "input": {
+      "blockTypes": [],
+      "rules": []
+    },
+    "wire": "",
+    "error": "infra/conf: legacy nonIPQuery and blockTypes cannot be mixed with rules"
+  },
+  {
+    "input": {
+      "nonIPQuery": null,
+      "rules": []
+    },
+    "wire": "1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "address": null,
+      "port": null,
+      "network": null,
+      "rewriteNetwork": null,
+      "rewritePort": null,
+      "userLevel": null
+    },
+    "wire": "1a00",
+    "error": ""
+  },
+  {
+    "input": {
+      "rules": [
+        {
+          "action": "drop",
+          "qType": "65536",
+          "rCode": 65536
+        }
+      ]
+    },
+    "wire": "",
+    "error": "infra/conf: invalid port: 65536 \u003e common/net: invalid port range: 65536"
+  }
+]

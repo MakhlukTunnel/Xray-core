@@ -1,0 +1,410 @@
+[
+  {
+    "JSON": {},
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct"
+    },
+    "Rule": "CgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "ruleTag": "你好",
+      "balancerTag": "pool",
+      "inboundTag": "a,b",
+      "network": [
+        "tcp",
+        "UDP",
+        "unix",
+        "unknown"
+      ],
+      "attrs": {
+        "X-Token": "^secret$"
+      },
+      "localIP": [
+        "127.0.0.1"
+      ],
+      "localPort": 1080,
+      "vlessRoute": "1234-1235"
+    },
+    "Rule": "QgFhQgFiagQCAwQAehMKB1gtVG9rZW4SCF5zZWNyZXQkigEMEgoKCAoEfwAAARAgkgEICgYIuAgQuAiaAQbkvaDlpb2iAQgKBgjSCRDTCQoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": "full:EXAMPLE.COM.,domain:example.com"
+    },
+    "Rule": "EhISEAgDEgxFWEFNUExFLkNPTS4SERIPCAISC2V4YW1wbGUuY29tCgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "full:ignored"
+      ],
+      "domains": [
+        "full:selected"
+      ]
+    },
+    "Rule": "Eg4SDAgDEghzZWxlY3RlZAoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "full:ignored"
+      ],
+      "domains": []
+    },
+    "Rule": "CgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "dotless:",
+        "dotless:foo",
+        "REGEXP:literal",
+        "keyword:bar"
+      ]
+    },
+    "Rule": "Eg0SCwgBEgdeW14uXSokEhUSEwgBEg9eW14uXSpmb29bXi5dKiQSEhIQEg5SRUdFWFA6bGl0ZXJhbBIHEgUSA2JhcgoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "dotless:has.dot"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "regexp:["
+      ]
+    },
+    "Rule": "EgcSBQgBEgFbCgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext:routing-geosite.dat:test@ADS@CN"
+      ]
+    },
+    "Rule": "EiUKIwoTcm91dGluZy1nZW9zaXRlLmRhdBIEVEVTVBoGYWRzQGNuCgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext-domain:routing-geosite.dat:test"
+      ]
+    },
+    "Rule": "Eh0KGwoTcm91dGluZy1nZW9zaXRlLmRhdBIEVEVTVAoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext-site:routing-geosite.dat:test@ads"
+      ]
+    },
+    "Rule": "EiIKIAoTcm91dGluZy1nZW9zaXRlLmRhdBIEVEVTVBoDYWRzCgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext:routing-geosite.dat:test@"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext:routing-geosite.dat:test@@ads"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext:routing-geosite.dat:missing"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "domain": [
+        "ext:missing"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "sourceIP": [
+        "127.0.0.1"
+      ],
+      "source": [
+        "192.0.2.1"
+      ]
+    },
+    "Rule": "WgwSCgoICgR/AAABECAKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "sourceIP": [],
+      "source": [
+        "192.0.2.1"
+      ]
+    },
+    "Rule": "CgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "source": "!127.0.0.0/8",
+      "localIP": "::1,127.0.0.1"
+    },
+    "Rule": "Wg4SDAoICgR/AAAAEAgQAYoBGRIXChUKEAAAAAAAAAAAAAAAAAAAAAEQgAGKAQwSCgoICgR/AAABECAKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "ip": [
+        "invalid"
+      ]
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": 0
+    },
+    "Rule": "cgAKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": 65536
+    },
+    "Rule": "cgoKCAiAgAQQgIAECgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": 4294967295
+    },
+    "Rule": "cg4KDAj/////DxD/////DwoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": 4294967296
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "0"
+    },
+    "Rule": "cgIKAAoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "65536"
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "80-79"
+    },
+    "Rule": "cgYKBAhQEE8KBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "80, 81-90,,"
+    },
+    "Rule": "cgwKBAhQEFAKBAhREFoKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "01"
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": "+1"
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": " 80 - 90 "
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": ""
+    },
+    "Rule": "cgAKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": []
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": -1
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "port": 1.5
+    },
+    "Rule": null,
+    "Error": true
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "network": "tcp,udp",
+      "protocol": "http,tls",
+      "user": "a,b",
+      "process": "foo,bar",
+      "localOS": "linux,windows"
+    },
+    "Rule": "OgFhOgFiSgRodHRwSgN0bHNqAgIDqgEDZm9vqgEDYmFyugEFbGludXi6AQd3aW5kb3dzCgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "network": [
+        "tcp",
+        "udp"
+      ]
+    },
+    "Rule": "agICAwoGZGlyZWN0",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "network": " tcp"
+    },
+    "Rule": "agEACgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "webhook": {
+        "url": ""
+      }
+    },
+    "Rule": "CgZkaXJlY3Q=",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "webhook": {
+        "url": "http://example.test/",
+        "deduplication": 3,
+        "headers": {
+          "a": "b"
+        }
+      }
+    },
+    "Rule": "sgEgChRodHRwOi8vZXhhbXBsZS50ZXN0LxADGgYKAWESAWIKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "outboundTag": "direct",
+      "type": "unknown",
+      "sourcePort": "123",
+      "localPort": "1234",
+      "vlessRoute": 0
+    },
+    "Rule": "ggEGCgQIexB7kgEICgYI0gkQ0gmiAQAKBmRpcmVjdA==",
+    "Error": false
+  },
+  {
+    "JSON": {
+      "balancerTag": "pool",
+      "inboundTag": "socks"
+    },
+    "Rule": "QgVzb2Nrc2IEcG9vbA==",
+    "Error": false
+  }
+]

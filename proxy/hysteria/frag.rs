@@ -1,4 +1,16 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
+//! UDPMessage wire format, fragmentation and defragmentation,
+//! ported from Go `proxy/hysteria/protocol.go` (the Rust tree split
+//! this out of protocol.rs earlier; names follow Go).
+//!
+//! Format: Session ID (uint32 BE, written by the transport
+//! InterConn, not by Serialize — Go's Serialize leaves the first
+//! four bytes untouched), Packet ID (uint16 BE), Fragment ID,
+//! Fragment count, Address length (QUIC varint), Address, Data.
+
+use super::protocol::{MAX_MESSAGE_LENGTH, QuicVarint};
+use crate::common::errors::{Error, Result};
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UDPMessage {
     pub session_id: u32,
     pub packet_id: u16,
@@ -19,24 +31,107 @@ impl UDPMessage {
             data,
         }
     }
-    pub fn header_size(&self) -> usize { 8 + 2 + self.address.len() }
-    pub fn size(&self) -> usize { self.header_size() + self.data.len() }
+    /// Go `HeaderSize`.
+    pub fn header_size(&self) -> usize {
+        8 + QuicVarint::len(self.address.len() as u64) + self.address.len()
+    }
+    /// Go `Size`.
+    pub fn size(&self) -> usize {
+        self.header_size() + self.data.len()
+    }
+    /// Go `Serialize`: returns bytes written, or -1 (None here) when
+    /// the buffer is too small. Like Go it does not write the
+    /// session ID; the transport stamps it afterwards.
+    pub fn serialize_into(&self, buf: &mut [u8]) -> Option<usize> {
+        if buf.len() < self.size() {
+            return None;
+        }
+        buf[4..6].copy_from_slice(&self.packet_id.to_be_bytes());
+        buf[6] = self.frag_id;
+        buf[7] = self.frag_count;
+        let mut tail = Vec::with_capacity(QuicVarint::len(self.address.len() as u64));
+        QuicVarint::write(self.address.len() as u64, &mut tail);
+        let n = tail.len();
+        buf[8..8 + n].copy_from_slice(&tail);
+        buf[8 + n..8 + n + self.address.len()].copy_from_slice(self.address.as_bytes());
+        let data_at = 8 + n + self.address.len();
+        buf[data_at..data_at + self.data.len()].copy_from_slice(&self.data);
+        Some(data_at + self.data.len())
+    }
+    pub fn serialize(&self) -> Vec<u8> {
+        let mut buf = vec![0u8; self.size()];
+        self.serialize_into(&mut buf);
+        buf
+    }
 }
 
+/// Go `ParseUDPMessage`.
+pub fn parse_udp_message(msg: &[u8]) -> Result<UDPMessage> {
+    parse_udp_message_with_last(msg, "")
+}
+
+/// Go `parseUDPMessage`: `last_addr` is reused when equal so an
+/// unchanged address is not allocated again (observable only as
+/// allocation; the value is identical either way).
+pub fn parse_udp_message_with_last(msg: &[u8], last_addr: &str) -> Result<UDPMessage> {
+    if msg.len() < 8 {
+        return Err(Error::Io(std::io::Error::from(
+            std::io::ErrorKind::UnexpectedEof,
+        )));
+    }
+    let (addr_len, n) = QuicVarint::parse(&msg[8..])?;
+    if addr_len == 0 || addr_len > MAX_MESSAGE_LENGTH as u64 {
+        return Err(Error::Message("invalid address length".into()));
+    }
+    let bs = &msg[8 + n..];
+    if bs.len() <= addr_len as usize {
+        // Go expects at least one byte of data after the address.
+        return Err(Error::Message("invalid message length".into()));
+    }
+    let addr_bytes = &bs[..addr_len as usize];
+    let address = if addr_bytes == last_addr.as_bytes() {
+        last_addr.to_string()
+    } else {
+        String::from_utf8_lossy(addr_bytes).into_owned()
+    };
+    Ok(UDPMessage {
+        session_id: u32::from_be_bytes(msg[0..4].try_into().unwrap()),
+        packet_id: u16::from_be_bytes(msg[4..6].try_into().unwrap()),
+        frag_id: msg[6],
+        frag_count: msg[7],
+        address,
+        data: bs[addr_len as usize..].to_vec(),
+    })
+}
+
+/// Go `FragUDPMessage`. Returns an empty vec when the header alone
+/// does not fit (Go nil).
 pub fn frag_udp_message(m: &UDPMessage, max_size: usize) -> Vec<UDPMessage> {
-    let header_sz = m.header_size();
-    if m.size() <= max_size || max_size <= header_sz { return vec![m.clone()]; }
-    let max_payload = max_size - header_sz;
+    if m.size() <= max_size {
+        return vec![m.clone()];
+    }
+    let max_payload = max_size as isize - m.header_size() as isize;
+    if max_payload <= 0 {
+        return Vec::new();
+    }
+    let max_payload = max_payload as usize;
     let frag_count = m.data.len().div_ceil(max_payload) as u8;
-    m.data.chunks(max_payload).enumerate().map(|(i, chunk)| {
-        let mut frag = m.clone();
-        frag.frag_id = i as u8;
-        frag.frag_count = frag_count;
-        frag.data = chunk.to_vec();
-        frag
-    }).collect()
+    m.data
+        .chunks(max_payload)
+        .enumerate()
+        .map(|(i, chunk)| {
+            let mut frag = m.clone();
+            frag.frag_id = i as u8;
+            frag.frag_count = frag_count;
+            frag.data = chunk.to_vec();
+            frag
+        })
+        .collect()
 }
 
+/// Go `Defragger`: one packet ID at a time; a new packet discards
+/// previous state.
+#[derive(Default)]
 pub struct Defragger {
     pkt_id: u16,
     frags: Vec<Option<UDPMessage>>,
@@ -46,61 +141,45 @@ pub struct Defragger {
 
 impl Defragger {
     pub fn new() -> Self {
-        Self {
-            pkt_id: 0,
-            frags: Vec::new(),
-            count: 0,
-            size: 0,
-        }
+        Self::default()
     }
+    /// Go `Feed`.
     pub fn feed(&mut self, m: UDPMessage) -> Option<UDPMessage> {
-        if m.frag_count <= 1 { return Some(m); }
-        if m.frag_id >= m.frag_count { return None; }
+        if m.frag_count <= 1 {
+            return Some(m);
+        }
+        if m.frag_id >= m.frag_count {
+            return None;
+        }
         let fid = m.frag_id as usize;
         if m.packet_id != self.pkt_id || m.frag_count as usize != self.frags.len() {
             self.pkt_id = m.packet_id;
             self.frags = vec![None; m.frag_count as usize];
-            (self.size, self.count) = (m.data.len(), 1);
+            self.count = 1;
+            self.size = m.data.len();
             self.frags[fid] = Some(m);
             return None;
         }
         if self.frags[fid].is_none() {
             self.count += 1;
             self.size += m.data.len();
+            let complete = self.count as usize == self.frags.len();
             self.frags[fid] = Some(m);
-            if self.count as usize == self.frags.len() {
+            if complete {
+                // Go assembles into the completing fragment and
+                // keeps the state, so a retransmitted fragment of
+                // the same packet is ignored afterwards.
+                let mut assembled = self.frags[fid].clone().unwrap();
                 let mut data = Vec::with_capacity(self.size);
-                let first = self.frags[0].as_ref().unwrap();
-                let (address, session_id, packet_id) = (first.address.clone(), first.session_id, first.packet_id);
-                for f in self.frags.iter().flatten() { data.extend_from_slice(&f.data); }
-                self.frags.clear();
-                (self.count, self.size) = (0, 0);
-                return Some(UDPMessage { session_id, packet_id, frag_id: 0, frag_count: 1, address, data });
+                for frag in self.frags.iter().flatten() {
+                    data.extend_from_slice(&frag.data);
+                }
+                assembled.data = data;
+                assembled.frag_id = 0;
+                assembled.frag_count = 1;
+                return Some(assembled);
             }
         }
         None
-    }
-}
-
-impl Default for Defragger {
-    fn default() -> Self { Self::new() }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn test_hysteria_frag_and_defrag() {
-        let original_data = vec![0x42u8; 1000];
-        let msg = UDPMessage::new(1, 100, "1.2.3.4:53".into(), original_data.clone());
-        let frags = frag_udp_message(&msg, 300);
-        assert!(frags.len() > 1);
-        let mut defragger = Defragger::new();
-        let mut assembled = None;
-        for frag in frags { if let Some(res) = defragger.feed(frag) { assembled = Some(res); } }
-        assert!(assembled.is_some());
-        let final_msg = assembled.unwrap();
-        assert_eq!(final_msg.data, original_data);
-        assert_eq!(final_msg.packet_id, 100);
     }
 }

@@ -6,12 +6,12 @@ pub mod xor;
 #[cfg(test)]
 pub mod common_test;
 
-pub use client::VlessXorClient;
+pub use client::ClientInstance;
 pub use common::{
-    CommonConn, ENCRYPTION_VERSION, VlessAead, create_padding, decode_header, encode_header,
-    increase_nonce, parse_padding,
+    AeadConn, CommonConn, MAX_NONCE, create_padding, decode_header, decode_length, encode_header,
+    encode_length, has_aes_gcm_hardware_support, increase_nonce, parse_padding,
 };
-pub use server::VlessXorServer;
-pub use xor::xor_inplace;
+pub use server::ServerInstance;
+pub use xor::{CtrStream, XorState, new_ctr};
 #[cfg(test)]
 mod vless_encryption_test;

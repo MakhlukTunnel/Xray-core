@@ -1,14 +1,17 @@
 pub mod burst;
+#[cfg(not(feature = "client-only"))]
 pub mod command;
 #[path = "config.pb.rs"]
 pub mod config_pb;
 pub mod explain_errors;
 pub mod observatory;
-pub mod observer;
-#[cfg(test)]
-pub mod observatory_test;
 #[cfg(test)]
 mod observatory_burst_test;
+#[cfg(test)]
+pub mod observatory_test;
+pub mod observer;
+#[cfg(test)]
+mod observer_test;
 #[cfg(test)]
 mod scen_observatory_test;
 

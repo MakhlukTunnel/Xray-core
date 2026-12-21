@@ -5,7 +5,7 @@ pub mod help;
 pub mod root;
 
 pub use command::{Command, CommandFn};
-pub use env::get_env_var;
+pub use env::{command_name, get_env_var, set_command_name};
 pub use execute::execute_command;
 pub use help::generate_help_text;
 pub use root::create_root_command;
@@ -21,7 +21,8 @@ mod tests {
         assert!(help.contains("xray <command>"));
         let env_val = get_env_var("NON_EXISTENT_VAR_12345", "fallback");
         assert_eq!(env_val, "fallback");
-        let sub = Command::new("test", "xray test", "Test command").with_run(|_args| Ok("executed test".into()));
+        let sub = Command::new("test", "xray test", "Test command")
+            .with_run(|_args| Ok("executed test".into()));
         let cmd = root.with_subcommands(vec![sub]);
         let res = execute_command(&cmd, &["test"]).unwrap();
         assert_eq!(res, "executed test");

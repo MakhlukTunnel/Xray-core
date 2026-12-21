@@ -1,0 +1,137 @@
+name: Scheduled assets update
+
+# NOTE: This workflow is required by the release workflow, for preparing
+# packaging assets in a routine manner:
+#       - Geodat (geoip.dat / geosite.dat), consumed by the router/geodata
+#         code exactly as in upstream Xray-core, so the same upstream
+#         Xray-rules-dat source is used. No geodata URL is defined in the
+#         Rust code itself; assets are located via xray.location.asset.
+#       - Wintun (wintun.dll), loaded at runtime by the Windows TUN code
+#         (wintun-rs), so Windows packages ship the DLL next to xray.exe.
+# Assets are only stored in the Actions cache, never committed.
+
+"on":
+  workflow_dispatch:
+  schedule:
+    # Update assets every day (22:30 UTC)
+    - cron: "30 22 * * *"
+  push:
+    paths:
+      - ".github/workflows/scheduled-assets-update.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/scheduled-assets-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  geodat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore geodat cache
+        uses: actions/cache/restore@v6
+        with:
+          path: resources
+          key: xray-geodat-
+          restore-keys: |
+            xray-geodat-
+
+      - name: Update geodat
+        id: update
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p resources
+          changed=false
+          # "<path in Xray-rules-dat release branch> <local name>"
+          for entry in "geoip/geoip-lite geoip" "geosite/geosite geosite"; do
+            set -- $entry
+            remote="$1"
+            file="resources/$2.dat"
+            hash="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              "https://raw.githubusercontent.com/XTLS/Xray-rules-dat/release/${remote}.dat.sha256sum" \
+              | awk '{print $1}')"
+            if [ -s "${file}" ] && [ "$(sha256sum "${file}" | awk '{print $1}')" = "${hash}" ]; then
+              echo "${file} is up to date."
+              continue
+            fi
+            echo "Downloading ${remote}.dat ..."
+            curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+              "https://raw.githubusercontent.com/XTLS/Xray-rules-dat/release/${remote}.dat" \
+              -o "${file}"
+            actual="$(sha256sum "${file}" | awk '{print $1}')"
+            if [ "${actual}" != "${hash}" ]; then
+              echo "::error::SHA256 mismatch for ${file}: got ${actual}, want ${hash}"
+              exit 1
+            fi
+            changed=true
+          done
+          echo "changed=${changed}" >> "${GITHUB_OUTPUT}"
+
+      - name: Save geodat cache
+        uses: actions/cache/save@v6
+        if: steps.update.outputs.changed == 'true'
+        with:
+          path: resources
+          key: xray-geodat-${{ github.sha }}-${{ github.run_number }}
+
+  wintun:
+    runs-on: ubuntu-latest
+    env:
+      # Pinned upstream Wintun release, same pin as upstream Xray-core.
+      ASSETVER: 0.14.1
+      ASSETHASH: 07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51
+    steps:
+      - name: Restore wintun cache
+        uses: actions/cache/restore@v6
+        with:
+          path: resources
+          key: xray-wintun-
+          restore-keys: |
+            xray-wintun-
+
+      - name: Update wintun
+        id: update
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=false
+          for arch in amd64 x86 arm64; do
+            if [ ! -s "resources/wintun/bin/${arch}/wintun.dll" ]; then
+              echo "wintun.dll for ${arch} is missing."
+              missing=true
+            fi
+          done
+          if [ ! -s "resources/wintun/LICENSE.txt" ]; then
+            echo "LICENSE for Wintun is missing."
+            missing=true
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "push" ]; then
+            missing=true
+          fi
+          if [ "${missing}" != "true" ]; then
+            echo "Wintun assets are up to date."
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          mkdir -p resources
+          echo "Downloading wintun-${ASSETVER}.zip ..."
+          curl -fsSL "https://www.wintun.net/builds/wintun-${ASSETVER}.zip" -o wintun.zip
+          actual="$(sha256sum wintun.zip | awk '{print $1}')"
+          if [ "${actual}" != "${ASSETHASH}" ]; then
+            echo "::error::SHA256 mismatch for wintun.zip: got ${actual}, want ${ASSETHASH}"
+            exit 1
+          fi
+          unzip -o wintun.zip -d resources/
+          rm wintun.zip
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Save wintun cache
+        uses: actions/cache/save@v6
+        if: steps.update.outputs.changed == 'true'
+        with:
+          path: resources
+          key: xray-wintun-${{ github.sha }}-${{ github.run_number }}

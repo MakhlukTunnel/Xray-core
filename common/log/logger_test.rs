@@ -43,5 +43,54 @@ mod tests {
             "Expect log text contains 'Test Log', but actually: {}",
             content
         );
+        // Go log.Ldate|Ltime|Lmicroseconds prefix + [Severity] content.
+        let line = content.trim_end();
+        let bytes = line.as_bytes();
+        assert_eq!(bytes.len() > 27, true, "line: {line}");
+        assert_eq!(&line[4..5], "/");
+        assert_eq!(&line[7..8], "/");
+        assert_eq!(&line[10..11], " ");
+        assert_eq!(&line[13..14], ":");
+        assert_eq!(&line[16..17], ":");
+        assert_eq!(&line[19..20], ".");
+        assert_eq!(&line[26..], " [Info] Test Log");
+    }
+
+    #[test]
+    fn test_go_duration_format() {
+        use crate::common::log::dns::go_duration;
+        assert_eq!(go_duration(Duration::ZERO), "0s");
+        assert_eq!(go_duration(Duration::from_nanos(500)), "500ns");
+        assert_eq!(go_duration(Duration::from_micros(500)), "500µs");
+        assert_eq!(go_duration(Duration::from_micros(1500)), "1.5ms");
+        assert_eq!(go_duration(Duration::from_millis(23)), "23ms");
+        assert_eq!(go_duration(Duration::from_millis(1200)), "1.2s");
+        assert_eq!(go_duration(Duration::from_secs(90)), "1m30s");
+        assert_eq!(go_duration(Duration::from_secs(3661)), "1h1m1s");
+    }
+
+    #[test]
+    fn test_mask_addresses_go_format() {
+        use crate::app::log::mask_addresses;
+        assert_eq!(
+            mask_addresses("from tcp:127.0.0.1:1234 accepted tcp:8.8.8.8:53", 16, 32),
+            "from tcp:127.0.*.*:1234 accepted tcp:8.8.*.*:53"
+        );
+        assert_eq!(
+            mask_addresses("from 127.0.0.1 accepted", 0, 0),
+            "from [Masked IPv4] accepted"
+        );
+        assert_eq!(
+            mask_addresses("from [2001:db8:1:2::1]:443 accepted", 32, 32),
+            "from [2001:db8::/32]:443 accepted"
+        );
+        assert_eq!(
+            mask_addresses("from [2001:db8::1]:443 accepted", 32, 0),
+            "from [Masked IPv6]:443 accepted"
+        );
+        assert_eq!(
+            mask_addresses("tcp:localhost:443", 16, 32),
+            "tcp:localhost:443"
+        );
     }
 }

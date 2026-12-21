@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package xray.proxy.ssh;
+
+message Client {
+  string username = 1;
+  optional string password = 2;
+  optional string public_key = 3;
+}
+
+message InboundConfig {
+  reserved 1, 2;
+  reserved "host_key", "host_key_passphrase";
+  repeated Client clients = 3;
+  optional uint32 max_channels = 4;
+  optional uint32 authentication_timeout = 5;
+  optional uint32 idle_timeout = 6;
+  optional string banner = 7;
+}
+
+message OutboundConfig {
+  string address = 1;
+  optional uint32 port = 2;
+  string username = 3;
+  optional string password = 4;
+  optional string private_key = 5;
+  optional string private_key_passphrase = 6;
+  optional string host_key = 7;
+  optional uint32 connect_timeout = 8;
+  optional uint32 keep_alive = 9;
+  optional bool compression = 10;
+  optional string udp_gateway_host = 11;
+  repeated uint32 udp_gateway_ports = 12;
+  optional bool udp_enabled = 13;
+  optional bool dns_over_tcp = 14;
+}

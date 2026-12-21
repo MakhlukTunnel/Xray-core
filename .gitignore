@@ -1,5 +1,4 @@
 /target
-debug_panel/dioxus_app/target/
 **/*.rs.bk
 *.log
 *.exe
@@ -8,4 +7,26 @@ debug_panel/dioxus_app/target/
 *.swp
 .DS_Store
 config.json
+!testing/interop/dns/testdata/config.json
 1/
+
+# Android FFI + mtapp adaptation: local/VPS only, not published
+# to the GitHub repo (user decision 2026-12-19).
+/ffi/
+/platform/
+# Local working artifacts
+/streamSettings.into
+/vless.json
+/vless.json.bak
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+.private-signing/
+local.properties
+
+__pycache__/
+*.pyc
+
+/md/tracked.patch

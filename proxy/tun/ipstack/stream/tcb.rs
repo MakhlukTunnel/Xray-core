@@ -13,6 +13,7 @@ pub(super) const MAX_RETRANSMIT_COUNT: usize = 3;
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub(crate) enum TcpState {
     Listen,
+    SynSent,
     SynReceived,
     Established,
     FinWait1,
@@ -55,7 +56,7 @@ pub(crate) struct Tcb {
 }
 
 impl Tcb {
-    pub(super) fn new(
+    pub(crate) fn new(
         ack: SeqNum,
         mtu: u16,
         max_unacked_bytes: u32,
@@ -89,10 +90,17 @@ impl Tcb {
         }
     }
 
-    pub fn calculate_payload_max_len(&self, ip_header_size: usize, tcp_header_size: usize) -> usize {
+    pub fn calculate_payload_max_len(
+        &self,
+        ip_header_size: usize,
+        tcp_header_size: usize,
+    ) -> usize {
         let send_window = self.get_send_window() as usize;
         let mtu = self.get_mtu() as usize;
-        std::cmp::min(send_window, mtu.saturating_sub(ip_header_size + tcp_header_size))
+        std::cmp::min(
+            send_window,
+            mtu.saturating_sub(ip_header_size + tcp_header_size),
+        )
     }
 
     pub fn update_duplicate_ack_count(&mut self, rcvd_ack: SeqNum) {
@@ -154,7 +162,9 @@ impl Tcb {
             || (self.last_advertised_window < half && cur >= half)
     }
     pub(super) fn get_available_read_buffer_size(&self) -> usize {
-        let used = self.get_unordered_packets_total_len().saturating_add(self.queued_read_bytes);
+        let used = self
+            .get_unordered_packets_total_len()
+            .saturating_add(self.queued_read_bytes);
         self.read_buffer_size.saturating_sub(used)
     }
     #[inline]
@@ -203,6 +213,9 @@ impl Tcb {
     pub(super) fn increase_ack(&mut self) {
         self.ack += 1;
     }
+    pub(super) fn set_ack(&mut self, ack: SeqNum) {
+        self.ack = ack;
+    }
     pub(super) fn get_ack(&self) -> SeqNum {
         self.ack
     }
@@ -225,7 +238,9 @@ impl Tcb {
         self.send_window
     }
     pub(super) fn get_recv_window(&self) -> u16 {
-        self.get_available_read_buffer_size().try_into().unwrap_or(u16::MAX)
+        self.get_available_read_buffer_size()
+            .try_into()
+            .unwrap_or(u16::MAX)
     }
 
     pub(super) fn check_pkt_type(&self, tcp_header: &TcpHeader, payload: &[u8]) -> PacketType {
@@ -243,7 +258,10 @@ impl Tcb {
                         PacketType::KeepAlive
                     } else if !payload.is_empty() {
                         PacketType::NewPacket
-                    } else if self.get_send_window() == rcvd_window && self.seq != rcvd_ack && self.is_duplicate_ack_count_exceeded() {
+                    } else if self.get_send_window() == rcvd_window
+                        && self.seq != rcvd_ack
+                        && self.is_duplicate_ack_count_exceeded()
+                    {
                         PacketType::RetransmissionRequest
                     } else {
                         PacketType::WindowUpdate
@@ -265,10 +283,14 @@ impl Tcb {
 
     pub(super) fn add_inflight_packet(&mut self, buf: Vec<u8>) -> std::io::Result<()> {
         if buf.is_empty() {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "Empty payload"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Empty payload",
+            ));
         }
         let buf_len = buf.len() as u32;
-        self.inflight_packets.insert(self.seq, InflightPacket::new(self.seq, buf, self.rto));
+        self.inflight_packets
+            .insert(self.seq, InflightPacket::new(self.seq, buf, self.rto));
         self.seq += buf_len;
         Ok(())
     }
@@ -297,7 +319,8 @@ impl Tcb {
                 self.inflight_packets.insert(ack, inflight_packet);
             }
         }
-        self.inflight_packets.retain(|_, p| ack < p.seq + p.payload.len() as u32);
+        self.inflight_packets
+            .retain(|_, p| ack < p.seq + p.payload.len() as u32);
     }
 
     pub(crate) fn find_inflight_packet(&self, seq: SeqNum) -> Option<&InflightPacket> {
@@ -310,7 +333,10 @@ impl Tcb {
 
         self.inflight_packets.retain(|_, packet| {
             if packet.retransmit_count >= self.max_retransmit_count {
-                log::warn!("Packet with seq {:?} reached max retransmit count, dropping packet", packet.seq);
+                log::warn!(
+                    "Packet with seq {:?} reached max retransmit count, dropping packet",
+                    packet.seq
+                );
                 return false;
             }
             if packet.is_timed_out() {
@@ -325,7 +351,10 @@ impl Tcb {
     }
 
     pub(crate) fn get_inflight_packets_total_len(&self) -> usize {
-        self.inflight_packets.values().map(|p| p.payload.len()).sum()
+        self.inflight_packets
+            .values()
+            .map(|p| p.payload.len())
+            .sum()
     }
 
     #[allow(dead_code)]
@@ -334,7 +363,8 @@ impl Tcb {
     }
 
     pub fn is_send_buffer_full(&self) -> bool {
-        self.seq.distance(self.get_last_received_ack()) >= self.max_unacked_bytes.min(self.get_send_window() as u32)
+        self.seq.distance(self.get_last_received_ack())
+            >= self.max_unacked_bytes.min(self.get_send_window() as u32)
     }
 }
 
@@ -483,7 +513,13 @@ mod tests {
         tcb.add_inflight_packet(vec![1; 500]).unwrap();
 
         for i in 0..MAX_RETRANSMIT_COUNT {
-            let timeout = tcb.inflight_packets.values().next().unwrap().retransmit_timeout + std::time::Duration::from_millis(100);
+            let timeout = tcb
+                .inflight_packets
+                .values()
+                .next()
+                .unwrap()
+                .retransmit_timeout
+                + std::time::Duration::from_millis(100);
             println!("timeout: {timeout:?}");
             std::thread::sleep(timeout);
 

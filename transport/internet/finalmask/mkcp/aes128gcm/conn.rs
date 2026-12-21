@@ -1,6 +1,9 @@
 use super::config::Aes128GcmConfig;
 use crate::common::errors::{Error, Result};
-use aes_gcm::{Aes128Gcm, Nonce, aead::{Aead, KeyInit}};
+use aes_gcm::{
+    Aes128Gcm, Nonce,
+    aead::{Aead, KeyInit},
+};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
 
@@ -20,27 +23,39 @@ impl Aes128GcmPacketConn {
     }
     pub fn from_config(config: &Aes128GcmConfig) -> Self {
         if !config.key.is_empty() && config.key.len() >= 16 {
-            let cipher = Aes128Gcm::new_from_slice(&config.key[..16]).expect("16-byte key is valid");
+            let cipher =
+                Aes128Gcm::new_from_slice(&config.key[..16]).expect("16-byte key is valid");
             Self { cipher }
         } else {
             Self::new(&config.password)
         }
     }
-    pub fn size(&self) -> usize { GCM_NONCE_SIZE }
-    pub fn overhead(&self) -> usize { GCM_TAG_SIZE }
+    pub fn size(&self) -> usize {
+        GCM_NONCE_SIZE
+    }
+    pub fn overhead(&self) -> usize {
+        GCM_TAG_SIZE
+    }
     pub fn wrap(&self, plaintext: &[u8]) -> Result<Vec<u8>> {
         let mut nonce = [0u8; GCM_NONCE_SIZE];
         rand::thread_rng().fill_bytes(&mut nonce);
-        let ct = self.cipher.encrypt(Nonce::from_slice(&nonce), plaintext).map_err(|e| Error::Protocol(format!("aes128gcm seal error: {:?}", e)))?;
+        let ct = self
+            .cipher
+            .encrypt(Nonce::from_slice(&nonce), plaintext)
+            .map_err(|e| Error::Protocol(format!("aes128gcm seal error: {:?}", e)))?;
         let mut out = Vec::with_capacity(GCM_NONCE_SIZE + ct.len());
         out.extend_from_slice(&nonce);
         out.extend_from_slice(&ct);
         Ok(out)
     }
     pub fn unwrap(&self, packet: &[u8]) -> Result<Vec<u8>> {
-        if packet.len() < GCM_NONCE_SIZE + GCM_TAG_SIZE { return Err(Error::Protocol("aead short length".into())); }
+        if packet.len() < GCM_NONCE_SIZE + GCM_TAG_SIZE {
+            return Err(Error::Protocol("aead short length".into()));
+        }
         let (nonce_bytes, ciphertext) = packet.split_at(GCM_NONCE_SIZE);
         let nonce = Nonce::from_slice(nonce_bytes);
-        self.cipher.decrypt(nonce, ciphertext).map_err(|e| Error::Protocol(format!("aead open: {:?}", e)))
+        self.cipher
+            .decrypt(nonce, ciphertext)
+            .map_err(|e| Error::Protocol(format!("aead open: {:?}", e)))
     }
 }

@@ -1,0 +1,12 @@
+[package]
+name = "xray-rs-darwin-libproc"
+version = "0.1.0"
+edition = "2024"
+description = "Safe libproc wrappers for xray-rs FindProcess on macOS (isolates the FFI the main crate forbids)."
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Separate crate, like the external xray-rs-window helper: the main
+# xray-rs crate forbids unsafe code, so the libproc FFI lives here behind
+# a safe API returning owned bytes/strings. Excluded from the root
+# workspace members; consumed as a macOS-only path dependency.

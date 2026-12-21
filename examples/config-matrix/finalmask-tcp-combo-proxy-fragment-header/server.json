@@ -1,0 +1,76 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "b831381d-6324-4d53-ad4f-8cda48b30811"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "finalmask": {
+          "tcp": [
+            {
+              "type": "proxy-protocol",
+              "settings": {
+                "version": 1
+              }
+            },
+            {
+              "type": "fragment",
+              "settings": {
+                "packets": "1-3",
+                "length": "10-30",
+                "delay": "1-2"
+              }
+            },
+            {
+              "type": "header-custom",
+              "settings": {
+                "clients": [
+                  [
+                    {
+                      "type": "str",
+                      "packet": "HELLO-CLIENT"
+                    }
+                  ]
+                ],
+                "servers": [
+                  [
+                    {
+                      "type": "str",
+                      "packet": "HELLO-CLIENT"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

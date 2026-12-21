@@ -1,0 +1,2439 @@
+{
+  "queries": [
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000006676f6f676c6503636f6d0000010001"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000006676f6f676c6503636f6d00001c0001"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000006676f6f676c6503636f6d0000010001",
+        "00020100000100000000000006676f6f676c6503636f6d00001c0001"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000000b000c000700000000000000",
+        "00020100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000000b0008000700011800070809",
+        "00020100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e000800000160008000700011800070809000c000700000000000000",
+        "00020100000100000000000106676f6f676c6503636f6d00001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e00080000014000800100002600020010db81234567800000000",
+        "00020100000100000000000106676f6f676c6503636f6d00001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000106676f6f676c6503636f6d00000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000",
+        "00020100000100000000000106676f6f676c6503636f6d00001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "google.com.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000000054d69586544076578616d706c650000010001"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000000054d69586544076578616d706c6500001c0001"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000000054d69586544076578616d706c650000010001",
+        "000201000001000000000000054d69586544076578616d706c6500001c0001"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000000b000c000700000000000000",
+        "000201000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000000b0008000700011800070809",
+        "000201000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e000800000160008000700011800070809000c000700000000000000",
+        "000201000001000000000001054d69586544076578616d706c6500001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e00080000014000800100002600020010db81234567800000000",
+        "000201000001000000000001054d69586544076578616d706c6500001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "000101000001000000000001054d69586544076578616d706c6500000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000",
+        "000201000001000000000001054d69586544076578616d706c6500001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "MiXeD.example.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "0001010000010000000000000000010001"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000000001c0001"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "0001010000010000000000000000010001",
+        "00020100000100000000000000001c0001"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000000b000c000700000000000000",
+        "00020100000100000000000100001c00010000290546e0008000000b000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000000b0008000700011800070809",
+        "00020100000100000000000100001c00010000290546e0008000000b0008000700011800070809"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e000800000160008000700011800070809000c000700000000000000",
+        "00020100000100000000000100001c00010000290546e000800000160008000700011800070809000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e00080000014000800100002600020010db81234567800000000",
+        "00020100000100000000000100001c00010000290546e00080000014000800100002600020010db81234567800000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": [
+        "00010100000100000000000100000100010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000",
+        "00020100000100000000000100001c00010000290546e0008000001f000800100002600020010db81234567800000000000c000700000000000000"
+      ]
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": ".",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "bad..example.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": false,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": true,
+      "v6": true,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "7.8.9.10",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 0,
+      "error": true,
+      "wire": null
+    },
+    {
+      "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "v4": false,
+      "v6": false,
+      "client": "2001:db8:1234:5678::1",
+      "padding": 7,
+      "error": true,
+      "wire": null
+    }
+  ],
+  "responses": [
+    {
+      "name": "empty",
+      "wire": "002a00000000000000000000",
+      "error": false,
+      "id": 42,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "no-header",
+      "wire": "",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "compressed-cname-minimum",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408080404",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "zero-ttl",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000000000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408080404",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ],
+      "ttl": 1,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "ipv6-mapped-filter",
+      "wire": "00638000000100020000000006676f6f676c6503636f6d0000010001c00c001c000100000032001020014860486000000000000000008888c00c001c00010000000a001000000000000000000000ffffc0000201",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "2001:4860:4860::8888"
+      ],
+      "ttl": 10,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "nxdomain-with-answer",
+      "wire": "00638003000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408080404",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ],
+      "ttl": 7,
+      "rcode": 3,
+      "tc": false
+    },
+    {
+      "name": "truncated",
+      "wire": "00638200000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408080404",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": true
+    },
+    {
+      "name": "prefix",
+      "wire": "",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "0063",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "006380",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "0063800000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "006380000001",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "0063800000010003",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "006380000001000300",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "0063800000010003000000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "006380000001000300000000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "0063800000010003000000000667",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f67",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c65",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c650363",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d00",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d000001",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d00000100",
+      "error": true,
+      "id": 0,
+      "ips": null,
+      "ttl": 0,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c0",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c00",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c000500",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c00050001",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c000500010000",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c00050001000000",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c000500010000000700",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c00050001000000070008",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c000500010000000700080561",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c69",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c6961",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c0",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00c",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc0",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c00",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c0001",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c00010001",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c0001000100",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c00010001000001",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c00",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c0004",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c00040808",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c0004080808",
+      "error": false,
+      "id": 99,
+      "ips": null,
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c0",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c00",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c000100",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c00010001",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c000100010000",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c00010001000002",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c000100010000025800",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c00010001000002580004",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c000100010000025800040808",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "prefix",
+      "wire": "00638000000100030000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c00010001000002580004080804",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "bad-next-pointer",
+      "wire": "00638000000100040000000006676f6f676c6503636f6d0000010001c00c0005000100000007000805616c696173c00cc00c000100010000012c000408080808c00c0001000100000258000408080404c0ff",
+      "error": false,
+      "id": 99,
+      "ips": [
+        "8.8.8.8",
+        "8.8.4.4"
+      ],
+      "ttl": 7,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "000000000000000100000000000001000100000009000001020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "000000000000000100000000000001000100000009000101020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "000000000000000100000000000001000100000009000301020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "000000000000000100000000000001000100000009000401020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "000000000000000100000000000001000100000009000501020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "inconsistent-rdlength",
+      "wire": "00000000000000010000000000000100010000000900ff01020304",
+      "error": false,
+      "id": 0,
+      "ips": [
+        "1.2.3.4"
+      ],
+      "ttl": 9,
+      "rcode": 0,
+      "tc": false
+    },
+    {
+      "name": "pointer-loop",
+      "wire": "000000000000000100000000c00c01000100000009000401020304",
+      "error": false,
+      "id": 0,
+      "ips": null,
+      "ttl": 300,
+      "rcode": 0,
+      "tc": false
+    }
+  ]
+}

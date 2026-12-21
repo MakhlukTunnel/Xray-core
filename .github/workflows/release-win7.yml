@@ -1,0 +1,35 @@
+name: Build and Release for Windows 7 (disabled)
+
+# Windows 7 builds are intentionally NOT produced for xray-rs.
+#
+# Why: current stable Rust only supports Windows 10+ / Server 2016+ on the
+# tier-1 *-pc-windows-msvc targets (see the rustc platform-support page).
+# Windows 7 exists only as the tier-3 targets x86_64-win7-windows-msvc and
+# i686-win7-windows-msvc, for which Rust ships no pre-compiled std; building
+# for them requires a nightly toolchain with -Z build-std (or building rustc
+# itself), and the dependency tree (tokio/mio, the windows crate, ring,
+# wintun-rs, ...) has never been verified on Windows 7. This crate also
+# needs edition 2024 (Rust >= 1.85), so falling back to an old toolchain
+# from before the Windows 7 drop is not an option either.
+#
+# Upstream Go Xray-core solves this with a patched Go toolchain
+# (XTLS/go-win7); there is no equivalent maintained patched Rust toolchain
+# to reuse here. Rather than pretend, this workflow is manual-only and
+# fails with this explanation. Revisit if the win7 targets reach tier 2
+# (prebuilt std via rustup) and the dependencies are verified on Windows 7.
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-7-not-supported:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain why there is no Windows 7 build
+        shell: bash
+        run: |
+          echo "::error::xray-rs does not ship Windows 7 builds. Stable Rust targets Windows 10+; *-win7-windows-msvc is tier 3 with no pre-compiled std (nightly -Z build-std required) and unverified dependencies. See the comments at the top of .github/workflows/release-win7.yml."
+          exit 1

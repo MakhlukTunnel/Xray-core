@@ -1,0 +1,212 @@
+[
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a02737312076d697373696e67",
+    "response": "0a00",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373126c0a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e123e0a3c0801120d41406578616d706c652e636f6d1a290a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412070a017010051801",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a3a0801120d41406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0801",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373126c0a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e123e0a3c0802120d61406578616d706c652e636f6d1a290a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412070a017010061801",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a3a0801120d41406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010050a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701006",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0802",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312610a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e12330a3108031202cea31a290a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412070a017010071801",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a3a0801120d41406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010050a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010060a2f08031202cea31a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701007",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0803",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312630a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e12350a33080412046c6173741a290a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412070a017010081801",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a3a0801120d41406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010050a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010060a2f08031202cea31a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010070a31080412046c6173741a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701008",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0804",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373120d61404558414d504c452e636f6d",
+    "response": "0a3a0801120d41406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701005",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a0273731202cf82",
+    "response": "0a2f08031202cea31a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701007",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312400a2d787261792e6170702e70726f78796d616e2e636f6d6d616e642e52656d6f7665557365724f7065726174696f6e120f0a0d61404558414d504c452e636f6d",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a31080412046c6173741a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010080a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010060a2f08031202cea31a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701007",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373120d61406578616d706c652e636f6d",
+    "response": "0a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701006",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0803",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373122f0a2d787261792e6170702e70726f78796d616e2e636f6d6d616e642e52656d6f7665557365724f7065726174696f6e",
+    "response": "",
+    "error": "proxy/shadowsocks: Email must not be empty."
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373123a0a2d787261792e6170702e70726f78796d616e2e636f6d6d616e642e52656d6f7665557365724f7065726174696f6e12090a076d697373696e67",
+    "response": "",
+    "error": "proxy/shadowsocks: User missing not found."
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312680a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e123a0a38120e656d7074792d70617373776f72641a260a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e74120410051801",
+    "response": "",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373120e656d7074792d70617373776f7264",
+    "response": "0a36120e656d7074792d70617373776f72641a240a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412021005",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312690a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e123b0a39120e696e76616c69642d6369706865721a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a01701801",
+    "response": "",
+    "error": "app/proxyman/command: failed to parse user \u003e proxy/shadowsocks: failed to get cipher \u003e proxy/shadowsocks: Unsupported cipher."
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a027373",
+    "response": "0a31080412046c6173741a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010080a3a0802120d61406578616d706c652e636f6d1a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010060a2f08031202cea31a270a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412050a017010070a36120e656d7074792d70617373776f72641a240a1e787261792e70726f78792e736861646f77736f636b732e4163636f756e7412021005",
+    "error": ""
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a027373120769676e6f726564",
+    "response": "0804",
+    "error": ""
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373122c0a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e",
+    "response": "",
+    "error": "app/proxyman/command: failed to parse user \u003e common/protocol: Account is missing"
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312540a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e12260a241a220a20787261792e6170702e70726f78796d616e2e636f6d6d616e642e436f6e666967",
+    "response": "",
+    "error": "app/proxyman/command: failed to parse user \u003e common/protocol: Unknown account type: xray.app.proxyman.command.Config"
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a076d697373696e6712340a2d787261792e6170702e70726f78796d616e2e636f6d6d616e642e52656d6f7665557365724f7065726174696f6e12030a0161",
+    "response": "",
+    "error": "app/proxyman/command: failed to get handler: missing \u003e app/proxyman/command: missing handler"
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a027373122f0a2a787261792e6170702e70726f78796d616e2e636f6d6d616e642e416464557365724f7065726174696f6e1201ff",
+    "response": "",
+    "error": "app/proxyman/command: unknown operation \u003e proto: cannot parse invalid wire-format data"
+  },
+  {
+    "method": "AlterInbound",
+    "request": "0a02737312220a20787261792e6170702e70726f78796d616e2e636f6d6d616e642e436f6e666967",
+    "response": "",
+    "error": "app/proxyman/command: not an inbound operation"
+  },
+  {
+    "method": "GetInboundUsers",
+    "request": "0a076d697373696e67",
+    "response": "",
+    "error": "app/proxyman/command: failed to get handler: missing \u003e app/proxyman/command: missing handler"
+  },
+  {
+    "method": "GetInboundUsersCount",
+    "request": "0a076d697373696e67",
+    "response": "",
+    "error": "app/proxyman/command: failed to get handler: missing \u003e app/proxyman/command: missing handler"
+  }
+]

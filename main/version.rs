@@ -1,5 +1,17 @@
-pub const VERSION: &str = "26.3.27";
+pub const VERSION: &str = "26.11.9";
 
-pub fn version() -> &'static str { VERSION }
+pub fn version() -> &'static str {
+    VERSION
+}
 
-pub fn print_version() -> String { format!("Xray-core-rust {}", version()) }
+/// Port of Go `printVersion`: the core version statement, one line
+/// per entry.
+pub fn print_version_lines() {
+    for line in crate::core::version_statement() {
+        println!("{line}");
+    }
+}
+
+pub fn print_version() -> String {
+    crate::core::version_statement().join("\n")
+}

@@ -16,12 +16,25 @@ pub struct SocketOptions {
     pub interface: Option<String>,
     #[serde(default)]
     pub receive_original_dest_address: bool,
+    /// Go `SocketConfig.accept_proxy_protocol`: the system
+    /// listener wraps accepted conns in a REQUIRE PROXY-protocol
+    /// reader (distinct from receive_original_dest_address).
+    #[serde(default)]
+    pub accept_proxy_protocol: bool,
+    /// Go `SocketConfig.trusted_x_forwarded_for`: header names
+    /// whose presence trusts `X-Forwarded-For` for the remote
+    /// address (grpc encoding, websocket/httpupgrade/splithttp
+    /// hubs in Go).
+    #[serde(default)]
+    pub trusted_x_forwarded_for: Vec<String>,
 }
 
 pub type SocketConfig = SocketOptions;
 
 impl SocketOptions {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn with_mark(mut self, mark: u32) -> Self {
         self.mark = mark;
         self
@@ -41,6 +54,10 @@ impl SocketOptions {
     }
 }
 
-pub fn is_tcp_socket(network: &str) -> bool { matches!(network, "tcp" | "tcp4" | "tcp6") }
+pub fn is_tcp_socket(network: &str) -> bool {
+    matches!(network, "tcp" | "tcp4" | "tcp6")
+}
 
-pub fn is_udp_socket(network: &str) -> bool { matches!(network, "udp" | "udp4" | "udp6") }
+pub fn is_udp_socket(network: &str) -> bool {
+    matches!(network, "udp" | "udp4" | "udp6")
+}

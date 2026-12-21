@@ -26,12 +26,14 @@ mod tests {
         assert!(logger_svc.restart_logger().is_ok());
 
         let stats_mgr = Arc::new(StatsManager::new());
-        let counter = stats_mgr.register_counter_sync("inbound>>>direct>>>traffic>>>downlink");
+        let counter = stats_mgr
+            .register_counter("inbound>>>direct>>>traffic>>>downlink")
+            .unwrap();
         counter.add(1024);
         let stats_svc = StatsService::new(stats_mgr);
         assert_eq!(
             stats_svc.service_name(),
-            "xray.core.app.stats.command.StatsService"
+            "xray.app.stats.command.StatsService"
         );
         assert_eq!(
             stats_svc.get_stat("inbound>>>direct>>>traffic>>>downlink", false),
@@ -56,7 +58,7 @@ mod tests {
         let routing_svc = RoutingService::new(router);
         assert_eq!(
             routing_svc.service_name(),
-            "xray.core.app.router.command.RoutingService"
+            "xray.app.router.command.RoutingService"
         );
 
         let obs = Arc::new(Observatory::new(

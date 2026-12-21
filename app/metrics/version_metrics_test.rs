@@ -18,23 +18,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_metrics_prometheus_and_json() {
+    async fn test_metrics_debug_vars_json() {
         let stats = Arc::new(StatsManager::new());
         let in_counter = stats
             .register_counter("inbound>>>socks_in>>>traffic>>>downlink")
-            .await;
+            .unwrap();
         in_counter.add(1024);
 
-        let handler = MetricsHandler::new("metrics".into(), "127.0.0.1:8080".into(), stats);
-        let prom = handler.format_prometheus_metrics().await;
-        assert!(prom.contains(
-            "xray_traffic_bytes_total{metric=\"inbound_socks_in_traffic_downlink\"} 1024"
-        ));
-
-        let json = handler.format_json_stats().await;
-        assert_eq!(
-            json.get("inbound>>>socks_in>>>traffic>>>downlink"),
-            Some(&1024)
+        let handler = MetricsHandler::new(
+            &crate::app::metrics::Config::new("metrics", "127.0.0.1:8080"),
+            stats,
+            None,
+            None,
         );
+        let payload: serde_json::Value = serde_json::from_str(&handler.debug_vars_json()).unwrap();
+        assert_eq!(payload["stats"]["inbound"]["socks_in"]["downlink"], 1024);
+        assert!(payload["observatory"].is_null());
     }
 }

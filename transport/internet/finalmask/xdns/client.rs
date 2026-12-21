@@ -1,102 +1,385 @@
-use super::dns::{
-    CLASS_IN, Message, Name, Question, RCODE_NO_ERROR, RR_TYPE_OPT, RR_TYPE_TXT, ResourceRecord,
-    base32_encode, decode_rdata_txt,
-};
+//! Port of Go `xdns/client.go`: packet conn tunneling over DNS
+//! queries via resolvers, with poll queries and fragmentation.
+
+use super::config_pb::Config;
+use super::dns::{Message, Name, Question, ResourceRecord};
+use super::domain::{Domain, type_map};
+use super::resolver::{Resolver, new_resolver};
+use super::resp::Resp;
 use crate::common::errors::{Error, Result};
 use rand::RngCore;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::mpsc;
 
-pub const NUM_PADDING: usize = 3;
-pub const NUM_PADDING_FOR_POLL: usize = 8;
-pub const MAX_PAYLOAD_LEN: usize = 224;
+pub const INIT_POLL_DELAY: Duration = Duration::from_millis(500);
+pub const MAX_POLL_DELAY: Duration = Duration::from_secs(10);
+pub const POLL_LIMIT: usize = 16;
 
-#[derive(Clone)]
-pub struct XDnsClient {
-    pub client_id: [u8; 8],
-    pub domain: Name,
-    closed: Arc<AtomicBool>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ClientId(pub [u8; 8]);
+
+impl ClientId {
+    pub fn new_random() -> Self {
+        let mut id = [0u8; 8];
+        rand::thread_rng().fill_bytes(&mut id);
+        id[0] &= 0xFC;
+        Self(id)
+    }
+    pub fn from_raw(mut id: [u8; 8]) -> Self {
+        id[0] &= 0xFC;
+        Self(id)
+    }
+    pub fn from_addr(addr: SocketAddr) -> Self {
+        match addr.ip() {
+            IpAddr::V6(ip) => {
+                let octets = ip.octets();
+                let mut id = [0u8; 8];
+                id.copy_from_slice(&octets[8..]);
+                Self(id)
+            }
+            _ => Self([0u8; 8]),
+        }
+    }
+    pub fn addr(&self) -> SocketAddr {
+        let mut ip = [0u8; 16];
+        ip[0] = 0xFD;
+        ip[8..].copy_from_slice(&self.0);
+        SocketAddr::new(IpAddr::V6(Ipv6Addr::from(ip)), 0)
+    }
 }
 
-impl XDnsClient {
-    pub fn new(domain_str: &str) -> Result<Self> {
-        let mut client_id = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut client_id);
-        let domain = Name::parse(domain_str)?;
-        Ok(Self {
-            client_id,
-            domain,
-            closed: Arc::new(AtomicBool::new(false)),
-        })
+pub struct XdnsClient {
+    client_id: ClientId,
+    frag_id: AtomicU32,
+    domains: Vec<Arc<Domain>>,
+    extra_poll: i32,
+    resolvers: Vec<Arc<Resolver>>,
+    resolver_sends: Vec<AtomicU32>,
+    resolver_index: AtomicU32,
+    read_rx: tokio::sync::Mutex<mpsc::Receiver<(Vec<u8>, SocketAddr)>>,
+    pool_tx: mpsc::Sender<()>,
+    close_tx: Mutex<Option<mpsc::Sender<()>>>,
+    mu: Mutex<()>,
+}
+
+pub async fn new_client(c: &Config) -> Result<Arc<XdnsClient>> {
+    if c.domains.is_empty() {
+        return Err(Error::Message("empty domains".into()));
     }
-    pub fn from_config(config: &super::config::XDnsConfig) -> Result<Self> { Self::new(&config.domain) }
-    pub fn new_with_id(domain_str: &str, client_id: [u8; 8]) -> Result<Self> {
-        let domain = Name::parse(domain_str)?;
-        Ok(Self {
-            client_id,
-            domain,
-            closed: Arc::new(AtomicBool::new(false)),
-        })
+    if c.resolvers.is_empty() {
+        return Err(Error::Message("empty resolvers".into()));
     }
-    pub fn encode_packet(&self, payload: Option<&[u8]>) -> Result<Vec<u8>> {
-        if payload.is_some_and(|p| p.len() >= MAX_PAYLOAD_LEN) {
-            return Err(Error::Protocol("payload too long for xdns query (>= 224 bytes)".into()));
-        }
-        let mut decoded = Vec::with_capacity(32 + payload.map_or(0, <[u8]>::len));
-        decoded.extend_from_slice(&self.client_id);
-        let n = if payload.is_some_and(|p| !p.is_empty()) { NUM_PADDING } else { NUM_PADDING_FOR_POLL };
-        decoded.push((224 + n) as u8);
-        let pad_start = decoded.len();
-        decoded.resize(pad_start + n, 0);
-        rand::thread_rng().fill_bytes(&mut decoded[pad_start..]);
-        if let Some(p) = payload.filter(|p| !p.is_empty()) {
-            decoded.push(p.len() as u8);
-            decoded.extend_from_slice(p);
-        }
-        let base32_str = base32_encode(&decoded).to_ascii_lowercase();
-        let mut labels: Vec<Vec<u8>> = base32_str.as_bytes().chunks(63).map(<[u8]>::to_vec).collect();
-        labels.extend(self.domain.labels.clone());
-        Message {
-            id: rand::random(),
-            flags: 0x0100,
-            questions: vec![Question { name: Name::new(labels)?, qtype: RR_TYPE_TXT, qclass: CLASS_IN }],
-            answers: Vec::new(),
-            authority: Vec::new(),
-            additional: vec![ResourceRecord {
-                name: Name::default(),
-                rrtype: RR_TYPE_OPT,
-                class: 4096,
-                ttl: 0,
-                data: Vec::new(),
-            }],
-        }
-        .to_wire_format()
+    if !(0..=3).contains(&c.extra_poll) {
+        return Err(Error::Message("c.ExtraPoll < 0 || c.ExtraPoll > 3".into()));
     }
-    pub fn decode_packet(&self, wire: &[u8]) -> Result<Vec<Vec<u8>>> {
-        let resp = Message::from_wire_format(wire)?;
-        if (resp.flags & 0x8000) != 0x8000 || (resp.flags & 0x000F) != RCODE_NO_ERROR {
-            return Err(Error::Protocol("DNS response flag or rcode invalid".into()));
+    let mut domains = Vec::new();
+    for d in &c.domains {
+        let mut types: Vec<u16> = d.types.iter().map(|&t| t as u16).collect();
+        if types.is_empty() {
+            types = vec![16];
         }
-        let [answer] = resp.answers.as_slice() else {
-            return Err(Error::Protocol("DNS response must contain exactly 1 answer".into()));
+        domains.push(Arc::new(Domain::new(
+            &d.name,
+            d.len_limit,
+            d.label_limit,
+            &types,
+            d.edns0 as u16,
+            &d.alphabet,
+        )?));
+    }
+    let mut resolvers = Vec::new();
+    for r in &c.resolvers {
+        match new_resolver(r).await {
+            Ok(resolver) => resolvers.push(Arc::new(resolver)),
+            Err(e) => {
+                for resolver in &resolvers {
+                    resolver.close();
+                }
+                return Err(e);
+            }
+        }
+    }
+    let (read_tx, read_rx) = mpsc::channel::<(Vec<u8>, SocketAddr)>(128);
+    let (pool_tx, pool_rx) = mpsc::channel::<()>(POLL_LIMIT);
+    let (close_tx, close_rx) = mpsc::channel::<()>(1);
+    let client = Arc::new(XdnsClient {
+        client_id: ClientId::new_random(),
+        frag_id: AtomicU32::new(0),
+        domains,
+        extra_poll: c.extra_poll,
+        resolver_sends: (0..resolvers.len()).map(|_| AtomicU32::new(0)).collect(),
+        resolvers,
+        resolver_index: AtomicU32::new(0),
+        read_rx: tokio::sync::Mutex::new(read_rx),
+        pool_tx,
+        close_tx: Mutex::new(Some(close_tx)),
+        mu: Mutex::new(()),
+    });
+    // recv tasks
+    for i in 0..client.resolvers.len() {
+        let client = client.clone();
+        let read_tx = read_tx.clone();
+        tokio::spawn(async move {
+            loop {
+                match client.resolvers[i].read().await {
+                    Ok(buf) => {
+                        let addr = client.resolvers[i]
+                            .addr()
+                            .unwrap_or_else(|| "0.0.0.0:0".parse().unwrap());
+                        if client.read(&buf, addr, &read_tx).await {
+                            client.resolver_sends[i].store(0, Ordering::SeqCst);
+                            let _ = client.pool_tx.try_send(());
+                        }
+                    }
+                    Err(e) => {
+                        if !client.closed() {
+                            crate::common::errors::log_error_inner(&e, format!("recv err {i}"));
+                        }
+                        return;
+                    }
+                }
+            }
+        });
+    }
+    // poll task
+    {
+        let client = client.clone();
+        tokio::spawn(async move {
+            client.poll(pool_rx, close_rx).await;
+        });
+    }
+    Ok(client)
+}
+
+impl XdnsClient {
+    fn closed(&self) -> bool {
+        self.close_tx.lock().unwrap().is_none()
+    }
+
+    fn send(&self, p: &[u8]) {
+        use rand::Rng;
+        let mut rng = rand::thread_rng();
+        let domain = &self.domains[rng.gen_range(0..self.domains.len())];
+        let qtype = domain.types[rng.gen_range(0..domain.types.len())];
+
+        let send_one = |data: &[u8]| {
+            let mut msg = Message {
+                id: 0,
+                flags: 0x0100, // recursion desired
+                questions: vec![Question {
+                    name: domain.encode(data),
+                    qtype,
+                    qclass: 1,
+                }],
+                answers: Vec::new(),
+                authority: Vec::new(),
+                additional: Vec::new(),
+            };
+            if domain.edns0 > 0 {
+                msg.additional.push(ResourceRecord {
+                    name: Name::default(),
+                    rrtype: 41,
+                    class: domain.edns0,
+                    ttl: 0,
+                    data: Vec::new(),
+                });
+            }
+            let mut pack = msg.to_wire_format().unwrap_or_default();
+            if pack.len() >= 2 {
+                rand::thread_rng().fill_bytes(&mut pack[..2]);
+            }
+            let index = self.resolver_index.load(Ordering::SeqCst) as usize;
+            let cur = self.resolver_sends[index].fetch_add(1, Ordering::SeqCst) + 1;
+            let mut i = index;
+            loop {
+                i += 1;
+                if i == self.resolvers.len() {
+                    i = 0;
+                }
+                if i == index || cur > self.resolver_sends[i].load(Ordering::SeqCst) {
+                    break;
+                }
+            }
+            self.resolver_index.store(i as u32, Ordering::SeqCst);
+            self.resolvers[index].send(&pack);
         };
-        if answer.name.trim_suffix(&self.domain).is_none() {
-            return Err(Error::Protocol("DNS response name suffix does not match configured domain".into()));
+
+        let mut data = [0u8; 255];
+        if p.is_empty() {
+            data[..8].copy_from_slice(&self.client_id.0);
+            data[0] |= type_map(qtype);
+            data[8] = 8;
+            rand::thread_rng().fill_bytes(&mut data[9..17]);
+            send_one(&data[..17]);
+            return;
         }
-        if answer.rrtype != RR_TYPE_TXT { return Err(Error::Protocol("DNS response answer type is not TXT".into())); }
-        let payload = decode_rdata_txt(&answer.data)?;
-        let (mut packets, mut offset) = (Vec::new(), 0);
-        while offset + 2 <= payload.len() {
-            let n = u16::from_be_bytes([payload[offset], payload[offset + 1]]) as usize;
-            offset += 2;
-            let chunk = payload
-                .get(offset..offset + n)
-                .ok_or_else(|| Error::Protocol("unexpected eof in DNS response subpacket stream".into()))?;
-            packets.push(chunk.to_vec());
-            offset += n;
+        if p.len() <= domain.cap - 12 {
+            data[..8].copy_from_slice(&self.client_id.0);
+            data[0] |= type_map(qtype);
+            data[8] = 3;
+            rand::thread_rng().fill_bytes(&mut data[9..12]);
+            data[12..12 + p.len()].copy_from_slice(p);
+            send_one(&data[..12 + p.len()]);
+            return;
         }
-        Ok(packets)
+        if p.len() <= 255 * (domain.cap - 15) {
+            data[..8].copy_from_slice(&self.client_id.0);
+            data[0] |= type_map(qtype);
+            data[8] = 3 | 0xC0;
+            rand::thread_rng().fill_bytes(&mut data[9..12]);
+            let frag_id = self.frag_id.fetch_add(1, Ordering::SeqCst) as u8;
+            let unit = domain.cap - 15;
+            let frag_n = p.len().div_ceil(unit);
+            let mut rest = p;
+            for i in 0..frag_n {
+                data[12] = frag_id;
+                data[13] = i as u8;
+                data[14] = frag_n as u8;
+                let size = rest.len().min(unit);
+                data[15..15 + size].copy_from_slice(&rest[..size]);
+                send_one(&data[..15 + size]);
+                rest = &rest[size..];
+            }
+            return;
+        }
+        crate::common::errors::log_error(format!("err size {}", p.len()));
     }
-    pub fn close(&self) { self.closed.store(true, Ordering::SeqCst); }
-    pub fn is_closed(&self) -> bool { self.closed.load(Ordering::SeqCst) }
+
+    async fn read(
+        &self,
+        buf: &[u8],
+        addr: SocketAddr,
+        read_tx: &mpsc::Sender<(Vec<u8>, SocketAddr)>,
+    ) -> bool {
+        let Ok(msg) = Message::from_wire_format(buf) else {
+            return false;
+        };
+        if msg.flags & 0x8000 == 0
+            || msg.flags & 0x0200 != 0
+            || msg.rcode() != 0
+            || msg.questions.len() != 1
+        {
+            return false;
+        }
+        let Some(domain) = self
+            .domains
+            .iter()
+            .find(|d| d.is_domain(&msg.questions[0].name))
+            .cloned()
+        else {
+            return false;
+        };
+        if !domain.has_type(msg.questions[0].qtype) {
+            return false;
+        }
+        let edns0 = msg
+            .additional
+            .iter()
+            .find(|rr| rr.rrtype == 41)
+            .map_or(0, |rr| rr.class);
+        crate::common::errors::log_debug(format!(
+            "{addr} edns0 {edns0} buf {} {}",
+            buf.len(),
+            super::dns::type_string(msg.questions[0].qtype)
+        ));
+        let resp = Resp::new(msg, domain, 0);
+        let p = resp.decode();
+        let mut bs: Vec<Vec<u8>> = Vec::new();
+        let mut b = &p[..];
+        while b.len() > 1 {
+            let last = b[0] & 0xC0 == 0xC0;
+            let length = (((b[0] & 0x3F) as usize) << 8) | b[1] as usize;
+            b = &b[2..];
+            if length > b.len() {
+                bs.clear();
+                break;
+            }
+            bs.push(b[..length].to_vec());
+            if last {
+                break;
+            }
+            b = &b[length..];
+            if b.len() < 2 {
+                bs.clear();
+            }
+        }
+        let any = !bs.is_empty();
+        for packet in bs {
+            if read_tx.send((packet, addr)).await.is_err() {
+                return true;
+            }
+        }
+        any
+    }
+
+    async fn poll(&self, mut pool_rx: mpsc::Receiver<()>, mut close_rx: mpsc::Receiver<()>) {
+        tokio::select! {
+            _ = close_rx.recv() => return,
+            _ = pool_rx.recv() => {}
+        }
+        let mut delay = INIT_POLL_DELAY;
+        loop {
+            tokio::select! {
+                _ = close_rx.recv() => return,
+                _ = pool_rx.recv() => {
+                    delay = INIT_POLL_DELAY;
+                }
+                _ = tokio::time::sleep(delay) => {
+                    delay = (delay * 2).min(MAX_POLL_DELAY);
+                }
+            }
+            if self.closed() {
+                return;
+            }
+            self.send(&[]);
+            for _ in 0..self.extra_poll {
+                self.send(&[]);
+            }
+        }
+    }
+
+    pub async fn read_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+        let mut rx = self.read_rx.lock().await;
+        match rx.recv().await {
+            Some((packet, addr)) => {
+                let n = packet.len().min(buf.len());
+                buf[..n].copy_from_slice(&packet[..n]);
+                Ok((n, addr))
+            }
+            None => Err(Error::Message("io: read/write on closed pipe".into())),
+        }
+    }
+
+    pub fn write_to(&self, p: &[u8], _addr: SocketAddr) -> Result<usize> {
+        let _guard = self.mu.lock().unwrap();
+        if self.closed() {
+            return Err(Error::Message("io: read/write on closed pipe".into()));
+        }
+        if p.is_empty() || p.len() > 4096 {
+            crate::common::errors::log_error(format!("err size {}", p.len()));
+            return Err(Error::Message("err size".into()));
+        }
+        self.send(p);
+        for _ in 0..self.extra_poll {
+            self.send(&[]);
+        }
+        Ok(p.len())
+    }
+
+    pub fn close(&self) {
+        let _guard = self.mu.lock().unwrap();
+        if self.close_tx.lock().unwrap().take().is_none() {
+            return;
+        }
+        for resolver in &self.resolvers {
+            resolver.close();
+        }
+    }
+
+    pub fn local_addr(&self) -> SocketAddr {
+        "0.0.0.0:0".parse().unwrap()
+    }
 }

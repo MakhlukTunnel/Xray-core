@@ -14,5 +14,7 @@ pub fn load_yaml_from_str(content: &str) -> Result<Config> {
 mod tests {
     use super::*;
     #[test]
-    fn test_yaml_format_const() { assert_eq!(YAML_FORMAT, "YAML"); }
+    fn test_yaml_format_const() {
+        assert_eq!(YAML_FORMAT, "YAML");
+    }
 }

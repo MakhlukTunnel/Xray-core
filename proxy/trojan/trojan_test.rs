@@ -26,7 +26,7 @@ mod tests {
                     "clients": [{ "id": "user1", "password": password }]
                 }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{ "tag": "direct", "protocol": "freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]} }]
         }))
         .unwrap();
         env.start_node(server_cfg).await.unwrap();

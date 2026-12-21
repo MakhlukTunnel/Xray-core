@@ -1,18 +1,24 @@
-#[cfg(test)]
-mod tests {
-    use super::super::protocol::SocksProtocol;
-    use super::super::socks::{VERSION_5, PROTOCOL_NAME};
+use super::protocol::read_username_password;
+use tokio::io::AsyncWriteExt;
 
-    #[test]
-    fn test_socks_constants() {
-        assert_eq!(VERSION_5, 5);
-        assert_eq!(PROTOCOL_NAME, "socks");
-    }
-
-    #[test]
-    fn test_socks_protocol_addr_type() {
-        assert_eq!(SocksProtocol::addr_type_v4(), 0x01);
-        assert_eq!(SocksProtocol::addr_type_domain(), 0x03);
-        assert_eq!(SocksProtocol::addr_type_v6(), 0x04);
+#[tokio::test]
+async fn read_username_password_matches_go_test_vectors() {
+    for (input, expected) in [
+        (
+            &[0x05, 0x01, b'a', 0x02, b'b', b'c'][..],
+            Some((&b"a"[..], &b"bc"[..])),
+        ),
+        (&[0x05, 0x18, b'a', 0x02, b'b', b'c'][..], None),
+    ] {
+        let (mut writer, mut reader) = tokio::io::duplex(64);
+        writer.write_all(input).await.unwrap();
+        writer.shutdown().await.unwrap();
+        let result = read_username_password(&mut reader).await;
+        match expected {
+            Some((username, password)) => {
+                assert_eq!(result.unwrap(), (username.to_vec(), password.to_vec()));
+            }
+            None => assert!(result.is_err()),
+        }
     }
 }

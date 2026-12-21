@@ -1,0 +1,200 @@
+[
+  {
+    "name": "idle",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "wait",
+        "millis": 60,
+        "count": 1
+      },
+      {
+        "op": "wait",
+        "millis": 120,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "interval_token",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "wait",
+        "millis": 10,
+        "count": 0
+      },
+      {
+        "op": "update",
+        "millis": 0,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 50,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 50,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 10,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "coalesced",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "update_many",
+        "millis": 0,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 60,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 60,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "set_preserves_token",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "wait",
+        "millis": 10,
+        "count": 0
+      },
+      {
+        "op": "update",
+        "millis": 0,
+        "count": 0
+      },
+      {
+        "op": "set",
+        "millis": 5,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 5,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 5,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "set_restarts_check",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "wait",
+        "millis": 30,
+        "count": 0
+      },
+      {
+        "op": "set",
+        "millis": 10,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 10,
+        "count": 1
+      },
+      {
+        "op": "set",
+        "millis": 100,
+        "count": 1
+      },
+      {
+        "op": "update",
+        "millis": 0,
+        "count": 1
+      },
+      {
+        "op": "wait",
+        "millis": 200,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "zero_initial",
+    "timeout": 0,
+    "events": [
+      {
+        "op": "set",
+        "millis": 60,
+        "count": 1
+      },
+      {
+        "op": "set",
+        "millis": 0,
+        "count": 1
+      },
+      {
+        "op": "wait",
+        "millis": 120,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "zero_finishes",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "update",
+        "millis": 0,
+        "count": 0
+      },
+      {
+        "op": "set",
+        "millis": 0,
+        "count": 1
+      },
+      {
+        "op": "set",
+        "millis": 100,
+        "count": 1
+      },
+      {
+        "op": "wait",
+        "millis": 200,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "drop_handle",
+    "timeout": 60,
+    "events": [
+      {
+        "op": "drop",
+        "millis": 0,
+        "count": 0
+      },
+      {
+        "op": "wait",
+        "millis": 60,
+        "count": 1
+      }
+    ]
+  }
+]

@@ -5,7 +5,11 @@ pub struct UtpPacketConn {
 }
 
 impl UtpPacketConn {
-    pub fn new() -> Self { Self { header: UtpHeader::new(), } }
+    pub fn new() -> Self {
+        Self {
+            header: UtpHeader::new(),
+        }
+    }
     pub fn wrap_payload(&self, payload: &[u8]) -> Vec<u8> {
         let hdr = self.header.write_header();
         let mut out = Vec::with_capacity(4 + payload.len());
@@ -14,11 +18,15 @@ impl UtpPacketConn {
         out
     }
     pub fn unwrap_payload<'a>(&self, packet: &'a [u8]) -> Option<&'a [u8]> {
-        if packet.len() < 4 { return None; }
+        if packet.len() < 4 {
+            return None;
+        }
         Some(&packet[4..])
     }
 }
 
 impl Default for UtpPacketConn {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

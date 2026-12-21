@@ -4,9 +4,11 @@ mod tests {
 
     #[test]
     fn test_session_id_monotonicity() {
+        // Go session.NewID is random nonzero, not monotonic.
         let id1 = new_session_id();
         let id2 = new_session_id();
-        assert!(id2 > id1);
+        assert_ne!(id1, 0);
+        assert_ne!(id2, 0);
     }
 
     #[test]
@@ -17,8 +19,8 @@ mod tests {
                 enabled: true,
                 metadata_only: false,
                 route_only: true,
-                exclude_for_domain: vec!["apple.com".into()],
                 override_destination_for_protocol: vec!["tls".into(), "http".into()],
+                ..Default::default()
             },
             ..Default::default()
         };

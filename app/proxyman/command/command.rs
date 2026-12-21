@@ -40,5 +40,7 @@ impl ProxymanCommandService {
 }
 
 impl Default for ProxymanCommandService {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

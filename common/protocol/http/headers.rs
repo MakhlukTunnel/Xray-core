@@ -1,12 +1,15 @@
-use std::collections::HashMap;
-use std::str::FromStr;
 use crate::common::errors::Result;
 use crate::common::net::{Address, Destination};
+use std::collections::HashMap;
+use std::str::FromStr;
 
 pub fn parse_x_forwarded_for(headers: &HashMap<String, String>) -> Vec<Address> {
     for (k, v) in headers {
         if k.eq_ignore_ascii_case("x-forwarded-for") {
-            return v.split(',').filter_map(|s| Address::from_str(s.trim()).ok()).collect();
+            return v
+                .split(',')
+                .filter_map(|s| Address::from_str(s.trim()).ok())
+                .collect();
         }
     }
     Vec::new()
@@ -23,12 +26,15 @@ pub fn remove_hop_by_hop_headers(headers: &mut HashMap<String, String>) {
         "upgrade",
         "connection",
     ];
-    for h in hop_by_hop { headers.retain(|k, _| !k.eq_ignore_ascii_case(h)); }
+    for h in hop_by_hop {
+        headers.retain(|k, _| !k.eq_ignore_ascii_case(h));
+    }
 }
 
 pub fn parse_host(raw_host: &str, default_port: u16) -> Result<Destination> {
     let raw = raw_host.trim();
-    if let Some((h, p)) = raw.rsplit_once(':') && let Ok(port) = p.parse::<u16>()
+    if let Some((h, p)) = raw.rsplit_once(':')
+        && let Ok(port) = p.parse::<u16>()
     {
         let addr = Address::from_str(h)?;
         return Ok(Destination::tcp(addr, port));

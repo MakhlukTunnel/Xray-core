@@ -51,9 +51,15 @@ impl AcAutomatonMatcher {
                 while s.trie.len() < s.count + 1 {
                     s.trie.push([Edge::default(); VALID_CHAR_COUNT]);
                     s.fail.push(0);
-                    s.exists.push(MatchType { m_type: MatcherType::Full, exist: false });
+                    s.exists.push(MatchType {
+                        m_type: MatcherType::Full,
+                        exist: false,
+                    });
                 }
-                s.trie[node][idx] = Edge { edge_type: true, next_node: s.count };
+                s.trie[node][idx] = Edge {
+                    edge_type: true,
+                    next_node: s.count,
+                };
             }
             s.trie[node][idx].next_node
         };
@@ -63,13 +69,23 @@ impl AcAutomatonMatcher {
             node = step(self, node, idx);
         }
         if t == MatcherType::Domain {
-            self.exists[node] = MatchType { m_type: MatcherType::Full, exist: true };
+            self.exists[node] = MatchType {
+                m_type: MatcherType::Full,
+                exist: true,
+            };
             node = step(self, node, char_to_index(b'.').unwrap());
         }
-        self.exists[node] = MatchType { m_type: t, exist: true };
+        self.exists[node] = MatchType {
+            m_type: t,
+            exist: true,
+        };
     }
     pub fn build(&mut self) {
-        let mut queue: VecDeque<Edge> = self.trie[0].iter().copied().filter(|e| e.next_node != 0).collect();
+        let mut queue: VecDeque<Edge> = self.trie[0]
+            .iter()
+            .copied()
+            .filter(|e| e.next_node != 0)
+            .collect();
         while let Some(front) = queue.pop_front() {
             let (node, fail_node) = (front.next_node, self.fail[front.next_node]);
             for i in 0..VALID_CHAR_COUNT {
@@ -79,7 +95,10 @@ impl AcAutomatonMatcher {
                     self.fail[next] = fail_next;
                     queue.push_back(self.trie[node][i]);
                 } else {
-                    self.trie[node][i] = Edge { edge_type: false, next_node: fail_next };
+                    self.trie[node][i] = Edge {
+                        edge_type: false,
+                        next_node: fail_next,
+                    };
                 }
             }
         }
@@ -87,7 +106,9 @@ impl AcAutomatonMatcher {
     pub fn match_str(&self, s: &str) -> bool {
         let (mut node, mut full_match) = (0, true);
         for &b in s.as_bytes().iter().rev() {
-            let Some(idx) = char_to_index(b) else { return false; };
+            let Some(idx) = char_to_index(b) else {
+                return false;
+            };
             let edge = self.trie[node][idx];
             full_match &= edge.edge_type;
             node = edge.next_node;
@@ -102,5 +123,7 @@ impl AcAutomatonMatcher {
 }
 
 impl Default for AcAutomatonMatcher {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

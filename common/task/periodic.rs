@@ -36,13 +36,28 @@ impl Periodic {
             handle: None,
         }
     }
-    pub fn has_closed(&self) -> bool { !self.running.load(Ordering::Relaxed) }
-    pub fn is_running(&self) -> bool { self.running.load(Ordering::Relaxed) }
+    pub fn has_closed(&self) -> bool {
+        !self.running.load(Ordering::Relaxed)
+    }
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::Relaxed)
+    }
     pub fn start_execute(&mut self) -> Result<()> {
-        if self.running.swap(true, Ordering::SeqCst) { return Ok(()); }
-        let Some(execute) = self.execute.clone() else { return Ok(()); };
-        if let Err(e) = execute() { self.running.store(false, Ordering::Relaxed); return Err(e); }
-        let (running, notify_stop, interval) = (self.running.clone(), self.notify_stop.clone(), self.interval);
+        if self.running.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some(execute) = self.execute.clone() else {
+            return Ok(());
+        };
+        if let Err(e) = execute() {
+            self.running.store(false, Ordering::Relaxed);
+            return Err(e);
+        }
+        let (running, notify_stop, interval) = (
+            self.running.clone(),
+            self.notify_stop.clone(),
+            self.interval,
+        );
         self.handle = Some(tokio::spawn(async move {
             while running.load(Ordering::Relaxed) {
                 tokio::select! {
@@ -61,16 +76,21 @@ impl Periodic {
         F: FnMut() -> Fut + Send + 'static,
         Fut: Future<Output = Result<()>> + Send + 'static,
     {
-        if self.running.swap(true, Ordering::SeqCst) { return; }
-        let (running, notify_stop, interval) = (self.running.clone(), self.notify_stop.clone(), self.interval);
+        if self.running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (running, notify_stop, interval) = (
+            self.running.clone(),
+            self.notify_stop.clone(),
+            self.interval,
+        );
         self.handle = Some(tokio::spawn(async move {
             while running.load(Ordering::Relaxed) {
                 tokio::select! {
                     _ = notify_stop.notified() => break,
                     _ = tokio::time::sleep(interval) => {
                         if !running.load(Ordering::Relaxed) { break; }
-                        if let Err(e) = task().await {
-                            tracing::debug!("Periodic task encountered error: {}", e);
+                        if task().await.is_err() {
                             running.store(false, Ordering::Relaxed);
                             break;
                         }
@@ -82,11 +102,15 @@ impl Periodic {
     pub fn close(&mut self) {
         if self.running.swap(false, Ordering::SeqCst) {
             self.notify_stop.notify_waiters();
-            if let Some(handle) = self.handle.take() { handle.abort(); }
+            if let Some(handle) = self.handle.take() {
+                handle.abort();
+            }
         }
     }
 }
 
 impl Drop for Periodic {
-    fn drop(&mut self) { self.close(); }
+    fn drop(&mut self) {
+        self.close();
+    }
 }

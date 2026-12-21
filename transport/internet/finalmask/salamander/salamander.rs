@@ -47,9 +47,13 @@ fn blake2b_compress(h: &mut [u64; 8], block: &[u8; 128], t: u128, last: bool) {
     v[8..].copy_from_slice(&IV);
     v[12] ^= t as u64;
     v[13] ^= (t >> 64) as u64;
-    if last { v[14] ^= !0u64; }
+    if last {
+        v[14] ^= !0u64;
+    }
     let mut m = [0u64; 16];
-    for i in 0..16 { m[i] = u64::from_le_bytes(block[i * 8..(i + 1) * 8].try_into().unwrap()); }
+    for i in 0..16 {
+        m[i] = u64::from_le_bytes(block[i * 8..(i + 1) * 8].try_into().unwrap());
+    }
     for r in 0..12 {
         let s = &SIGMA[r % 10];
         g(&mut v, 0, 4, 8, 12, m[s[0]], m[s[1]]);
@@ -61,14 +65,19 @@ fn blake2b_compress(h: &mut [u64; 8], block: &[u8; 128], t: u128, last: bool) {
         g(&mut v, 2, 7, 8, 13, m[s[12]], m[s[13]]);
         g(&mut v, 3, 4, 9, 14, m[s[14]], m[s[15]]);
     }
-    for i in 0..8 { h[i] ^= v[i] ^ v[i + 8]; }
+    for i in 0..8 {
+        h[i] ^= v[i] ^ v[i + 8];
+    }
 }
 
 pub fn blake2b_256(key: &[u8], data: &[u8]) -> [u8; 32] {
     let mut h = IV;
     h[0] ^= 0x01010000 ^ ((key.len() as u64) << 8) ^ 32u64;
     let (mut buf, mut buf_len, mut total_bytes, mut offset) = ([0u8; 128], 0, 0u128, 0);
-    if !key.is_empty() { buf[..key.len()].copy_from_slice(key); buf_len = 128; }
+    if !key.is_empty() {
+        buf[..key.len()].copy_from_slice(key);
+        buf_len = 128;
+    }
     while offset < data.len() {
         if buf_len == 128 {
             total_bytes += 128;
@@ -83,7 +92,9 @@ pub fn blake2b_256(key: &[u8], data: &[u8]) -> [u8; 32] {
     }
     blake2b_compress(&mut h, &buf, total_bytes + buf_len as u128, true);
     let mut out = [0u8; 32];
-    for i in 0..4 { out[i * 8..(i + 1) * 8].copy_from_slice(&h[i].to_le_bytes()); }
+    for i in 0..4 {
+        out[i * 8..(i + 1) * 8].copy_from_slice(&h[i].to_le_bytes());
+    }
     out
 }
 
@@ -94,40 +105,65 @@ pub struct SalamanderObfuscator {
 impl SalamanderObfuscator {
     pub fn new(psk: Vec<u8>) -> Result<Self> {
         if psk.len() < SM_PSK_MIN_LEN {
-            return Err(Error::Config(format!("Salamander PSK must be at least {} bytes", SM_PSK_MIN_LEN)));
+            // Go `ErrPSKTooShort`.
+            return Err(Error::Config(format!(
+                "PSK must be at least {} bytes",
+                SM_PSK_MIN_LEN
+            )));
         }
         Ok(Self { psk })
     }
-    pub fn key(&self, salt: &[u8]) -> [u8; SM_KEY_LEN] { blake2b_256(&self.psk, salt) }
+    /// Go `keyLocked`: unkeyed BLAKE2b-256 of `psk || salt`
+    /// (`blake2b.Sum256(keyInput)`), not a keyed hash.
+    pub fn key(&self, salt: &[u8]) -> [u8; SM_KEY_LEN] {
+        let mut key_input = Vec::with_capacity(self.psk.len() + SM_SALT_LEN);
+        key_input.extend_from_slice(&self.psk);
+        key_input.extend_from_slice(&salt[..SM_SALT_LEN.min(salt.len())]);
+        blake2b_256(&[], &key_input)
+    }
     pub fn obfuscate(&self, input: &[u8]) -> Vec<u8> {
         let mut out = vec![0u8; input.len() + SM_SALT_LEN];
         self.obfuscate_slice(input, &mut out);
         out
     }
     pub fn deobfuscate(&self, input: &[u8]) -> Result<Vec<u8>> {
-        if input.len() <= SM_SALT_LEN { return Err(Error::Protocol("Salamander packet too short".into())); }
+        if input.len() <= SM_SALT_LEN {
+            return Err(Error::Protocol("Salamander packet too short".into()));
+        }
         let mut out = vec![0u8; input.len() - SM_SALT_LEN];
         let n = self.deobfuscate_slice(input, &mut out);
-        if n == 0 { return Err(Error::Protocol("Salamander deobfuscate failed".into())); }
+        if n == 0 {
+            return Err(Error::Protocol("Salamander deobfuscate failed".into()));
+        }
         Ok(out)
     }
     pub fn obfuscate_slice(&self, input: &[u8], output: &mut [u8]) -> usize {
         let out_len = input.len() + SM_SALT_LEN;
-        if output.len() < out_len { return 0; }
+        if output.len() < out_len {
+            return 0;
+        }
         let mut salt = [0u8; SM_SALT_LEN];
         rand::thread_rng().fill(&mut salt);
         output[..SM_SALT_LEN].copy_from_slice(&salt);
         let key = self.key(&salt);
-        for (i, &b) in input.iter().enumerate() { output[i + SM_SALT_LEN] = b ^ key[i % SM_KEY_LEN]; }
+        for (i, &b) in input.iter().enumerate() {
+            output[i + SM_SALT_LEN] = b ^ key[i % SM_KEY_LEN];
+        }
         out_len
     }
     pub fn deobfuscate_slice(&self, input: &[u8], output: &mut [u8]) -> usize {
-        if input.len() <= SM_SALT_LEN { return 0; }
+        if input.len() <= SM_SALT_LEN {
+            return 0;
+        }
         let out_len = input.len() - SM_SALT_LEN;
-        if output.len() < out_len { return 0; }
+        if output.len() < out_len {
+            return 0;
+        }
         let salt = &input[..SM_SALT_LEN];
         let key = self.key(salt);
-        for (i, &b) in input[SM_SALT_LEN..].iter().enumerate() { output[i] = b ^ key[i % SM_KEY_LEN]; }
+        for (i, &b) in input[SM_SALT_LEN..].iter().enumerate() {
+            output[i] = b ^ key[i % SM_KEY_LEN];
+        }
         out_len
     }
 }

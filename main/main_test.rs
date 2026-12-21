@@ -4,6 +4,6 @@ mod tests {
 
     #[test]
     fn test_main_version() {
-        assert_eq!(version(), "26.3.27");
+        assert_eq!(version(), "26.11.9");
     }
 }

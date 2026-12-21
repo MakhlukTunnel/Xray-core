@@ -1,0 +1,44 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 2222,
+      "protocol": "ssh",
+      "settings": {
+        "clients": [
+          {
+            "username": "alice",
+            "password": "example-password-change-me"
+          }
+        ],
+        "maxChannels": 256,
+        "authenticationTimeout": 60,
+        "idleTimeout": 600
+      },
+      "streamSettings": {
+        "network": "httpcustom",
+        "security": "none",
+        "httpcustomSettings": {
+          "response": "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

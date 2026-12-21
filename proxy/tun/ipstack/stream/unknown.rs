@@ -15,7 +15,14 @@ pub struct IpStackUnknownTransport {
 }
 
 impl IpStackUnknownTransport {
-    pub(crate) fn new(src_addr: IpAddr, dst_addr: IpAddr, payload: Vec<u8>, ip: &IpHeader, mtu: u16, packet_sender: PacketSender) -> Self {
+    pub(crate) fn new(
+        src_addr: IpAddr,
+        dst_addr: IpAddr,
+        payload: Vec<u8>,
+        ip: &IpHeader,
+        mtu: u16,
+        packet_sender: PacketSender,
+    ) -> Self {
         let protocol = match ip {
             IpHeader::Ipv4(ip) => ip.protocol,
             IpHeader::Ipv6(ip) => ip.next_header,
@@ -61,7 +68,8 @@ impl IpStackUnknownTransport {
     pub fn create_rev_packet(&self, payload: &mut Vec<u8>) -> std::io::Result<NetworkPacket> {
         match (self.dst_addr, self.src_addr) {
             (std::net::IpAddr::V4(dst), std::net::IpAddr::V4(src)) => {
-                let mut ip_h = Ipv4Header::new(0, TTL, self.protocol, dst.octets(), src.octets()).map_err(IpStackError::from)?;
+                let mut ip_h = Ipv4Header::new(0, TTL, self.protocol, dst.octets(), src.octets())
+                    .map_err(IpStackError::from)?;
                 let line_buffer = self.mtu.saturating_sub(ip_h.header_len() as u16);
 
                 let p = if payload.len() > line_buffer as usize {
@@ -92,7 +100,8 @@ impl IpStackUnknownTransport {
                 } else {
                     std::mem::take(payload)
                 };
-                ip_h.set_payload_length(p.len()).map_err(IpStackError::from)?;
+                ip_h.set_payload_length(p.len())
+                    .map_err(IpStackError::from)?;
                 Ok(NetworkPacket {
                     ip: IpHeader::Ipv6(ip_h),
                     transport: TransportHeader::Unknown,

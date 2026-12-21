@@ -5,6 +5,8 @@ pub mod manager;
 pub mod policy;
 
 #[cfg(test)]
+mod config_test;
+#[cfg(test)]
 pub mod manager_test;
 
 pub use config::{PolicyLevelConfig, default_policy};

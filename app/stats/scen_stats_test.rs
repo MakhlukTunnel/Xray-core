@@ -23,10 +23,10 @@ mod tests {
         let mgr = StatsManager::new();
         let uplink = mgr
             .register_counter("inbound>>>proxy>>>traffic>>>uplink")
-            .await;
+            .unwrap();
         let downlink = mgr
             .register_counter("inbound>>>proxy>>>traffic>>>downlink")
-            .await;
+            .unwrap();
 
         uplink.add(1024);
         downlink.add(2048);

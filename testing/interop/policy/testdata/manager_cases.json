@@ -1,0 +1,625 @@
+[
+  {
+    "name": "direct-empty",
+    "kind": "direct",
+    "policy": {}
+  },
+  {
+    "name": "direct-empty-timeout",
+    "kind": "direct",
+    "policy": {
+      "timeout": {}
+    }
+  },
+  {
+    "name": "direct-handshake-0",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "handshake": {
+          "value": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-handshake-4294967295",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "handshake": {
+          "value": 4294967295
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-connection_idle-0",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "connection_idle": {
+          "value": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-connection_idle-4294967295",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "connection_idle": {
+          "value": 4294967295
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-uplink_only-0",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "uplink_only": {
+          "value": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-uplink_only-4294967295",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "uplink_only": {
+          "value": 4294967295
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-downlink_only-0",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "downlink_only": {
+          "value": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-downlink_only-4294967295",
+    "kind": "direct",
+    "policy": {
+      "timeout": {
+        "downlink_only": {
+          "value": 4294967295
+        }
+      }
+    }
+  },
+  {
+    "name": "direct-stats-0",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": false,
+        "user_downlink": false,
+        "user_online": false
+      }
+    }
+  },
+  {
+    "name": "direct-stats-1",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": true,
+        "user_downlink": false,
+        "user_online": false
+      }
+    }
+  },
+  {
+    "name": "direct-stats-2",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": false,
+        "user_downlink": true,
+        "user_online": false
+      }
+    }
+  },
+  {
+    "name": "direct-stats-3",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": true,
+        "user_downlink": true,
+        "user_online": false
+      }
+    }
+  },
+  {
+    "name": "direct-stats-4",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": false,
+        "user_downlink": false,
+        "user_online": true
+      }
+    }
+  },
+  {
+    "name": "direct-stats-5",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": true,
+        "user_downlink": false,
+        "user_online": true
+      }
+    }
+  },
+  {
+    "name": "direct-stats-6",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": false,
+        "user_downlink": true,
+        "user_online": true
+      }
+    }
+  },
+  {
+    "name": "direct-stats-7",
+    "kind": "direct",
+    "policy": {
+      "stats": {
+        "user_uplink": true,
+        "user_downlink": true,
+        "user_online": true
+      }
+    }
+  },
+  {
+    "name": "direct-buffer--1",
+    "kind": "direct",
+    "policy": {
+      "buffer": {
+        "connection": -1
+      }
+    }
+  },
+  {
+    "name": "direct-buffer-0",
+    "kind": "direct",
+    "policy": {
+      "buffer": {
+        "connection": 0
+      }
+    }
+  },
+  {
+    "name": "direct-buffer-17",
+    "kind": "direct",
+    "policy": {
+      "buffer": {
+        "connection": 17
+      }
+    }
+  },
+  {
+    "name": "override-default-empty",
+    "kind": "override",
+    "default_base": true,
+    "overrides": [
+      {}
+    ]
+  },
+  {
+    "name": "override-partial-timeouts",
+    "kind": "override",
+    "default_base": true,
+    "overrides": [
+      {
+        "timeout": {
+          "handshake": {
+            "value": 0
+          }
+        }
+      },
+      {
+        "timeout": {
+          "downlink_only": {
+            "value": 9
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-first-stats-win",
+    "kind": "override",
+    "default_base": true,
+    "overrides": [
+      {
+        "stats": {
+          "user_uplink": true
+        }
+      },
+      {
+        "stats": {
+          "user_downlink": true,
+          "user_online": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-empty-stats-then-enabled",
+    "kind": "override",
+    "default_base": true,
+    "overrides": [
+      {
+        "stats": {}
+      },
+      {
+        "stats": {
+          "user_online": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-buffer-last-wins",
+    "kind": "override",
+    "default_base": true,
+    "overrides": [
+      {
+        "buffer": {
+          "connection": -1
+        }
+      },
+      {
+        "buffer": {
+          "connection": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-nil-timeout-empty-message",
+    "kind": "override",
+    "base": {},
+    "overrides": [
+      {
+        "timeout": {}
+      }
+    ]
+  },
+  {
+    "name": "override-nil-timeout-handshake-panics",
+    "kind": "override",
+    "base": {},
+    "overrides": [
+      {
+        "timeout": {
+          "handshake": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-nil-timeout-downlink-panics",
+    "kind": "override",
+    "base": {},
+    "overrides": [
+      {
+        "timeout": {
+          "downlink_only": {
+            "value": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "override-existing-stats-win",
+    "kind": "override",
+    "base": {
+      "stats": {
+        "user_uplink": true
+      }
+    },
+    "overrides": [
+      {
+        "stats": {}
+      }
+    ]
+  },
+  {
+    "name": "override-existing-empty-timeout",
+    "kind": "override",
+    "base": {
+      "timeout": {}
+    },
+    "overrides": [
+      {
+        "timeout": {
+          "uplink_only": {
+            "value": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "system-stats-0",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": false,
+        "outbound_uplink": false,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-1",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": false,
+        "outbound_uplink": false,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-2",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": true,
+        "outbound_uplink": false,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-3",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": true,
+        "outbound_uplink": false,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-4",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": false,
+        "outbound_uplink": true,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-5",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": false,
+        "outbound_uplink": true,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-6",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": true,
+        "outbound_uplink": true,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-7",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": true,
+        "outbound_uplink": true,
+        "outbound_downlink": false
+      }
+    }
+  },
+  {
+    "name": "system-stats-8",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": false,
+        "outbound_uplink": false,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-9",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": false,
+        "outbound_uplink": false,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-10",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": true,
+        "outbound_uplink": false,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-11",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": true,
+        "outbound_uplink": false,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-12",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": false,
+        "outbound_uplink": true,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-13",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": false,
+        "outbound_uplink": true,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-14",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": false,
+        "inbound_downlink": true,
+        "outbound_uplink": true,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-stats-15",
+    "kind": "system",
+    "system": {
+      "stats": {
+        "inbound_uplink": true,
+        "inbound_downlink": true,
+        "outbound_uplink": true,
+        "outbound_downlink": true
+      }
+    }
+  },
+  {
+    "name": "system-nil-stats-panics",
+    "kind": "system",
+    "system": {}
+  },
+  {
+    "name": "manager-empty",
+    "kind": "manager",
+    "config": {}
+  },
+  {
+    "name": "manager-configured-empty",
+    "kind": "manager",
+    "config": {
+      "level": {
+        "0": {}
+      }
+    }
+  },
+  {
+    "name": "manager-partial-and-buffer",
+    "kind": "manager",
+    "config": {
+      "level": {
+        "0": {
+          "timeout": {
+            "handshake": {
+              "value": 0
+            }
+          },
+          "stats": {
+            "user_online": true
+          }
+        },
+        "1": {
+          "timeout": {
+            "connection_idle": {
+              "value": 13
+            }
+          }
+        },
+        "7": {
+          "buffer": {
+            "connection": -1
+          }
+        },
+        "4294967295": {
+          "buffer": {
+            "connection": 0
+          }
+        }
+      },
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    }
+  },
+  {
+    "name": "manager-system-nil-stats-panics",
+    "kind": "manager",
+    "config": {
+      "system": {}
+    }
+  },
+  {
+    "name": "default-manager",
+    "kind": "default-manager"
+  }
+]

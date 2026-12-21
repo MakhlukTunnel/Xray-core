@@ -39,6 +39,10 @@ mod tests {
 
         let res1 = cached_ns.query_ip("localhost").await.unwrap();
         assert!(!res1.is_empty());
+        assert_eq!(
+            cached_ns.cached_ips("localhost.", true, false),
+            Some(res1.clone())
+        );
 
         let res2 = cached_ns.query_ip("localhost").await.unwrap();
         assert_eq!(res1, res2);

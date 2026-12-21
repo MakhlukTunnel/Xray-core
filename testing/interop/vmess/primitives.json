@@ -1,0 +1,47 @@
+{
+  "authID": "59d4c8a9b63309767d8fc9739a1141b2",
+  "authRandom": "46effb3e",
+  "commandKey": "8e12bc156ecaf05b7f0a83a21aa77742",
+  "kdfEmpty": "a272ea8a62bf20763d10c6443eb908c7f167f221b07f8cc8c4ef741324b7f050",
+  "kdfLongPath": "d1ecac78418765689670c1c149419483bef298ad2b7a4ca8d809d8dd3dd55587",
+  "kdfPaths": "a6fa7dee0735e6a3de0e7b64523b3e041b4d95bd6c0f7960620aa03263c68406",
+  "payload": "696e646570656e64656e74207072696d617279205872617920564d65737320686561646572206669787475726500ff",
+  "sealedHeader": "cbdb846e0394cea2b252faf3f72d2ce2e5d923960a9e594ee2b3e02cace5166271f665f91bf56f8ebf20410f7dfac02e013fd0bc8531abb0ce3bac9737b2f20501d28de47e3676a21d2402525e09680635fb8d7399da7b206c09a39a17a6650ee1c30969501a46cf34",
+  "shake": [
+    0,
+    50914,
+    62,
+    29560,
+    61,
+    58290,
+    33,
+    56010,
+    1,
+    33367,
+    56,
+    10231,
+    38,
+    64179,
+    42,
+    3477,
+    11,
+    51800,
+    7,
+    43577,
+    36,
+    53466,
+    14,
+    44040
+  ],
+  "reference": {
+    "baseline": "/root/Xray-core",
+    "sources": {
+      "proxy/vmess/aead/kdf.go": "3a952ce537daef3a8aacf4cb2141c6a210a4c19f4e09054217874a8c2cd78682",
+      "proxy/vmess/aead/authid.go": "9fafcdaa0f87b975f727af67ea043a4eea6884456f3faf6c4f6ac3467bbd2039",
+      "proxy/vmess/aead/encrypt.go": "9c55c0c690493a24786a8700cf9a693c7c0781261621963721a99ef1ee44b2ca",
+      "proxy/vmess/aead/consts.go": "a8dcd9f4590ce446fc6fdebdae5105f2ec039248355d92a50b333b1fbff7670d",
+      "proxy/vmess/encoding/auth.go": "1897d9bfca74d959b37e3490f40bb9a86786bdbe5492676e9b5e186a3697e7ad",
+      "common/protocol/id.go": "b503dc5a9551e192ceb0ed1590f8711a578eaee938fe4e8a4f0b247073b2f4fa"
+    }
+  }
+}

@@ -51,15 +51,19 @@ pub struct UdpHop {
     pub interval_max: i64,
 }
 
+/// Go `transport/internet/config.proto` QuicParams (tags 1-16).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuicParams {
     #[serde(default)]
     pub congestion: String,
     #[serde(default)]
+    pub bbr_profile: String,
+    #[serde(default)]
     pub brutal_up: u64,
     #[serde(default)]
     pub brutal_down: u64,
-    pub udp_hop: Option<UdpHop>,
+    #[serde(default)]
+    pub brutal_disable_loss_compensation: bool,
     #[serde(default)]
     pub init_stream_receive_window: u64,
     #[serde(default)]
@@ -75,7 +79,13 @@ pub struct QuicParams {
     #[serde(default)]
     pub disable_path_mtu_discovery: bool,
     #[serde(default)]
+    pub disable_chrome_parrot: bool,
+    #[serde(default)]
+    pub disable_gso: bool,
+    #[serde(default)]
     pub max_incoming_streams: i64,
+    #[serde(default)]
+    pub disable_stateless_reset: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

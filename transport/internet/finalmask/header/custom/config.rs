@@ -1,4 +1,13 @@
+// Mirrors config.go: the proto types carry the wrap entry points.
+// TCP wrapping is the handshake in tcp.rs (client writes first,
+// server reads first); UDP wrapping is the header mask in udp.rs,
+// plus the standalone handshake variants.
 use serde::{Deserialize, Serialize};
+
+pub use super::config_pb::{
+    Expr, ExprArg, TCPConfig, TCPItem, TCPSequence, UDPConfig, UDPItem, UDPStandaloneConfig,
+    expr_arg,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomHeaderConfig {
@@ -6,54 +15,46 @@ pub struct CustomHeaderConfig {
     pub header: Vec<u8>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TCPItem {
-    #[serde(default)]
-    pub delay_min: i64,
-    #[serde(default)]
-    pub delay_max: i64,
-    #[serde(default)]
-    pub rand: i32,
-    #[serde(default)]
-    pub rand_min: i32,
-    #[serde(default)]
-    pub rand_max: i32,
-    #[serde(default)]
-    pub packet: Vec<u8>,
+impl TCPConfig {
+    /// Go WrapConnClient: handshake runs on first write.
+    pub fn wrap_conn_client<S>(&self, conn: S) -> super::tcp::TcpCustomClientConn<S> {
+        super::tcp::TcpCustomClientConn::new(self.clone(), conn)
+    }
+
+    /// Go WrapConnServer: handshake runs on first read.
+    pub fn wrap_conn_server<S>(&self, conn: S) -> super::tcp::TcpCustomServerConn<S> {
+        super::tcp::TcpCustomServerConn::new(self.clone(), conn)
+    }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TCPSequence {
-    #[serde(default)]
-    pub sequence: Vec<TCPItem>,
+impl UDPConfig {
+    /// Go WrapPacketConnClient.
+    pub fn wrap_packet_conn_client(
+        &self,
+    ) -> crate::common::errors::Result<super::udp::UdpCustomClient> {
+        super::udp::UdpCustomClient::try_new(self)
+    }
+
+    /// Go WrapPacketConnServer.
+    pub fn wrap_packet_conn_server(
+        &self,
+    ) -> crate::common::errors::Result<super::udp::UdpCustomServer> {
+        super::udp::UdpCustomServer::try_new(self)
+    }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TCPConfig {
-    #[serde(default)]
-    pub clients: Vec<TCPSequence>,
-    #[serde(default)]
-    pub servers: Vec<TCPSequence>,
-    #[serde(default)]
-    pub errors: Vec<TCPSequence>,
-}
+impl UDPStandaloneConfig {
+    /// Go WrapPacketConnClient (standalone handshake mode).
+    pub fn wrap_packet_conn_client(
+        &self,
+    ) -> crate::common::errors::Result<super::udp::UdpCustomStandaloneClient> {
+        super::udp::UdpCustomStandaloneClient::try_new(self)
+    }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UDPItem {
-    #[serde(default)]
-    pub rand: i32,
-    #[serde(default)]
-    pub rand_min: i32,
-    #[serde(default)]
-    pub rand_max: i32,
-    #[serde(default)]
-    pub packet: Vec<u8>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UDPConfig {
-    #[serde(default)]
-    pub client: Vec<UDPItem>,
-    #[serde(default)]
-    pub server: Vec<UDPItem>,
+    /// Go WrapPacketConnServer (standalone handshake mode).
+    pub fn wrap_packet_conn_server(
+        &self,
+    ) -> crate::common::errors::Result<super::udp::UdpCustomStandaloneServer> {
+        super::udp::UdpCustomStandaloneServer::try_new(self)
+    }
 }

@@ -1,12 +1,12 @@
-use async_trait::async_trait;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use tokio::sync::{Mutex, RwLock, mpsc, oneshot};
 use crate::common::buf::Buffer;
 use crate::common::errors::{Error, Result};
 use crate::common::net::Destination;
 use crate::common::protocol::udp::UdpPacket;
 use crate::transport::link::Link;
+use async_trait::async_trait;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::{Mutex, RwLock, mpsc, oneshot};
 
 pub type ResponseCallback = Arc<dyn Fn(&UdpPacket) + Send + Sync>;
 
@@ -19,7 +19,11 @@ pub trait LinkDispatcher: Send + Sync {
 impl<F> LinkDispatcher for F
 where
     F: Fn(Destination) -> Result<Link> + Send + Sync,
-{ async fn dispatch(&self, dest: Destination) -> Result<Link> { (self)(dest) } }
+{
+    async fn dispatch(&self, dest: Destination) -> Result<Link> {
+        (self)(dest)
+    }
+}
 
 pub struct ConnEntry {
     pub link: Link,
@@ -30,8 +34,11 @@ pub struct ConnEntry {
 impl ConnEntry {
     pub fn close(&self) {
         if !self.closed.swap(true, Ordering::SeqCst) {
-            if let Ok(mut guard) = self.cancel_tx.try_lock() && let Some(tx) = guard.take()
-            { let _ = tx.send(()); }
+            if let Ok(mut guard) = self.cancel_tx.try_lock()
+                && let Some(tx) = guard.take()
+            {
+                let _ = tx.send(());
+            }
             let link = self.link.clone();
             tokio::spawn(async move {
                 link.reader.interrupt().await;
@@ -68,16 +75,34 @@ impl Dispatcher {
     pub async fn remove_ray(&self) {
         self.closed.store(true, Ordering::SeqCst);
         let mut guard = self.conn.write().await;
-        if let Some(entry) = guard.take() { entry.close(); }
+        if let Some(entry) = guard.take() {
+            entry.close();
+        }
     }
     pub async fn get_inbound_ray(&self, dest: Destination) -> Result<Arc<ConnEntry>> {
-        if self.closed.load(Ordering::SeqCst) { return Err(Error::Other("dispatcher is closed".into())); }
-        if let Some(entry) = self.conn.read().await.as_ref().filter(|e| !e.closed.load(Ordering::SeqCst)) {
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(Error::Other("dispatcher is closed".into()));
+        }
+        if let Some(entry) = self
+            .conn
+            .read()
+            .await
+            .as_ref()
+            .filter(|e| !e.closed.load(Ordering::SeqCst))
+        {
             return Ok(entry.clone());
         }
         let mut guard = self.conn.write().await;
-        if self.closed.load(Ordering::SeqCst) { return Err(Error::Other("dispatcher is closed".into())); }
-        if let Some(entry) = guard.as_ref().filter(|e| !e.closed.load(Ordering::SeqCst)) { return Ok(entry.clone()); }
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(Error::Other("dispatcher is closed".into()));
+        }
+        if let Some(entry) = guard.as_ref().filter(|e| !e.closed.load(Ordering::SeqCst)) {
+            return Ok(entry.clone());
+        }
+        crate::common::errors::log_info(format!(
+            "establishing new connection for {}",
+            dest.go_string()
+        ));
         let link = self.dispatcher.dispatch(dest.clone()).await?;
         let (cancel_tx, mut cancel_rx) = oneshot::channel();
         let entry = Arc::new(ConnEntry {
@@ -86,7 +111,11 @@ impl Dispatcher {
             closed: Arc::new(AtomicBool::new(false)),
         });
         *guard = Some(entry.clone());
-        let (callback, call_close, entry_clone) = (self.callback.clone(), self.call_close.clone(), entry.clone());
+        let (callback, call_close, entry_clone) = (
+            self.callback.clone(),
+            self.call_close.clone(),
+            entry.clone(),
+        );
         tokio::spawn(async move {
             let reader = link.reader;
             loop {
@@ -98,18 +127,51 @@ impl Dispatcher {
                                 callback(&UdpPacket::new(buf, dest.clone(), Destination::default()));
                             }
                         }
-                        _ => break,
+                        Ok(_) => break,
+                        Err(e) => {
+                            if entry_clone.closed.load(Ordering::SeqCst) {
+                                crate::common::errors::log_debug_inner(
+                                    &e,
+                                    "UDP input closed locally",
+                                );
+                            } else if !matches!(e, Error::Eof) {
+                                crate::common::errors::log_info_inner(
+                                    &e,
+                                    "failed to handle UDP input",
+                                );
+                            }
+                            break;
+                        }
                     }
                 }
             }
             entry_clone.close();
-            if let Some(close_fn) = call_close { close_fn(); }
+            if let Some(close_fn) = call_close {
+                close_fn();
+            }
         });
         Ok(entry)
     }
     pub async fn dispatch(&self, destination: Destination, payload: Buffer) -> Result<()> {
-        let entry = self.get_inbound_ray(destination).await?;
-        entry.link.writer.write_buffer(payload).await
+        crate::common::errors::log_debug(format!(
+            "dispatch request to: {}",
+            destination.go_string()
+        ));
+        let entry = match self.get_inbound_ray(destination).await {
+            Ok(entry) => entry,
+            Err(e) => {
+                crate::common::errors::log_info_inner(&e, "failed to get inbound");
+                return Err(e);
+            }
+        };
+        match entry.link.writer.write_buffer(payload).await {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                crate::common::errors::log_info_inner(&e, "failed to write first UDP payload");
+                entry.close();
+                Err(e)
+            }
+        }
     }
 }
 
@@ -121,7 +183,13 @@ pub struct DispatcherConn {
 
 impl DispatcherConn {
     pub async fn read_from(&self, buf: &mut [u8]) -> Result<(usize, Destination)> {
-        let pkt = self.cache_rx.lock().await.recv().await.ok_or_else(|| Error::Other("dispatcher conn closed".into()))?;
+        let pkt = self
+            .cache_rx
+            .lock()
+            .await
+            .recv()
+            .await
+            .ok_or_else(|| Error::Other("dispatcher conn closed".into()))?;
         let bytes = pkt.payload.as_slice();
         let n = bytes.len().min(buf.len());
         buf[..n].copy_from_slice(&bytes[..n]);
@@ -132,15 +200,27 @@ impl DispatcherConn {
         self.dispatcher.dispatch(dest, buffer).await?;
         Ok(buf.len())
     }
-    pub fn is_closed(&self) -> bool { self.closed.load(Ordering::SeqCst) }
-    pub async fn close(&self) { if !self.closed.swap(true, Ordering::SeqCst) { self.dispatcher.remove_ray().await; } }
+    pub fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
+    }
+    pub async fn close(&self) {
+        if !self.closed.swap(true, Ordering::SeqCst) {
+            self.dispatcher.remove_ray().await;
+        }
+    }
 }
 
 pub async fn dial_dispatcher(dispatcher: Arc<dyn LinkDispatcher>) -> Result<DispatcherConn> {
     let ((tx, rx), closed) = (mpsc::channel(16), Arc::new(AtomicBool::new(false)));
     let c = closed.clone();
     let cb: ResponseCallback = Arc::new(move |pkt: &UdpPacket| {
-        if !c.load(Ordering::Relaxed) { let _ = tx.try_send(pkt.clone()); }
+        if !c.load(Ordering::Relaxed) {
+            let _ = tx.try_send(pkt.clone());
+        }
     });
-    Ok(DispatcherConn { dispatcher: Arc::new(Dispatcher::new(dispatcher, cb)), cache_rx: Mutex::new(rx), closed })
+    Ok(DispatcherConn {
+        dispatcher: Arc::new(Dispatcher::new(dispatcher, cb)),
+        cache_rx: Mutex::new(rx),
+        closed,
+    })
 }

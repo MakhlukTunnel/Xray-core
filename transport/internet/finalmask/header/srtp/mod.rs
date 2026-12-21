@@ -19,7 +19,9 @@ impl SrtpHeader {
             number: rng.r#gen(),
         }
     }
-    pub fn size(&self) -> usize { 4 }
+    pub fn size(&self) -> usize {
+        4
+    }
     pub fn serialize(&mut self, buf: &mut [u8]) {
         self.number = self.number.wrapping_add(1);
         buf[0..2].copy_from_slice(&self.header.to_be_bytes());
@@ -33,5 +35,7 @@ impl SrtpHeader {
 }
 
 impl Default for SrtpHeader {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

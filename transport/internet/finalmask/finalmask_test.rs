@@ -1,9 +1,22 @@
 #[cfg(test)]
 mod tests {
-    use crate::transport::internet::finalmask::{
-        FragmentConfig, Fragmenter, NoiseConfig, NoiseGenerator,
+    use crate::common::errors::Result;
+    use crate::transport::internet::finalmask::noise::{
+        Item, PacketSink, Segment, SegmentKind, new_conn_client_with_sink,
     };
-    use std::time::Duration;
+    use crate::transport::internet::finalmask::{FragmentConfig, Fragmenter, NoiseConfig};
+    use std::{net::SocketAddr, sync::Arc, time::Duration};
+
+    struct NullSink;
+    #[async_trait::async_trait]
+    impl PacketSink for NullSink {
+        async fn send_to(&self, payload: &[u8], _addr: SocketAddr) -> Result<usize> {
+            Ok(payload.len())
+        }
+        async fn recv_from(&self, _buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+            Ok((0, "127.0.0.1:0".parse().unwrap()))
+        }
+    }
 
     #[tokio::test]
     async fn test_finalmask_fragment_and_noise() {
@@ -25,15 +38,18 @@ mod tests {
             .unwrap();
         assert_eq!(output, fake_tls_hello);
 
-        let noise_gen = NoiseGenerator::new(NoiseConfig {
-            min_len: 15,
-            max_len: 30,
-            min_delay: Duration::from_millis(1),
-            max_delay: Duration::from_millis(2),
+        // Noise segment build (Go buildSegment random size range).
+        let conn = new_conn_client_with_sink(Arc::new(NoiseConfig::default()), Arc::new(NullSink))
+            .unwrap();
+        let noise = conn.build_packet(&Item {
+            segments: vec![Segment {
+                kind: SegmentKind::Random as i32,
+                min_size: 15,
+                max_size: 30,
+                ..Default::default()
+            }],
             ..Default::default()
         });
-
-        let noise = noise_gen.generate_noise_packet();
         assert!(noise.len() >= 15 && noise.len() <= 30);
     }
 }

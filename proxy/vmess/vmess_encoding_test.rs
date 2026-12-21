@@ -46,3 +46,68 @@ mod tests {
         assert_eq!(dec_resp.response_header_byte, 0x37);
     }
 }
+
+#[cfg(test)]
+mod secure_tests {
+    use crate::common::net::{Address, Destination};
+    use crate::common::protocol::RequestCommand;
+    use crate::proxy::vmess::encoding::RequestHeader;
+    use std::io::Cursor;
+    use uuid::Uuid;
+    #[tokio::test]
+    async fn secure_header_roundtrip() {
+        let id = Uuid::new_v4();
+        let h = RequestHeader::new(
+            id,
+            RequestCommand::Tcp,
+            Destination::tcp(Address::Domain("example.com".into()), 443),
+        );
+        let mut b = Vec::new();
+        h.encode_secure(&mut b).await.unwrap();
+        let d = RequestHeader::decode_secure(&mut Cursor::new(b), &[id])
+            .await
+            .unwrap();
+        assert_eq!(d.user_id, id);
+        assert_eq!(d.destination, h.destination);
+        assert_eq!(d.request_body_key, h.request_body_key);
+        assert_eq!(d.option, 0x0d);
+        assert_eq!(d.security, 3);
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use crate::common::net::{Address, Destination};
+    use crate::common::protocol::RequestCommand;
+    use crate::proxy::vmess::encoding::{
+        RequestHeader,
+        stream::{wrap_client, wrap_server},
+    };
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+    use tokio::time::{Duration, timeout};
+    use uuid::Uuid;
+    #[tokio::test]
+    async fn secure_body_roundtrip() {
+        let id = Uuid::new_v4();
+        let h = RequestHeader::new(
+            id,
+            RequestCommand::Tcp,
+            Destination::tcp(Address::Domain("example.com".into()), 443),
+        );
+        let (a, b) = duplex(256 * 1024);
+        let mut client = wrap_client(a, h.clone());
+        let mut server = wrap_server(b, h);
+        let msg = b"hello vmess body";
+        client.write_all(msg).await.unwrap();
+        let mut got = vec![0; msg.len()];
+        timeout(Duration::from_secs(3), server.read_exact(&mut got))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(got, msg);
+        server.write_all(b"reply").await.unwrap();
+        let mut reply = vec![0; 5];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(&reply, b"reply");
+    }
+}

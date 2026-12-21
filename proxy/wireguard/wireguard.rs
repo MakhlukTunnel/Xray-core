@@ -9,13 +9,26 @@ pub const DEFAULT_MTU: u32 = 1420;
 pub fn parse_endpoints(endpoints: &[String]) -> Result<(Vec<IpAddr>, bool, bool)> {
     let (mut addrs, mut has_v4, mut has_v6) = (Vec::with_capacity(endpoints.len()), false, false);
     for s in endpoints {
-        let (ip_str, prefix_opt) = s.split_once('/').map_or((s.as_str(), None), |(i, p)| (i, Some(p)));
-        let addr = IpAddr::from_str(ip_str).map_err(|e| Error::Config(format!("invalid IP: {}", e)))?;
+        let (ip_str, prefix_opt) = s
+            .split_once('/')
+            .map_or((s.as_str(), None), |(i, p)| (i, Some(p)));
+        let addr =
+            IpAddr::from_str(ip_str).map_err(|e| Error::Config(format!("invalid IP: {}", e)))?;
         if let Some(p_str) = prefix_opt {
-            let prefix: u8 = p_str.parse().map_err(|_| Error::Config("invalid subnet prefix".into()))?;
+            let prefix: u8 = p_str
+                .parse()
+                .map_err(|_| Error::Config("invalid subnet prefix".into()))?;
             match addr {
-                IpAddr::V4(_) if prefix != 32 => return Err(Error::Config("interface address subnet should be /32 for IPv4".into())),
-                IpAddr::V6(_) if prefix != 128 => return Err(Error::Config("interface address subnet should be /128 for IPv6".into())),
+                IpAddr::V4(_) if prefix != 32 => {
+                    return Err(Error::Config(
+                        "interface address subnet should be /32 for IPv4".into(),
+                    ));
+                }
+                IpAddr::V6(_) if prefix != 128 => {
+                    return Err(Error::Config(
+                        "interface address subnet should be /128 for IPv6".into(),
+                    ));
+                }
                 _ => {}
             }
         }
@@ -26,14 +39,26 @@ pub fn parse_endpoints(endpoints: &[String]) -> Result<(Vec<IpAddr>, bool, bool)
     Ok((addrs, has_v4, has_v6))
 }
 
-pub fn create_ipc_request(conf: &WireGuardConfig, is_client: bool, listen_port: Option<u16>) -> String {
+pub fn create_ipc_request(
+    conf: &WireGuardConfig,
+    is_client: bool,
+    listen_port: Option<u16>,
+) -> String {
     use std::fmt::Write;
     let mut req = format!("private_key={}\n", conf.secret_key);
-    if !is_client { let _ = writeln!(req, "listen_port={}", listen_port.unwrap_or(1337)); }
+    if !is_client {
+        let _ = writeln!(req, "listen_port={}", listen_port.unwrap_or(1337));
+    }
     for peer in &conf.peers {
-        if !peer.public_key.is_empty() { let _ = writeln!(req, "public_key={}", peer.public_key); }
-        if !peer.endpoint.is_empty() { let _ = writeln!(req, "endpoint={}", peer.endpoint); }
-        if peer.keepalive != 0 { let _ = writeln!(req, "persistent_keepalive_interval={}", peer.keepalive); }
+        if !peer.public_key.is_empty() {
+            let _ = writeln!(req, "public_key={}", peer.public_key);
+        }
+        if !peer.endpoint.is_empty() {
+            let _ = writeln!(req, "endpoint={}", peer.endpoint);
+        }
+        if peer.keepalive != 0 {
+            let _ = writeln!(req, "persistent_keepalive_interval={}", peer.keepalive);
+        }
     }
     req
 }
@@ -44,7 +69,11 @@ mod tests {
     use super::*;
     #[test]
     fn test_parse_endpoints() {
-        let eps = vec!["10.0.0.2/32".to_string(), "fd00::2/128".to_string(), "1.1.1.1".to_string()];
+        let eps = vec![
+            "10.0.0.2/32".to_string(),
+            "fd00::2/128".to_string(),
+            "1.1.1.1".to_string(),
+        ];
         let (parsed, has_v4, has_v6) = parse_endpoints(&eps).expect("valid endpoints");
         assert_eq!(parsed.len(), 3);
         assert!(has_v4);

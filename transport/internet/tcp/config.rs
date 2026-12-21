@@ -9,5 +9,7 @@ pub struct TcpConfig {
 }
 
 impl TcpConfig {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 }

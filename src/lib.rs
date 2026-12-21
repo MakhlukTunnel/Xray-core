@@ -1,5 +1,12 @@
 #![allow(clippy::module_inception)]
 #![allow(clippy::type_complexity)]
+// Client-only build cfg-gates server registration points; the
+// now-unreferenced server helpers are dead code for the linker
+// to strip, not warnings to chase per item.
+#![cfg_attr(
+    feature = "client-only",
+    allow(dead_code, unused_imports, unused_variables)
+)]
 
 #[path = "../common/mod.rs"]
 pub mod common;
@@ -26,9 +33,6 @@ pub mod core;
 #[path = "../testing/mod.rs"]
 pub mod testing;
 
+#[cfg(not(feature = "client-only"))]
 #[path = "../main/mod.rs"]
 pub mod main;
-
-#[cfg(debug_assertions)]
-#[path = "../debug_panel/mod.rs"]
-pub mod debug_panel;

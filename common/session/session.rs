@@ -3,11 +3,20 @@ pub use crate::common::protocol::SessionContext as Session;
 use crate::common::net::Destination;
 use crate::common::protocol::MemoryUser;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 
-static SESSION_ID_COUNTER: AtomicU32 = AtomicU32::new(1000);
+/// Go `session.NewID`: random u32, never 0.
+pub fn new_id() -> crate::common::ctx::ID {
+    loop {
+        let id: u32 = rand::random();
+        if id != 0 {
+            return id;
+        }
+    }
+}
 
-pub fn new_session_id() -> u32 { SESSION_ID_COUNTER.fetch_add(1, Ordering::Relaxed) }
+pub fn new_session_id() -> u32 {
+    new_id()
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Inbound {
@@ -29,12 +38,18 @@ pub struct Outbound {
     pub can_splice_copy: i32,
 }
 
+/// Go `session.SniffingRequest`: the excluded lists are compiled
+/// geodata matchers (registry-backed, so geosite/geoip reloads apply),
+/// not raw rule strings.
 #[derive(Debug, Clone, Default)]
 pub struct SniffingRequest {
     pub enabled: bool,
     pub metadata_only: bool,
     pub route_only: bool,
-    pub exclude_for_domain: Vec<String>,
+    pub exclude_for_domain:
+        Option<std::sync::Arc<crate::common::geodata::domain_registry::DynamicDomainMatcher>>,
+    pub exclude_for_ip:
+        Option<std::sync::Arc<crate::common::geodata::ip_registry::DynamicIpMatcher>>,
     pub override_destination_for_protocol: Vec<String>,
 }
 
@@ -50,7 +65,9 @@ impl Content {
     pub fn set_attribute(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.attributes.insert(key.into(), value.into());
     }
-    pub fn attribute(&self, key: &str) -> Option<&str> { self.attributes.get(key).map(|s| s.as_str()) }
+    pub fn attribute(&self, key: &str) -> Option<&str> {
+        self.attributes.get(key).map(|s| s.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Default)]

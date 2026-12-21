@@ -15,6 +15,7 @@ mod tests {
     fn test_tun_ip_packet_parsing() {
         let mut packet = vec![0u8; 28];
         packet[0] = 0x45;
+        packet[2..4].copy_from_slice(&28u16.to_be_bytes());
         packet[9] = 17;
         packet[12] = 192;
         packet[13] = 168;
@@ -55,5 +56,98 @@ mod tests {
         let pkt = hub1.recv().await.unwrap();
         assert_eq!(pkt.payload, b"ping from hub2");
         assert_eq!(pkt.source, addr2);
+    }
+
+    #[tokio::test]
+    async fn userspace_device_dispatches_complete_ipv4_and_ipv6_udp_packets() {
+        use crate::proxy::tun::{
+            ipstack::{IpStack, IpStackConfig},
+            runner::dispatch_tun_stream,
+        };
+        use std::{net::IpAddr, sync::Arc, time::Duration};
+        use tokio::{
+            io::{AsyncReadExt, AsyncWriteExt},
+            net::UdpSocket,
+        };
+        for (bind, source) in [("127.0.0.1:0", "10.0.0.2"), ("[::1]:0", "fd00::2")] {
+            let socket = UdpSocket::bind(bind).await.unwrap();
+            let target = socket.local_addr().unwrap();
+            let echo = tokio::spawn(async move {
+                let mut data = vec![0; 65535];
+                loop {
+                    let (size, remote) = socket.recv_from(&mut data).await.unwrap();
+                    socket.send_to(&data[..size], remote).await.unwrap();
+                }
+            });
+            let built =
+                crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                    "outbounds":[{"tag":"direct","protocol":"freedom"}]
+                }))
+                .unwrap()
+                .build()
+                .unwrap();
+            let dispatcher = Arc::new(
+                crate::app::dispatcher::DefaultDispatcher::new(
+                    built.outbounds,
+                    Arc::new(built.router),
+                )
+                .with_default_outbound(built.default_outbound_tag.unwrap()),
+            );
+            let (device, mut application) = tokio::io::duplex(65536);
+            let stack = IpStack::new(IpStackConfig::default(), device);
+            let mut relay = None;
+            for payload in [
+                Vec::new(),
+                vec![0x5a; 1200],
+                b"after large packet".to_vec(),
+                Vec::new(),
+            ] {
+                let source: IpAddr = source.parse().unwrap();
+                let builder = match (source, target.ip()) {
+                    (IpAddr::V4(src), IpAddr::V4(dst)) => {
+                        etherparse::PacketBuilder::ipv4(src.octets(), dst.octets(), 64)
+                    }
+                    (IpAddr::V6(src), IpAddr::V6(dst)) => {
+                        etherparse::PacketBuilder::ipv6(src.octets(), dst.octets(), 64)
+                    }
+                    _ => unreachable!(),
+                }
+                .udp(12345, target.port());
+                let mut bytes = Vec::new();
+                builder.write(&mut bytes, &payload).unwrap();
+                application.write_all(&bytes).await.unwrap();
+                if relay.is_none() {
+                    let stream = tokio::time::timeout(Duration::from_secs(2), stack.accept())
+                        .await
+                        .unwrap()
+                        .unwrap();
+                    relay = Some(tokio::spawn(dispatch_tun_stream(
+                        stream,
+                        dispatcher.clone(),
+                        None,
+                    )));
+                }
+                let mut response = vec![0; bytes.len()];
+                tokio::time::timeout(
+                    Duration::from_secs(2),
+                    application.read_exact(&mut response),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+                let packet = etherparse::SlicedPacket::from_ip(&response).unwrap();
+                let Some(etherparse::TransportSlice::Udp(udp)) = packet.transport else {
+                    panic!("not UDP")
+                };
+                assert_eq!(udp.source_port(), target.port());
+                assert_eq!(udp.destination_port(), 12345);
+                assert_eq!(udp.payload(), payload);
+            }
+            let relay = relay.unwrap();
+            relay.abort();
+            assert!(relay.await.unwrap_err().is_cancelled());
+            echo.abort();
+            let _ = echo.await;
+        }
     }
 }

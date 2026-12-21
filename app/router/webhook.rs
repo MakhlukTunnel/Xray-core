@@ -5,25 +5,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// `utils.SplitHTTPUnixURL` from the Go webhook notifier.
 pub fn parse_url(raw: &str) -> (String, String) {
-    if raw.is_empty() || (!raw.starts_with('/') && !raw.starts_with('\\') && !raw.starts_with('@'))
-    { return (raw.to_string(), String::new()); }
-    if let Some(idx) = raw.find(":/") {
-        let http_url = format!("http://localhost{}", &raw[idx + 1..]);
-        let socket_path = raw[..idx].to_string();
-        (http_url, socket_path)
-    } else {
-        ("http://localhost/".to_string(), raw.to_string())
-    }
+    crate::common::utils::unixsocket::split_http_unix_url(raw)
 }
 
+/// `utils.ResolveSocketPath` from the Go webhook notifier.
 pub fn resolve_socket_path(path: &str) -> String {
-    if path.is_empty() || !path.starts_with('@') { return path.to_string(); }
-    if path.starts_with("@@") {
-        path[1..].to_string()
-    } else {
-        path.to_string()
-    }
+    crate::common::utils::unixsocket::resolve_socket_path(path)
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,11 +56,24 @@ pub struct WebhookEvent {
 
 impl WebhookEvent {
     pub fn new(outbound_tag: impl Into<String>) -> Self {
-        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
         Self {
-            email: None, level: None, protocol: None, network: None, source: None, destination: None,
-            original_target: None, route_target: None, inbound_tag: None, inbound_name: None, inbound_local: None,
-            outbound_tag: Some(outbound_tag.into()), ts,
+            email: None,
+            level: None,
+            protocol: None,
+            network: None,
+            source: None,
+            destination: None,
+            original_target: None,
+            route_target: None,
+            inbound_tag: None,
+            inbound_name: None,
+            inbound_local: None,
+            outbound_tag: Some(outbound_tag.into()),
+            ts,
         }
     }
 }
@@ -87,27 +89,42 @@ pub struct WebhookNotifier {
 
 impl WebhookNotifier {
     pub fn new(cfg: &WebhookConfig) -> Result<Option<Self>> {
-        if cfg.url.is_empty() { return Ok(None); }
+        if cfg.url.is_empty() {
+            return Ok(None);
+        }
         let (url, sock) = parse_url(&cfg.url);
         Ok(Some(Self {
-            url, socket_path: resolve_socket_path(&sock), headers: cfg.headers.clone(), deduplication: cfg.deduplication,
-            seen: Arc::new(RwLock::new(HashMap::new())), closed: Arc::new(AtomicBool::new(false)),
+            url,
+            socket_path: resolve_socket_path(&sock),
+            headers: cfg.headers.clone(),
+            deduplication: cfg.deduplication,
+            seen: Arc::new(RwLock::new(HashMap::new())),
+            closed: Arc::new(AtomicBool::new(false)),
         }))
     }
     pub fn is_duplicate(&self, email: &str) -> bool {
-        if self.deduplication == 0 || email.is_empty() { return false; }
+        if self.deduplication == 0 || email.is_empty() {
+            return false;
+        }
         let ttl = Duration::from_secs(self.deduplication as u64);
         let now = Instant::now();
         if let Ok(mut seen) = self.seen.write() {
-            if let Some(&prev) = seen.get(email) && now.duration_since(prev) < ttl
-            { return true; }
+            if let Some(&prev) = seen.get(email)
+                && now.duration_since(prev) < ttl
+            {
+                return true;
+            }
             seen.insert(email.to_string(), now);
         }
         false
     }
     pub fn build_event(
-        outbound_tag: &str, inbound_tag: Option<&str>, email: Option<&str>,
-        network: Option<&str>, source: Option<&str>, destination: Option<&str>,
+        outbound_tag: &str,
+        inbound_tag: Option<&str>,
+        email: Option<&str>,
+        network: Option<&str>,
+        source: Option<&str>,
+        destination: Option<&str>,
     ) -> WebhookEvent {
         let mut ev = WebhookEvent::new(outbound_tag);
         ev.inbound_tag = inbound_tag.map(str::to_string);
@@ -117,7 +134,9 @@ impl WebhookNotifier {
         ev.destination = destination.map(str::to_string);
         ev
     }
-    pub fn close(&self) { self.closed.store(true, Ordering::SeqCst); }
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,10 +152,15 @@ pub struct WebhookSender {
 }
 
 impl WebhookSender {
-    pub fn new(url: impl Into<String>) -> Self { Self { url: url.into() } }
-    pub fn url(&self) -> &str { &self.url }
+    pub fn new(url: impl Into<String>) -> Self {
+        Self { url: url.into() }
+    }
+    pub fn url(&self) -> &str {
+        &self.url
+    }
     pub fn format_payload(&self, payload: &WebhookPayload) -> Result<String> {
-        serde_json::to_string(payload).map_err(|e| Error::Protocol(format!("Webhook JSON error: {}", e)))
+        serde_json::to_string(payload)
+            .map_err(|e| Error::Protocol(format!("Webhook JSON error: {}", e)))
     }
 }
 

@@ -1,12 +1,13 @@
 pub mod errors;
-pub mod feature_errors;
-pub mod multi_error;
 #[cfg(test)]
 pub mod errors_test;
+pub mod feature_errors;
+pub mod multi_error;
 
+pub(crate) use errors::do_log_package;
 pub use errors::{
-    Error, ErrorDetail, Result, cause, get_severity, log_debug, log_debug_inner, log_error,
-    log_error_inner, log_info, log_info_inner, log_warning, log_warning_inner,
+    Error, ErrorDetail, Result, cause, error_is, get_severity, log_debug, log_debug_inner,
+    log_error, log_error_inner, log_info, log_info_inner, log_warning, log_warning_inner,
     new as new_error_detail, new_error,
 };
 pub use feature_errors::{

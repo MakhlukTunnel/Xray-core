@@ -8,9 +8,9 @@ pub mod hub;
 pub mod config_test;
 
 pub use config::GrpcConfig;
-pub use dial::GrpcDialer;
+pub use dial::{GrpcDialer, client_stream};
 pub use grpc::{DEFAULT_SERVICE_NAME, PROTOCOL_NAME};
-pub use hub::GrpcListener;
+pub use hub::{GrpcListener, server_requests};
 
 use crate::common::errors::{Error, Result};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -28,7 +28,9 @@ impl GrpcStream {
     pub async fn decode_frame<R: AsyncRead + Unpin>(reader: &mut R) -> Result<Vec<u8>> {
         let _flag = reader.read_u8().await?;
         let len = reader.read_u32().await? as usize;
-        if len > 16 * 1024 * 1024 { return Err(Error::Protocol("gRPC frame too large".into())); }
+        if len > 16 * 1024 * 1024 {
+            return Err(Error::Protocol("gRPC frame too large".into()));
+        }
         let mut buf = vec![0u8; len];
         reader.read_exact(&mut buf).await?;
         Ok(buf)

@@ -1,0 +1,45 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "ssh",
+      "settings": {
+        "address": "203.0.113.10",
+        "port": 2222,
+        "username": "alice",
+        "connectTimeout": 15,
+        "keepAlive": 30,
+        "udpEnabled": true,
+        "dnsOverTcp": true,
+        "udpGatewayHost": "127.0.0.1",
+        "udpGatewayPorts": [
+          7300,
+          7200
+        ],
+        "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACCWt19uIFsNByZX2YHroY4PuKXIqFop4GGrkGQoOgP8XAAAAJjvNXnl7zV5\n5QAAAAtzc2gtZWQyNTUxOQAAACCWt19uIFsNByZX2YHroY4PuKXIqFop4GGrkGQoOgP8XA\nAAAECqxoKHdRR7eV/3m2JNvPky1RzG6ZRJ/9ZM359JEGZBTpa3X24gWw0HJlfZgeuhjg+4\npcioWingYauQZCg6A/xcAAAAEXJvb3RAaHRjaC1ydW50aW1lAQIDBA==\n-----END OPENSSH PRIVATE KEY-----"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "none"
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ]
+}

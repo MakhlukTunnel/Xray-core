@@ -30,7 +30,9 @@ impl<W: AsyncWrite + Unpin> Writer<W> {
             global_id: [0u8; 8],
         }
     }
-    pub fn set_global_id(&mut self, id: [u8; 8]) { self.global_id = id; }
+    pub fn set_global_id(&mut self, id: [u8; 8]) {
+        self.global_id = id;
+    }
     fn get_next_frame_meta(&mut self) -> FrameMetadata {
         let mut meta = FrameMetadata::new(
             self.id,
@@ -82,6 +84,10 @@ pub struct FrameWriter<W> {
 }
 
 impl<W: AsyncWrite + Unpin> FrameWriter<W> {
-    pub fn new(writer: W) -> Self { Self { writer } }
-    pub async fn write_frame(&mut self, frame: &Frame) -> Result<()> { frame.write_to(&mut self.writer).await }
+    pub fn new(writer: W) -> Self {
+        Self { writer }
+    }
+    pub async fn write_frame(&mut self, frame: &Frame) -> Result<()> {
+        frame.write_to(&mut self.writer).await
+    }
 }

@@ -64,7 +64,9 @@ impl HealthPingRTTS {
             ((self.idx as usize + step) % self.capacity) as isize
         }
     }
-    pub fn get(&mut self) -> HealthPingStats { self.get_statistics() }
+    pub fn get(&mut self) -> HealthPingStats {
+        self.get_statistics()
+    }
     pub fn get_statistics(&self) -> HealthPingStats {
         let mut stats = HealthPingStats {
             all: 0,
@@ -77,7 +79,11 @@ impl HealthPingRTTS {
         let now = Instant::now();
         let (mut sum_nanos, mut valid_rtts) = (0u64, Vec::new());
         for rtt in &self.rtts {
-            if rtt.time.is_some_and(|t| now.duration_since(t) <= self.validity) && rtt.value != Duration::ZERO {
+            if rtt
+                .time
+                .is_some_and(|t| now.duration_since(t) <= self.validity)
+                && rtt.value != Duration::ZERO
+            {
                 if rtt.value == RTT_FAILED {
                     stats.fail += 1;
                 } else {
@@ -100,7 +106,10 @@ impl HealthPingRTTS {
             avg_nanos / 2
         } else {
             let avg_f = avg_nanos as f64;
-            let var: f64 = valid_rtts.iter().map(|r| (r.as_nanos() as f64 - avg_f).powi(2)).sum();
+            let var: f64 = valid_rtts
+                .iter()
+                .map(|r| (r.as_nanos() as f64 - avg_f).powi(2))
+                .sum();
             (var / cnt as f64).sqrt() as u64
         };
         stats.deviation = Duration::from_nanos(std_nanos);
@@ -109,12 +118,15 @@ impl HealthPingRTTS {
     pub fn get_with_cache(&mut self) -> HealthPingStats {
         let now = Instant::now();
         let fresh = match (self.stats.as_ref(), self.last_update_at, self.idx) {
-            (Some(s), Some(last), idx) if idx >= 0 => self.rtts[idx as usize].time
+            (Some(s), Some(last), idx) if idx >= 0 => self.rtts[idx as usize]
+                .time
                 .is_some_and(|t| last >= t && !self.find_outdated(now))
                 .then(|| s.clone()),
             _ => None,
         };
-        if let Some(s) = fresh { return s; }
+        if let Some(s) = fresh {
+            return s;
+        }
         let s = self.get_statistics();
         self.stats = Some(s.clone());
         self.last_update_at = Some(now);
@@ -123,8 +135,11 @@ impl HealthPingRTTS {
     fn find_outdated(&self, now: Instant) -> bool {
         for i in (self.capacity - 1)..(2 * self.capacity) {
             let idx = i % self.capacity;
-            if let Some(t) = self.rtts[idx].time && now.duration_since(t) > self.validity
-            { return true; }
+            if let Some(t) = self.rtts[idx].time
+                && now.duration_since(t) > self.validity
+            {
+                return true;
+            }
         }
         false
     }

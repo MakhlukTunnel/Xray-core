@@ -3,48 +3,71 @@ use crate::proxy::tun::OutboundInterface;
 use socket2::TcpKeepalive;
 use std::sync::{Arc, RwLock};
 use std::{net::SocketAddr, time::Duration};
-use tokio::{net::{TcpSocket, TcpStream, UdpSocket}, time::timeout};
-use tracing::{debug, error, trace};
+use tokio::{
+    net::{TcpSocket, TcpStream, UdpSocket},
+    time::timeout,
+};
 
 pub type AndroidProtectFn = Arc<dyn Fn(i32) -> bool + Send + Sync>;
 
 static ANDROID_PROTECT_FN: RwLock<Option<AndroidProtectFn>> = RwLock::new(None);
 
 pub fn register_android_protect_fn(protector: Option<AndroidProtectFn>) {
-    if let Ok(mut guard) = ANDROID_PROTECT_FN.write() { *guard = protector; }
+    if let Ok(mut guard) = ANDROID_PROTECT_FN.write() {
+        *guard = protector;
+    }
 }
 
 pub fn protect_android_socket(fd: i32) -> bool {
-    if let Ok(guard) = ANDROID_PROTECT_FN.read() && let Some(ref f) = *guard
-    { return f(fd); }
+    if let Ok(guard) = ANDROID_PROTECT_FN.read()
+        && let Some(ref f) = *guard
+    {
+        return f(fd);
+    }
     true
 }
 
 pub fn apply_tcp_options(s: &TcpStream) -> std::io::Result<()> {
-    let ka = TcpKeepalive::new().with_time(Duration::from_secs(10)).with_interval(Duration::from_secs(1));
+    let ka = TcpKeepalive::new()
+        .with_time(Duration::from_secs(10))
+        .with_interval(Duration::from_secs(1));
     #[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
     let ka = ka.with_retries(3);
     socket2::SockRef::from(s).set_tcp_keepalive(&ka)?;
     s.set_nodelay(true)
 }
 
-pub async fn new_tcp_stream(endpoint: SocketAddr, iface: Option<&OutboundInterface>) -> std::io::Result<TcpStream> {
-    let family = if endpoint.is_ipv4() { socket2::Domain::IPV4 } else { socket2::Domain::IPV6 };
+pub async fn new_tcp_stream(
+    endpoint: SocketAddr,
+    iface: Option<&OutboundInterface>,
+) -> std::io::Result<TcpStream> {
+    let family = if endpoint.is_ipv4() {
+        socket2::Domain::IPV4
+    } else {
+        socket2::Domain::IPV6
+    };
     let socket = socket2::Socket::new(family, socket2::Type::STREAM, None)?;
-    debug!("created tcp socket for {}", endpoint);
+    crate::common::errors::log_debug(format!("created tcp socket for {}", endpoint));
     #[cfg(target_os = "android")]
     if !endpoint.ip().is_loopback() {
         use std::os::fd::AsRawFd;
         protect_android_socket(socket.as_raw_fd());
     }
-    if !cfg!(target_os = "android") && !endpoint.ip().is_loopback() && let Some(iface) = iface {
+    if !cfg!(target_os = "android")
+        && !endpoint.ip().is_loopback()
+        && let Some(iface) = iface
+    {
         must_bind_socket_on_interface(&socket, iface, family)?;
-        trace!("tcp socket bound to interface: {socket:?}");
+        crate::common::errors::log_debug(format!("tcp socket bound to interface: {socket:?}"));
     }
     socket.set_keepalive(true)?;
     socket.set_nodelay(true)?;
     socket.set_nonblocking(true)?;
-    timeout(Duration::from_secs(10), TcpSocket::from_std_stream(socket.into()).connect(endpoint)).await?
+    timeout(
+        Duration::from_secs(10),
+        TcpSocket::from_std_stream(socket.into()).connect(endpoint),
+    )
+    .await?
 }
 
 pub async fn new_udp_socket(
@@ -57,16 +80,20 @@ pub async fn new_udp_socket(
             let d = socket2::Domain::for_address(hint);
             (socket2::Socket::new(d, socket2::Type::DGRAM, None)?, d)
         }
-        (None, Some(src), _) if src.is_ipv6() => {
-            (try_create_dualstack_socket(src, socket2::Type::DGRAM)?.0, socket2::Domain::IPV6)
-        }
+        (None, Some(src), _) if src.is_ipv6() => (
+            try_create_dualstack_socket(src, socket2::Type::DGRAM)?.0,
+            socket2::Domain::IPV6,
+        ),
         (None, _, Some(iface)) if iface.addr_v6.is_some() => (
             socket2::Socket::new(socket2::Domain::IPV6, socket2::Type::DGRAM, None)?,
             socket2::Domain::IPV6,
         ),
-        _ => (socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::DGRAM, None)?, socket2::Domain::IPV4),
+        _ => (
+            socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::DGRAM, None)?,
+            socket2::Domain::IPV4,
+        ),
     };
-    debug!("created udp socket");
+    crate::common::errors::log_debug("created udp socket");
     #[cfg(target_os = "android")]
     {
         use std::os::fd::AsRawFd;
@@ -77,25 +104,44 @@ pub async fn new_udp_socket(
         match (src, iface) {
             (_, Some(iface)) if !dst_is_loopback => {
                 must_bind_socket_on_interface(&socket, iface, family).inspect_err(|x| {
-                    error!("failed to bind socket to interface: {}", x);
+                    crate::common::errors::log_error(format!(
+                        "failed to bind socket to interface: {}",
+                        x
+                    ));
                 })?;
                 #[cfg(target_os = "windows")]
-                if let Some(addr) = src { socket.bind(&socket2::SockAddr::from(addr))?; }
-                trace!(iface = ?iface, "udp socket bound: {socket:?}");
+                if let Some(addr) = src {
+                    socket.bind(&socket2::SockAddr::from(addr))?;
+                }
+                crate::common::errors::log_debug(format!(
+                    "udp socket bound: {socket:?} iface={iface:?}"
+                ));
             }
             (Some(src), _) => {
                 socket.bind(&src.into())?;
-                trace!(src = ?src, "udp socket bound: {socket:?}");
+                crate::common::errors::log_debug(format!(
+                    "udp socket bound: {socket:?} src={src:?}"
+                ));
             }
             (None, _) => {
                 #[cfg(target_os = "windows")]
                 {
-                    let bind_addr: SocketAddr = if family == socket2::Domain::IPV6 { "[::]:0" } else { "0.0.0.0:0" }.parse().unwrap();
+                    let bind_addr: SocketAddr = if family == socket2::Domain::IPV6 {
+                        "[::]:0"
+                    } else {
+                        "0.0.0.0:0"
+                    }
+                    .parse()
+                    .unwrap();
                     socket.bind(&socket2::SockAddr::from(bind_addr))?;
-                    trace!(addr = ?bind_addr, "udp socket bound to default address on Windows: {socket:?}");
+                    crate::common::errors::log_debug(format!(
+                        "udp socket bound to default address on Windows: {socket:?} addr={bind_addr:?}"
+                    ));
                 }
                 #[cfg(not(target_os = "windows"))]
-                trace!("udp socket not bound to any specific address: {socket:?}");
+                crate::common::errors::log_debug(format!(
+                    "udp socket not bound to any specific address: {socket:?}"
+                ));
             }
         }
     }
@@ -110,6 +156,8 @@ pub fn try_create_dualstack_socket(
 ) -> std::io::Result<(socket2::Socket, socket2::Domain)> {
     let domain = socket2::Domain::for_address(addr);
     let socket = socket2::Socket::new(domain, socket_type, None)?;
-    if domain == socket2::Domain::IPV6 { let _ = socket.set_only_v6(false); }
+    if domain == socket2::Domain::IPV6 {
+        let _ = socket.set_only_v6(false);
+    }
     Ok((socket, domain))
 }

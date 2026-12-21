@@ -1,0 +1,58 @@
+[
+  {
+    "carrierClosed": false,
+    "case": "closed-child",
+    "offers": 1,
+    "payloadError": false,
+    "remaining": "next frame",
+    "size": 1
+  },
+  {
+    "carrierClosed": false,
+    "case": "closed-child",
+    "offers": 1,
+    "payloadError": false,
+    "remaining": "next frame",
+    "size": 8193
+  },
+  {
+    "carrierClosed": false,
+    "case": "closed-child",
+    "offers": 1,
+    "payloadError": false,
+    "remaining": "next frame",
+    "size": 65535
+  },
+  {
+    "attempts": 1,
+    "carrierClosed": true,
+    "case": "physical-write",
+    "responseData": false,
+    "sameCause": true
+  },
+  {
+    "attempts": 1,
+    "carrierClosed": true,
+    "case": "physical-write",
+    "responseData": true,
+    "sameCause": true
+  },
+  {
+    "carrierClosed": false,
+    "case": "accepted-backend",
+    "endOption": 2,
+    "nextChild": 3
+  },
+  {
+    "carrierClosed": true,
+    "case": "dispatch-admission",
+    "sameCause": true
+  },
+  {
+    "carrierClosed": false,
+    "case": "response-close",
+    "endOption": 0,
+    "inputEOF": true,
+    "reusedID": true
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 5353,
+      "protocol": "http",
+      "settings": {},
+      "streamSettings": {
+        "network": "slowdns",
+        "security": "none",
+        "slowdnsSettings": {
+          "domain": "t.example.com",
+          "privateKey": "b8e1373f5b7de4249090f75acb53a462be9cd862b447387ac027db572882396f",
+          "mtu": 1232,
+          "maxSessions": 64,
+          "maxStreams": 256
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -5,12 +5,25 @@ pub fn is_closed_or_canceled(err: &Error) -> bool {
     match err {
         Error::Io(e) => matches!(
             e.kind(),
-            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted
-                | io::ErrorKind::NotConnected | io::ErrorKind::UnexpectedEof | io::ErrorKind::Interrupted
+            io::ErrorKind::BrokenPipe
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::ConnectionAborted
+                | io::ErrorKind::NotConnected
+                | io::ErrorKind::UnexpectedEof
+                | io::ErrorKind::Interrupted
         ),
         Error::Other(msg) => {
             let m = msg.to_lowercase();
-            ["closed", "canceled", "cancelled", "broken pipe", "eof", "connection reset"].iter().any(|k| m.contains(k))
+            [
+                "closed",
+                "canceled",
+                "cancelled",
+                "broken pipe",
+                "eof",
+                "connection reset",
+            ]
+            .iter()
+            .any(|k| m.contains(k))
         }
         _ => false,
     }

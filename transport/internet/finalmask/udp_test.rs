@@ -82,12 +82,14 @@ mod tests {
                     rand_min: 0,
                     rand_max: 0,
                     packet: b"MAGIC-REQ".to_vec(),
+                    ..Default::default()
                 },
                 UDPItem {
                     rand: 4,
                     rand_min: 0xaa,
                     rand_max: 0xaa,
                     packet: vec![],
+                    ..Default::default()
                 },
             ],
             server: vec![UDPItem {
@@ -95,6 +97,7 @@ mod tests {
                 rand_min: 0,
                 rand_max: 0,
                 packet: b"MAGIC-RESP".to_vec(),
+                ..Default::default()
             }],
         };
 

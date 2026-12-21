@@ -1,0 +1,175 @@
+[
+  {
+    "config": {
+      "outbounds": [
+        {
+          "protocol": "freedom"
+        }
+      ]
+    },
+    "levels": {
+      "0": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      },
+      "1": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          600,
+          1,
+          1
+        ]
+      },
+      "7": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    },
+    "system_buffer": 0,
+    "system_outbound_uplink": false
+  },
+  {
+    "config": {
+      "outbounds": [
+        {
+          "protocol": "freedom"
+        }
+      ],
+      "policy": null
+    },
+    "levels": {
+      "0": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      },
+      "1": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          600,
+          1,
+          1
+        ]
+      },
+      "7": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    },
+    "system_buffer": 0,
+    "system_outbound_uplink": false
+  },
+  {
+    "config": {
+      "outbounds": [
+        {
+          "protocol": "freedom"
+        }
+      ],
+      "policy": {}
+    },
+    "levels": {
+      "0": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      },
+      "1": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      },
+      "7": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    },
+    "system_buffer": 0,
+    "system_outbound_uplink": false
+  },
+  {
+    "config": {
+      "outbounds": [
+        {
+          "protocol": "freedom"
+        }
+      ],
+      "policy": {
+        "levels": {
+          "1": {
+            "connIdle": 13,
+            "bufferSize": 17
+          }
+        },
+        "system": {
+          "statsOutboundUplink": true
+        }
+      }
+    },
+    "levels": {
+      "0": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      },
+      "1": {
+        "buffer": 17408,
+        "timeouts": [
+          60,
+          13,
+          1,
+          1
+        ]
+      },
+      "7": {
+        "buffer": 2097152,
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    },
+    "system_buffer": 0,
+    "system_outbound_uplink": true
+  }
+]

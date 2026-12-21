@@ -38,7 +38,10 @@ mod tests {
         assert_eq!(retrieved_outbounds.len(), 1);
         assert_eq!(retrieved_outbounds[0].tag, "direct");
 
-        let mut content = Content { protocol: "http".to_string(), ..Default::default() };
+        let mut content = Content {
+            protocol: "http".to_string(),
+            ..Default::default()
+        };
         content.set_attribute("key", "val");
         context_with_content(&ctx, Arc::new(content));
 

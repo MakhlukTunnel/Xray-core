@@ -28,7 +28,7 @@ mod tests {
                     "port": vless_port,
                     "listen": "127.0.0.1",
                     "protocol": "vless",
-                    "settings": { "clients": [{ "id": user_id.to_string() }] }
+                    "settings": { "decryption": "none", "clients": [{ "id": user_id.to_string() }] }
                 }],
                 "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
             }))
@@ -55,7 +55,7 @@ mod tests {
                             "vnext": [{
                                 "address": "127.0.0.1",
                                 "port": vless_port,
-                                "users": [{ "id": user_id.to_string() }]
+                                "users": [{ "id": user_id.to_string(), "encryption": "none" }]
                             }]
                         }
                     },

@@ -1,0 +1,5976 @@
+[
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 300,
+    "error": "multierr: rcode: 5 | ",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": false,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 600,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": false,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "missing",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1",
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1",
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "192.0.2.1",
+      "2001:db8::1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "192.0.2.1",
+      "2001:db8::1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.1",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.1",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v4",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "2001:db8::1",
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "2001:db8::1",
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1",
+      "2001:db8::1"
+    ],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1",
+      "2001:db8::1"
+    ],
+    "ttl": 300,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 80,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 80,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 70,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 70,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "2001:db8::1",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "2001:db8::1",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "v6",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 80,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 80,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 80,
+    "error": "features/dns: empty response",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 80,
+    "error": "multierr: rcode: 5 | features/dns: empty response | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "multierr: features/dns: empty response | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "multierr: rcode: 5 | features/dns: empty response | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: features/dns: empty response | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 5 | features/dns: empty response | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: features/dns: empty response | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "empty",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | features/dns: empty response | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 45,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 70,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 70,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "multierr: rcode: 3 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "multierr: rcode: 5 | rcode: 3 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 70,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 70,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 3 | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "nxdomain",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": 20,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 2 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 5 | rcode: 2 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 2 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 5 | rcode: 2 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": 20,
+    "error": "rcode: 2",
+    "rcode": 2
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": 20,
+    "error": "multierr: rcode: 5 | rcode: 2 | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 2 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "servfail",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 2 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.2",
+      "192.0.2.1"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.2",
+      "192.0.2.1"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "192.0.2.2",
+      "2001:db8::1"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "192.0.2.2",
+      "2001:db8::1"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2",
+      "192.0.2.2"
+    ],
+    "ttl": -2,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": false,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "missing",
+    "extra": true,
+    "ips": [],
+    "ttl": 0,
+    "error": "app/dns: record not found",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": false,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v4",
+    "extra": true,
+    "ips": [
+      "192.0.2.1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": false,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "v6",
+    "extra": true,
+    "ips": [
+      "2001:db8::1"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 3 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "empty",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 3 | features/dns: empty response | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "nxdomain",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 3 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 3 | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "servfail",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 2 | ",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": false,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired",
+    "extra": true,
+    "ips": [
+      "192.0.2.2"
+    ],
+    "ttl": -4,
+    "error": "",
+    "rcode": 0
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": false,
+    "ips": [],
+    "ttl": -4,
+    "error": "rcode: 3",
+    "rcode": 3
+  },
+  {
+    "v4": true,
+    "v6": true,
+    "a": "expired-negative",
+    "aaaa": "expired-negative",
+    "extra": true,
+    "ips": [],
+    "ttl": -4,
+    "error": "multierr: rcode: 5 | rcode: 3 | rcode: 3 | ",
+    "rcode": 0
+  }
+]

@@ -11,7 +11,7 @@ mod tests {
         om.add_ip("10.0.0.1");
 
         om.add_ip("127.0.0.1");
-        om.add_ip("::1");
+        om.add_ip("[::1]");
 
         assert_eq!(om.count(), 2);
 

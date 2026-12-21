@@ -1,3 +1,5 @@
+use super::config_pb::Config;
+use crate::common::net::BoxStream;
 use rand::Rng;
 use std::collections::VecDeque;
 use std::future::Future;
@@ -7,8 +9,6 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::time::Sleep;
-use super::config_pb::Config;
-use crate::common::net::BoxStream;
 
 pub struct FragmentConn {
     pub stream: BoxStream,
@@ -41,12 +41,18 @@ impl FragmentConn {
         }
     }
     fn rand_between(min: i64, max: i64) -> i64 {
-        if min >= max { return min; }
+        if min >= max {
+            return min;
+        }
         rand::thread_rng().gen_range(min..=max)
     }
     fn sample_delay(&self, seg_idx: usize) -> u64 {
         let (d_min, d_max) = self.config.delay_for_segment(seg_idx);
-        if d_max > 0 { Self::rand_between(d_min, d_max).max(0) as u64 } else { 0 }
+        if d_max > 0 {
+            Self::rand_between(d_min, d_max).max(0) as u64
+        } else {
+            0
+        }
     }
     fn split_tls_record(&self, p: &[u8], record_len: usize) -> Vec<(Vec<u8>, u64)> {
         let data = &p[5..record_len];
@@ -56,11 +62,12 @@ impl FragmentConn {
             let seg_idx = split_num as usize;
             let (l_min, l_max) = self.config.length_for_segment(seg_idx);
             let chunk_len = Self::rand_between(l_min, l_max).max(1) as usize;
-            let to = if from + chunk_len > data.len() || (max_split > 0 && split_num + 1 >= max_split) {
-                data.len()
-            } else {
-                from + chunk_len
-            };
+            let to =
+                if from + chunk_len > data.len() || (max_split > 0 && split_num + 1 >= max_split) {
+                    data.len()
+                } else {
+                    from + chunk_len
+                };
             let l = to - from;
             let mut buff = Vec::with_capacity(5 + l);
             buff.extend_from_slice(&p[..3]);
@@ -79,7 +86,8 @@ impl FragmentConn {
             let seg_idx = split_num as usize;
             let (l_min, l_max) = self.config.length_for_segment(seg_idx);
             let chunk_len = Self::rand_between(l_min, l_max).max(1) as usize;
-            let to = if from + chunk_len > p.len() || (max_split > 0 && split_num + 1 >= max_split) {
+            let to = if from + chunk_len > p.len() || (max_split > 0 && split_num + 1 >= max_split)
+            {
                 p.len()
             } else {
                 from + chunk_len
@@ -93,7 +101,11 @@ impl FragmentConn {
     pub async fn write_fragmented(&mut self, p: &[u8]) -> io::Result<usize> {
         self.count += 1;
         if self.config.packets_from == 0 && self.config.packets_to == 1 {
-            let record_len = if p.len() > 5 { 5 + u16::from_be_bytes([p[3], p[4]]) as usize } else { 0 };
+            let record_len = if p.len() > 5 {
+                5 + u16::from_be_bytes([p[3], p[4]]) as usize
+            } else {
+                0
+            };
             if self.count != 1 || p.len() <= 5 || p[0] != 22 || p.len() < record_len {
                 self.stream.write_all(p).await?;
                 return Ok(p.len());
@@ -101,19 +113,26 @@ impl FragmentConn {
             let chunks = self.split_tls_record(p, record_len);
             if self.config.merge_tls_hello_segments() {
                 let hello: Vec<u8> = chunks.into_iter().flat_map(|(b, _)| b).collect();
-                if !hello.is_empty() { self.stream.write_all(&hello).await?; }
+                if !hello.is_empty() {
+                    self.stream.write_all(&hello).await?;
+                }
             } else {
                 for (buff, delay) in chunks {
                     self.stream.write_all(&buff).await?;
                     let _ = self.stream.flush().await;
-                    if delay > 0 { tokio::time::sleep(Duration::from_millis(delay)).await; }
+                    if delay > 0 {
+                        tokio::time::sleep(Duration::from_millis(delay)).await;
+                    }
                 }
             }
-            if p.len() > record_len { self.stream.write_all(&p[record_len..]).await?; }
+            if p.len() > record_len {
+                self.stream.write_all(&p[record_len..]).await?;
+            }
             return Ok(p.len());
         }
         if self.config.packets_from != 0
-            && (self.count < self.config.packets_from as u64 || self.count > self.config.packets_to as u64)
+            && (self.count < self.config.packets_from as u64
+                || self.count > self.config.packets_to as u64)
         {
             self.stream.write_all(p).await?;
             return Ok(p.len());
@@ -121,7 +140,9 @@ impl FragmentConn {
         for (chunk, delay) in self.split_raw_packet(p) {
             self.stream.write_all(&chunk).await?;
             let _ = self.stream.flush().await;
-            if delay > 0 { tokio::time::sleep(Duration::from_millis(delay)).await; }
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
         }
         Ok(p.len())
     }
@@ -138,7 +159,12 @@ impl FragmentConn {
             };
             while *offset < chunk.len() {
                 match Pin::new(&mut self.stream).poll_write(cx, &chunk[*offset..]) {
-                    Poll::Ready(Ok(0)) => return Poll::Ready(Err(io::Error::new(io::ErrorKind::WriteZero, "fragment write zero"))),
+                    Poll::Ready(Ok(0)) => {
+                        return Poll::Ready(Err(io::Error::new(
+                            io::ErrorKind::WriteZero,
+                            "fragment write zero",
+                        )));
+                    }
                     Poll::Ready(Ok(n)) => *offset += n,
                     Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                     Poll::Pending => return Poll::Pending,
@@ -148,25 +174,44 @@ impl FragmentConn {
             self.pending_chunks.pop_front();
             let _ = Pin::new(&mut self.stream).poll_flush(cx);
             if delay_ms > 0 {
-                self.sleep = Some(Box::pin(tokio::time::sleep(Duration::from_millis(delay_ms))));
+                self.sleep = Some(Box::pin(tokio::time::sleep(Duration::from_millis(
+                    delay_ms,
+                ))));
             }
         }
     }
-    pub fn splice(&self) -> bool { !self.server }
+    pub fn splice(&self) -> bool {
+        !self.server
+    }
 }
 
 impl crate::transport::internet::finalmask::finalmask::TcpMaskConn for FragmentConn {
-    fn splice(&self) -> bool { !self.server }
+    fn splice(&self) -> bool {
+        !self.server
+    }
 }
 
 impl AsyncRead for FragmentConn {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        // Drive queued fragment chunks while waiting for the reply;
+        // otherwise a relay that only reads after writing deadlocks
+        // with chunks still sleeping in the queue. The sleep timer
+        // registers the waker, so reads re-poll when it fires.
+        let _ = self.as_mut().get_mut().poll_drain_pending(cx);
         Pin::new(&mut self.stream).poll_read(cx, buf)
     }
 }
 
 impl AsyncWrite for FragmentConn {
-    fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
         match this.poll_drain_pending(cx) {
             Poll::Ready(Ok(())) => {}
@@ -175,21 +220,28 @@ impl AsyncWrite for FragmentConn {
         }
         this.count += 1;
         if this.config.packets_from == 0 && this.config.packets_to == 1 {
-            let record_len = if buf.len() > 5 { 5 + u16::from_be_bytes([buf[3], buf[4]]) as usize } else { 0 };
+            let record_len = if buf.len() > 5 {
+                5 + u16::from_be_bytes([buf[3], buf[4]]) as usize
+            } else {
+                0
+            };
             if this.count != 1 || buf.len() <= 5 || buf[0] != 22 || buf.len() < record_len {
                 return Pin::new(&mut this.stream).poll_write(cx, buf);
             }
             let chunks = this.split_tls_record(buf, record_len);
             if this.config.merge_tls_hello_segments() {
                 let hello: Vec<u8> = chunks.into_iter().flat_map(|(b, _)| b).collect();
-                if !hello.is_empty() { this.pending_chunks.push_back((hello, 0, 0)); }
+                if !hello.is_empty() {
+                    this.pending_chunks.push_back((hello, 0, 0));
+                }
             } else {
                 for (chunk, delay) in chunks {
                     this.pending_chunks.push_back((chunk, 0, delay));
                 }
             }
             if buf.len() > record_len {
-                this.pending_chunks.push_back((buf[record_len..].to_vec(), 0, 0));
+                this.pending_chunks
+                    .push_back((buf[record_len..].to_vec(), 0, 0));
             }
             if let Poll::Ready(Err(e)) = this.poll_drain_pending(cx) {
                 return Poll::Ready(Err(e));
@@ -197,7 +249,8 @@ impl AsyncWrite for FragmentConn {
             return Poll::Ready(Ok(buf.len()));
         }
         if this.config.packets_from != 0
-            && (this.count < this.config.packets_from as u64 || this.count > this.config.packets_to as u64)
+            && (this.count < this.config.packets_from as u64
+                || this.count > this.config.packets_to as u64)
         {
             return Pin::new(&mut this.stream).poll_write(cx, buf);
         }

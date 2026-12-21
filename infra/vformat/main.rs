@@ -3,13 +3,22 @@ use std::path::{Path, PathBuf};
 
 pub fn find_files_to_format(root: &Path, ext: &str) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    if !root.exists() { return files; }
+    if !root.exists() {
+        return files;
+    }
     fn walk_dir(dir: &Path, ext: &str, files: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return; };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for path in entries.flatten().map(|e| e.path()) {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if path.is_dir() && name != "target" && name != ".git" { walk_dir(&path, ext, files); }
-            else if path.is_file() && name.ends_with(ext) && !name.ends_with(".pb.rs") && !name.ends_with(".pb.go") {
+            if path.is_dir() && name != "target" && name != ".git" {
+                walk_dir(&path, ext, files);
+            } else if path.is_file()
+                && name.ends_with(ext)
+                && !name.ends_with(".pb.rs")
+                && !name.ends_with(".pb.go")
+            {
                 files.push(path);
             }
         }

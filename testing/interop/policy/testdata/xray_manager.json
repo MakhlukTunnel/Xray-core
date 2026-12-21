@@ -1,0 +1,2076 @@
+[
+  {
+    "case": {
+      "name": "direct-empty",
+      "kind": "direct",
+      "policy": {}
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-empty-timeout",
+      "kind": "direct",
+      "policy": {
+        "timeout": {}
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-handshake-0",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "handshake": {}
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-handshake-4294967295",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "handshake": {
+            "value": 4294967295
+          }
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          4294967295,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-connection_idle-0",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "connection_idle": {}
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-connection_idle-4294967295",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "connection_idle": {
+            "value": 4294967295
+          }
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          4294967295,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-uplink_only-0",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "uplink_only": {}
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-uplink_only-4294967295",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "uplink_only": {
+            "value": 4294967295
+          }
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          4294967295,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-downlink_only-0",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "downlink_only": {}
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-downlink_only-4294967295",
+      "kind": "direct",
+      "policy": {
+        "timeout": {
+          "downlink_only": {
+            "value": 4294967295
+          }
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          0,
+          4294967295
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-0",
+      "kind": "direct",
+      "policy": {
+        "stats": {}
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-1",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-2",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          true,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-3",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_uplink": true,
+          "user_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          true,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-4",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_online": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          true
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-5",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_uplink": true,
+          "user_online": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          false,
+          true
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-6",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_downlink": true,
+          "user_online": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          true,
+          true
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-stats-7",
+      "kind": "direct",
+      "policy": {
+        "stats": {
+          "user_uplink": true,
+          "user_downlink": true,
+          "user_online": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          true,
+          true
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-buffer--1",
+      "kind": "direct",
+      "policy": {
+        "buffer": {
+          "connection": -1
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": -1,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-buffer-0",
+      "kind": "direct",
+      "policy": {
+        "buffer": {}
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "direct-buffer-17",
+      "kind": "direct",
+      "policy": {
+        "buffer": {
+          "connection": 17
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 17,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-default-empty",
+      "kind": "override",
+      "default_base": true,
+      "overrides": [
+        {}
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-partial-timeouts",
+      "kind": "override",
+      "default_base": true,
+      "overrides": [
+        {
+          "timeout": {
+            "handshake": {}
+          }
+        },
+        {
+          "timeout": {
+            "downlink_only": {
+              "value": 9
+            }
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          300,
+          1,
+          9
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-first-stats-win",
+      "kind": "override",
+      "default_base": true,
+      "overrides": [
+        {
+          "stats": {
+            "user_uplink": true
+          }
+        },
+        {
+          "stats": {
+            "user_downlink": true,
+            "user_online": true
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-empty-stats-then-enabled",
+      "kind": "override",
+      "default_base": true,
+      "overrides": [
+        {
+          "stats": {}
+        },
+        {
+          "stats": {
+            "user_online": true
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-buffer-last-wins",
+      "kind": "override",
+      "default_base": true,
+      "overrides": [
+        {
+          "buffer": {
+            "connection": -1
+          }
+        },
+        {
+          "buffer": {}
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-nil-timeout-empty-message",
+      "kind": "override",
+      "base": {},
+      "overrides": [
+        {
+          "timeout": {}
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-nil-timeout-handshake-panics",
+      "kind": "override",
+      "base": {},
+      "overrides": [
+        {
+          "timeout": {
+            "handshake": {}
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": true
+    }
+  },
+  {
+    "case": {
+      "name": "override-nil-timeout-downlink-panics",
+      "kind": "override",
+      "base": {},
+      "overrides": [
+        {
+          "timeout": {
+            "downlink_only": {
+              "value": 2
+            }
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": true
+    }
+  },
+  {
+    "case": {
+      "name": "override-existing-stats-win",
+      "kind": "override",
+      "base": {
+        "stats": {
+          "user_uplink": true
+        }
+      },
+      "overrides": [
+        {
+          "stats": {}
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          true,
+          false,
+          false
+        ],
+        "timeouts": [
+          60,
+          300,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "override-existing-empty-timeout",
+      "kind": "override",
+      "base": {
+        "timeout": {
+          "uplink_only": {
+            "value": 5
+          }
+        }
+      },
+      "overrides": [
+        {
+          "timeout": {
+            "uplink_only": {
+              "value": 5
+            }
+          }
+        }
+      ]
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 2097152,
+        "stats": [
+          false,
+          false,
+          false
+        ],
+        "timeouts": [
+          0,
+          0,
+          5,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-0",
+      "kind": "system",
+      "system": {
+        "stats": {}
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-1",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          false,
+          false,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-2",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-3",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "inbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          true,
+          false,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-4",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "outbound_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          true,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-5",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "outbound_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          false,
+          true,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-6",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_downlink": true,
+          "outbound_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          true,
+          true,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-7",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "inbound_downlink": true,
+          "outbound_uplink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          true,
+          true,
+          false
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-8",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-9",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          false,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-10",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_downlink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-11",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "inbound_downlink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-12",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "outbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          false,
+          true,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-13",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "outbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          false,
+          true,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-14",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_downlink": true,
+          "outbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          false,
+          true,
+          true,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-stats-15",
+      "kind": "system",
+      "system": {
+        "stats": {
+          "inbound_uplink": true,
+          "inbound_downlink": true,
+          "outbound_uplink": true,
+          "outbound_downlink": true
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "buffer": 0,
+        "stats": [
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "system-nil-stats-panics",
+      "kind": "system",
+      "system": {}
+    },
+    "observed": {
+      "panic": true
+    }
+  },
+  {
+    "case": {
+      "name": "manager-empty",
+      "kind": "manager",
+      "config": {}
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "after": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "before": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "manager-configured-empty",
+      "kind": "manager",
+      "config": {
+        "level": {
+          "0": {}
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "after": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "before": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "manager-partial-and-buffer",
+      "kind": "manager",
+      "config": {
+        "level": {
+          "0": {
+            "timeout": {
+              "handshake": {}
+            },
+            "stats": {
+              "user_online": true
+            }
+          },
+          "1": {
+            "timeout": {
+              "connection_idle": {
+                "value": 13
+              }
+            }
+          },
+          "4294967295": {
+            "buffer": {}
+          },
+          "7": {
+            "buffer": {
+              "connection": -1
+            }
+          }
+        },
+        "system": {
+          "stats": {
+            "inbound_uplink": true,
+            "outbound_downlink": true
+          }
+        }
+      }
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "after": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                true
+              ],
+              "timeouts": [
+                0,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                13,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 0,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": -1,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              true,
+              false,
+              false,
+              true
+            ]
+          }
+        },
+        "before": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                true
+              ],
+              "timeouts": [
+                0,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                13,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 0,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": -1,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              true,
+              false,
+              false,
+              true
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "case": {
+      "name": "manager-system-nil-stats-panics",
+      "kind": "manager",
+      "config": {
+        "system": {}
+      }
+    },
+    "observed": {
+      "panic": true
+    }
+  },
+  {
+    "case": {
+      "name": "default-manager",
+      "kind": "default-manager"
+    },
+    "observed": {
+      "panic": false,
+      "value": {
+        "after": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                600,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 7340032,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        },
+        "before": {
+          "close_ok": true,
+          "is_manager": true,
+          "levels": {
+            "0": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "1": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                600,
+                1,
+                1
+              ]
+            },
+            "4294967295": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "7": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            },
+            "99": {
+              "buffer": 2097152,
+              "stats": [
+                false,
+                false,
+                false
+              ],
+              "timeouts": [
+                60,
+                300,
+                1,
+                1
+              ]
+            }
+          },
+          "start_ok": true,
+          "system": {
+            "buffer": 0,
+            "stats": [
+              false,
+              false,
+              false,
+              false
+            ]
+          }
+        }
+      }
+    }
+  }
+]

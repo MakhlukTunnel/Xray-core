@@ -1,0 +1,355 @@
+{
+  "Rules": [
+    [
+      10,
+      32,
+      10,
+      19,
+      114,
+      111,
+      117,
+      116,
+      105,
+      110,
+      103,
+      45,
+      103,
+      101,
+      111,
+      115,
+      105,
+      116,
+      101,
+      46,
+      100,
+      97,
+      116,
+      18,
+      4,
+      84,
+      69,
+      83,
+      84,
+      26,
+      3,
+      97,
+      100,
+      115
+    ],
+    [
+      18,
+      19,
+      8,
+      3,
+      18,
+      15,
+      65,
+      108,
+      108,
+      111,
+      119,
+      101,
+      100,
+      46,
+      69,
+      120,
+      97,
+      109,
+      112,
+      108,
+      101
+    ],
+    [
+      18,
+      16,
+      8,
+      2,
+      18,
+      12,
+      46,
+      115,
+      117,
+      98,
+      46,
+      101,
+      120,
+      97,
+      109,
+      112,
+      108,
+      101
+    ],
+    [
+      10,
+      27,
+      10,
+      19,
+      114,
+      111,
+      117,
+      116,
+      105,
+      110,
+      103,
+      45,
+      103,
+      101,
+      111,
+      115,
+      105,
+      116,
+      101,
+      46,
+      100,
+      97,
+      116,
+      18,
+      4,
+      84,
+      69,
+      83,
+      84
+    ],
+    [
+      18,
+      5,
+      18,
+      3,
+      97,
+      108,
+      108
+    ],
+    [
+      18,
+      12,
+      8,
+      1,
+      18,
+      8,
+      94,
+      97,
+      108,
+      108,
+      111,
+      119,
+      101,
+      100
+    ],
+    [
+      10,
+      32,
+      10,
+      19,
+      114,
+      111,
+      117,
+      116,
+      105,
+      110,
+      103,
+      45,
+      103,
+      101,
+      111,
+      115,
+      105,
+      116,
+      101,
+      46,
+      100,
+      97,
+      116,
+      18,
+      4,
+      84,
+      69,
+      83,
+      84,
+      26,
+      3,
+      97,
+      100,
+      115
+    ],
+    [
+      10,
+      33,
+      10,
+      19,
+      114,
+      111,
+      117,
+      116,
+      105,
+      110,
+      103,
+      45,
+      103,
+      101,
+      111,
+      115,
+      105,
+      116,
+      101,
+      46,
+      100,
+      97,
+      116,
+      18,
+      4,
+      84,
+      69,
+      83,
+      84,
+      26,
+      4,
+      110,
+      111,
+      110,
+      101
+    ],
+    [
+      18,
+      4,
+      18,
+      2,
+      97,
+      97
+    ]
+  ],
+  "Rows": [
+    {
+      "Input": "allowed.example",
+      "Desktop": [
+        0,
+        1,
+        3,
+        6,
+        4,
+        5
+      ],
+      "Compact": [
+        1,
+        4,
+        5,
+        0,
+        3,
+        6
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "sub.example",
+      "Desktop": [
+        0,
+        3,
+        6
+      ],
+      "Compact": [
+        2,
+        0,
+        3,
+        6
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "x.sub.example",
+      "Desktop": [
+        2,
+        0,
+        3,
+        6
+      ],
+      "Compact": [
+        2,
+        0,
+        3,
+        6
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "unfiltered.example",
+      "Desktop": [
+        3
+      ],
+      "Compact": [
+        3
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "allowed.test",
+      "Desktop": [
+        4,
+        5
+      ],
+      "Compact": [
+        4,
+        5
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "aaaaa",
+      "Desktop": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "Compact": [
+        8,
+        8
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    },
+    {
+      "Input": "",
+      "Desktop": null,
+      "Compact": null,
+      "DesktopAny": false,
+      "CompactAny": false
+    },
+    {
+      "Input": "missing",
+      "Desktop": null,
+      "Compact": null,
+      "DesktopAny": false,
+      "CompactAny": false
+    },
+    {
+      "Input": "ALLOWED.EXAMPLE",
+      "Desktop": [
+        4
+      ],
+      "Compact": null,
+      "DesktopAny": true,
+      "CompactAny": false
+    },
+    {
+      "Input": "long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.long.sub.example",
+      "Desktop": [
+        2,
+        0,
+        3,
+        6
+      ],
+      "Compact": [
+        2,
+        0,
+        3,
+        6
+      ],
+      "DesktopAny": true,
+      "CompactAny": true
+    }
+  ]
+}

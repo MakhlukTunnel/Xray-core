@@ -117,3 +117,165 @@ mod tests {
         assert!(!verify_peer_cert_hex(&[cert1], &["00112233".to_string()]));
     }
 }
+
+#[cfg(test)]
+mod verification {
+    use super::super::pin::{PeerVerifier, generate_cert_hash};
+    use rcgen::{BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, KeyPair};
+    use rustls::{
+        RootCertStore,
+        client::danger::ServerCertVerifier,
+        pki_types::{CertificateDer, ServerName, UnixTime},
+    };
+    use std::sync::Arc;
+
+    fn issue(ca_name: &str) -> (CertificateDer<'static>, CertificateDer<'static>) {
+        issue_with(ca_name, |_| {})
+    }
+
+    fn issue_with(
+        ca_name: &str,
+        customize: fn(&mut CertificateParams),
+    ) -> (CertificateDer<'static>, CertificateDer<'static>) {
+        let mut root = CertificateParams::default();
+        root.distinguished_name = DistinguishedName::new();
+        root.distinguished_name.push(DnType::CommonName, ca_name);
+        root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        customize(&mut root);
+        let key = KeyPair::generate().unwrap();
+        let ca = root.self_signed(&key).unwrap();
+        let leaf = CertificateParams::new(vec!["localhost".into(), "127.0.0.1".into()])
+            .unwrap()
+            .signed_by(&KeyPair::generate().unwrap(), &ca, &key)
+            .unwrap();
+        (leaf.der().clone(), ca.der().clone())
+    }
+
+    fn verifier(cert: &CertificateDer<'_>) -> PeerVerifier {
+        PeerVerifier {
+            roots: Arc::new(RootCertStore::empty()),
+            algorithms: rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            pins: vec![generate_cert_hash(cert)],
+            names: None,
+        }
+    }
+
+    fn accepted(
+        verifier: &PeerVerifier,
+        leaf: &CertificateDer<'_>,
+        chain: &[CertificateDer<'_>],
+        name: &str,
+    ) -> bool {
+        verifier
+            .verify_server_cert(
+                leaf,
+                chain,
+                &ServerName::try_from(name).unwrap(),
+                &[],
+                UnixTime::now(),
+            )
+            .is_ok()
+    }
+
+    #[test]
+    fn leaf_pin_takes_priority_only_after_parsing_the_whole_chain() {
+        let (leaf, ca) = issue("root");
+        let mut v = verifier(&leaf);
+        v.names = Some(vec!["wrong.invalid".into()]);
+        assert!(accepted(&v, &leaf, &[], "wrong.invalid"));
+        let mut trailing = ca.to_vec();
+        trailing.push(0);
+        assert!(!accepted(&v, &leaf, &[trailing.into()], "localhost"));
+        let malformed = CertificateDer::from(vec![1, 2, 3]);
+        assert!(!accepted(
+            &verifier(&malformed),
+            &malformed,
+            &[],
+            "localhost"
+        ));
+        v.pins[0][0] ^= 1;
+        assert!(!accepted(&v, &leaf, &[], "localhost"));
+    }
+
+    #[test]
+    fn ca_pin_requires_a_valid_chain_and_verified_name() {
+        let (leaf, ca) = issue("root");
+        let mut v = verifier(&ca);
+        let chain = &[ca];
+        assert!(accepted(&v, &leaf, chain, "localhost"));
+        assert!(!accepted(&v, &leaf, &[], "localhost"));
+        assert!(!accepted(&v, &leaf, chain, "wrong.invalid"));
+        v.names = Some(vec!["no.test".into(), "127.0.0.1".into()]);
+        assert!(accepted(&v, &leaf, chain, "wrong.invalid"));
+        v.names.as_mut().unwrap().pop();
+        assert!(!accepted(&v, &leaf, chain, "localhost"));
+        v.names = None;
+        v.pins[0][0] ^= 1;
+        assert!(!accepted(&v, &leaf, chain, "localhost"));
+    }
+
+    #[test]
+    fn unrelated_pinned_authority_cannot_extend_the_existing_roots() {
+        let (leaf, ca) = issue("trusted");
+        let (other_leaf, other_ca) = issue("unrelated");
+        let mut v = verifier(&other_ca);
+        Arc::make_mut(&mut v.roots).add(ca.clone()).unwrap();
+        assert!(!accepted(&v, &leaf, &[ca, other_ca], "localhost"));
+        v.pins = vec![generate_cert_hash(&other_leaf)];
+        assert!(!accepted(&v, &leaf, &[other_leaf], "localhost"));
+        v.pins.clear();
+        v.names = Some(vec!["localhost".into()]);
+        assert!(accepted(&v, &leaf, &[], "wrong.invalid"));
+    }
+
+    #[test]
+    fn pinned_authorities_require_current_validity_and_server_signing_usage() {
+        use rcgen::{ExtendedKeyUsagePurpose, KeyUsagePurpose, date_time_ymd};
+        let invalid: [fn(&mut CertificateParams); 4] = [
+            |root| root.not_before = date_time_ymd(3000, 1, 1),
+            |root| root.not_after = date_time_ymd(2001, 1, 1),
+            |root| root.key_usages = vec![KeyUsagePurpose::DigitalSignature],
+            |root| root.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth],
+        ];
+        for change in invalid {
+            let (leaf, ca) = issue_with("root", change);
+            let mut v = verifier(&ca);
+            let chain = &[ca];
+            assert!(!accepted(&v, &leaf, chain, "localhost"));
+            v.pins.push(generate_cert_hash(&leaf));
+            assert!(accepted(&v, &leaf, chain, "localhost"));
+        }
+        let (leaf, ca) = issue_with("root", |root| {
+            root.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+            root.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+        });
+        assert!(accepted(&verifier(&ca), &leaf, &[ca], "localhost"));
+    }
+
+    #[test]
+    fn mitm_names_are_scoped_and_never_fall_back_to_sni() {
+        let (leaf, ca) = issue("root");
+        let mut v = verifier(&ca);
+        let chain = &[ca];
+        v.names = Some(vec!["FromMITM".into()]);
+        assert!(accepted(
+            &v.for_session("localhost"),
+            &leaf,
+            chain,
+            "wrong.invalid"
+        ));
+        assert!(!accepted(&v.for_session(""), &leaf, chain, "localhost"));
+        assert!(!accepted(
+            &v.for_session("api.localhost"),
+            &leaf,
+            chain,
+            "localhost"
+        ));
+        v.names = Some(vec!["localhost".into(), "fromMitm".into()]);
+        assert!(accepted(&v.for_session(""), &leaf, chain, "wrong.invalid"));
+        assert_eq!(
+            v.for_session("a.b.c.test").names.unwrap(),
+            ["c.test", "b.c.test", "a.b.c.test", "localhost"]
+        );
+    }
+}

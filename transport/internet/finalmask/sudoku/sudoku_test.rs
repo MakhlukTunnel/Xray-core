@@ -15,11 +15,7 @@ mod tests {
         let table = &tables[0];
         assert_eq!(table.encode.len(), 256);
         for (b, clues) in table.encode.iter().enumerate() {
-            assert!(
-                !clues.is_empty(),
-                "byte {} has empty encode clues",
-                b
-            );
+            assert!(!clues.is_empty(), "byte {} has empty encode clues", b);
         }
         assert!(table.decode.len() >= 256);
     }

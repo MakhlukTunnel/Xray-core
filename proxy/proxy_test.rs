@@ -1,5 +1,57 @@
 #[cfg(test)]
 mod tests {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[tokio::test]
+    async fn raw_downlink_counts_at_eof_and_preserves_the_upload() {
+        use crate::common::net::BoxStream;
+        use crate::features::stats::Counter;
+        use crate::proxy::proxy::raw_copy::Download;
+        use crate::transport::internet::stat::StatStream;
+        use std::sync::Arc;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::{TcpListener, TcpStream};
+
+        async fn pair() -> (TcpStream, BoxStream) {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let peer = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            (peer, Box::pin(listener.accept().await.unwrap().0))
+        }
+
+        tokio::time::timeout(std::time::Duration::from_secs(8), async {
+            let (mut server, outbound) = pair().await;
+            let (mut client, inbound) = pair().await;
+            let counters = std::array::from_fn::<_, 3, _>(|_| Arc::new(Counter::new()));
+            let mut inbound: BoxStream =
+                Box::pin(StatStream::new(inbound, None, Some(counters[0].clone())));
+            let mut outbound: BoxStream =
+                Box::pin(StatStream::new(outbound, Some(counters[1].clone()), None));
+            let download = Download::new(&outbound, &inbound).unwrap();
+            let task = tokio::spawn(download.copy([counters[2].clone()]));
+            let data: Vec<_> = (0u8..=255).cycle().take(2 * 1024 * 1024 + 137).collect();
+            let mut received = vec![0; data.len()];
+            tokio::try_join!(server.write_all(&data), client.read_exact(&mut received)).unwrap();
+            assert_eq!(received, data);
+            assert!(counters.iter().all(|counter| counter.value() == 0));
+            server.shutdown().await.unwrap();
+            assert_eq!(task.await.unwrap().unwrap(), data.len() as u64);
+            assert!(
+                counters
+                    .iter()
+                    .all(|counter| counter.value() == data.len() as i64)
+            );
+            client.write_all(b"ok").await.unwrap();
+            let mut upload = [0; 2];
+            inbound.read_exact(&mut upload).await.unwrap();
+            outbound.write_all(&upload).await.unwrap();
+            server.read_exact(&mut upload).await.unwrap();
+            assert_eq!(&upload, b"ok");
+        })
+        .await
+        .unwrap();
+    }
+
     use crate::proxy::proxy::{
         COMMAND_PADDING_CONTINUE, COMMAND_PADDING_END, DefaultUserManager,
         TLS_APPLICATION_DATA_START, TLS_CLIENT_HANDSHAKE_START, TLS_SERVER_HANDSHAKE_START,
@@ -38,7 +90,10 @@ mod tests {
             Some(&testseed),
         );
 
-        assert!(padded.len() > content.len() + 16 + 5);
+        // Primary XtlsPadding draws from [0, testseed[3]); zero is valid.
+        let padding = u16::from_be_bytes([padded[19], padded[20]]) as usize;
+        assert!(padding < testseed[3] as usize);
+        assert_eq!(padded.len(), content.len() + 16 + 5 + padding);
 
         let unpacked = xtls_unpadding(&padded, &mut traffic_state, true);
         assert_eq!(&unpacked, content);
@@ -83,7 +138,14 @@ mod tests {
         let mgr = DefaultUserManager::new();
         assert_eq!(mgr.get_users_count(), 0);
 
-        assert!(mgr.add_user("test@example.com", 1).is_ok());
+        assert!(
+            mgr.add_user(crate::common::protocol::user_pb::User {
+                email: "test@example.com".into(),
+                level: 1,
+                ..Default::default()
+            })
+            .is_ok()
+        );
         assert_eq!(mgr.get_users_count(), 1);
 
         assert!(mgr.remove_user("test@example.com").is_ok());

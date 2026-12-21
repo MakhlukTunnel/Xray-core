@@ -6,13 +6,16 @@ pub trait ConfigureFilePostProcessingStage: Send + Sync {
     fn process(&self, conf: &mut Config) -> Result<()>;
 }
 
-static STAGES: RwLock<Vec<(&'static str, Box<dyn ConfigureFilePostProcessingStage>)>> = RwLock::new(Vec::new());
+static STAGES: RwLock<Vec<(&'static str, Box<dyn ConfigureFilePostProcessingStage>)>> =
+    RwLock::new(Vec::new());
 
 pub fn register_configure_file_post_processing_stage(
     name: &'static str,
     stage: Box<dyn ConfigureFilePostProcessingStage>,
 ) {
-    if let Ok(mut list) = STAGES.write() { list.push((name, stage)); }
+    if let Ok(mut list) = STAGES.write() {
+        list.push((name, stage));
+    }
 }
 
 pub fn post_process_configure_file(conf: &mut Config) -> Result<()> {
@@ -28,7 +31,9 @@ pub fn post_process_configure_file(conf: &mut Config) -> Result<()> {
 
 pub fn lint_config_json(json_str: &str) -> Vec<String> {
     let mut warnings = Vec::new();
-    if json_str.contains("v2ray") { warnings.push("Deprecated keyword 'v2ray' found; use 'xray' instead".into()); }
+    if json_str.contains("v2ray") {
+        warnings.push("Deprecated keyword 'v2ray' found; use 'xray' instead".into());
+    }
     warnings
 }
 

@@ -7,14 +7,21 @@ pub struct BlackholeHandler {
 }
 
 impl BlackholeHandler {
-    pub fn new(config: BlackholeConfig) -> Self { Self { config } }
+    pub fn new(config: BlackholeConfig) -> Self {
+        Self { config }
+    }
     pub async fn handle<W: AsyncWrite + Unpin>(&self, mut writer: W) -> Result<()> {
         let msg: Option<&[u8]> = match self.config.response {
             ResponseType::None => None,
             ResponseType::Http403 => Some(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"),
-            ResponseType::Http500 => Some(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n"),
+            ResponseType::Http500 => {
+                Some(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n")
+            }
         };
-        if let Some(b) = msg { writer.write_all(b).await?; writer.flush().await?; }
+        if let Some(b) = msg {
+            writer.write_all(b).await?;
+            writer.flush().await?;
+        }
         Ok(())
     }
 }
@@ -46,12 +53,16 @@ impl Handler {
 
 #[async_trait]
 impl OutboundHandler for Handler {
-    fn tag(&self) -> &str { &self.tag }
+    fn tag(&self) -> &str {
+        &self.tag
+    }
     async fn connect(&self, _session: &SessionContext) -> Result<BoxStream> {
         let (mut client_stream, server_stream) = tokio::io::duplex(1024);
         let msg: Option<&'static [u8]> = match self.response {
             ResponseType::Http403 => Some(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"),
-            ResponseType::Http500 => Some(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n"),
+            ResponseType::Http500 => {
+                Some(b"HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n")
+            }
             ResponseType::None => None,
         };
         if let Some(bytes) = msg {
