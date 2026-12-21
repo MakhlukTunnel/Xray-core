@@ -199,7 +199,14 @@ mod tests {
         assert_eq!(def_timeout.downlink_only, Duration::from_secs(1));
 
         let def_buf = default_buffer_policy();
-        assert_eq!(def_buf.per_connection, 512 * 1024);
+        assert_eq!(
+            def_buf.per_connection,
+            if cfg!(target_arch = "aarch64") {
+                4 * 1024
+            } else {
+                512 * 1024
+            }
+        );
 
         let sess_def = session_default();
         assert_eq!(sess_def.timeouts.connection_idle, Duration::from_secs(300));

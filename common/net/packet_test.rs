@@ -28,7 +28,12 @@ async fn relay_preserves_datagrams_and_cancellation_closes_both_endpoints() {
         right.clone(),
         Duration::from_secs(2),
     ));
-    for payload in [Vec::new(), vec![0x7a; 60000], b"next".to_vec()] {
+    let large = if cfg!(target_os = "macos") {
+        8000
+    } else {
+        60000
+    };
+    for payload in [Vec::new(), vec![0x7a; large], b"next".to_vec()] {
         sender.send(&payload).await.unwrap();
         assert_eq!(receive(&receiver).await, payload);
         receiver.send(&payload).await.unwrap();

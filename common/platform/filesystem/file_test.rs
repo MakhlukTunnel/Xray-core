@@ -11,12 +11,14 @@ fn lua_file_search_order() {
             cwd.join(&name),
             exe.with_file_name(&name),
         ];
+        let canon =
+            |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         assert_eq!(
-            resolve_lua_file(paths[2].to_str().unwrap()).unwrap(),
-            paths[2]
+            canon(&resolve_lua_file(paths[2].to_str().unwrap()).unwrap()),
+            canon(&paths[2])
         );
         for path in paths {
-            assert_eq!(resolve_lua_file(&name).unwrap(), path);
+            assert_eq!(canon(&resolve_lua_file(&name).unwrap()), canon(&path));
             fs::remove_file(path).unwrap();
         }
         assert!(resolve_lua_file(&name).is_err());

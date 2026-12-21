@@ -685,7 +685,14 @@ async fn udpgw_shares_one_ssh_channel_for_concurrent_udp_flows_and_tcp() {
             client.connect_packet(&context)
         );
         let (one, two) = (one.unwrap(), two.unwrap());
-        let bytes = vec![0x71; 60000];
+        let bytes = vec![
+            0x71;
+            if cfg!(target_os = "macos") {
+                8000
+            } else {
+                60000
+            }
+        ];
         tokio::join!(
             packet_roundtrip(&one, &bytes),
             packet_roundtrip(&two, b"other flow")
@@ -734,7 +741,18 @@ async fn udpgw_shares_one_ssh_channel_for_concurrent_udp_flows_and_tcp() {
         assert!(first.payload.as_ref().unwrap().is_empty());
         assert_eq!(first.src_addr(), target);
         assert_eq!(first.dst_addr(), local);
-        for payload in [vec![0x5a; 60000], b"next packet".to_vec(), Vec::new()] {
+        for payload in [
+            vec![
+                0x5a;
+                if cfg!(target_os = "macos") {
+                    8000
+                } else {
+                    60000
+                }
+            ],
+            b"next packet".to_vec(),
+            Vec::new(),
+        ] {
             let mut packet = first.clone();
             packet.payload = Some(payload.clone());
             input.send(packet).unwrap();

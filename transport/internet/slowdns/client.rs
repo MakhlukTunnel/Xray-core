@@ -501,6 +501,9 @@ async fn receive_loop(
             _ = cancel.cancelled() => return,
             result = socket.recv(&mut wire) => match result {
                 Ok(length) => length,
+                // Windows reports ICMP port-unreachable as WSAECONNRESET
+                // on the next recv; that is not a fatal carrier error.
+                Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => continue,
                 Err(_) => { cancel.cancel(); return; }
             }
         };

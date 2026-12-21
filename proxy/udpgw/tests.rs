@@ -196,7 +196,14 @@ async fn gateway_routes_real_datagrams_and_preserves_empty_and_large_packets_acr
     let ipv6 = gateway.open_flow(other).unwrap();
     let denied = gateway.open_flow(blocked).unwrap();
     // The receiver starts first: a pending read must not block the sender.
-    let payload = vec![0x5a; 60000];
+    let payload = vec![
+        0x5a;
+        if cfg!(target_os = "macos") {
+            8000
+        } else {
+            60000
+        }
+    ];
     let (sent, received) = tokio::join!(first.send(&payload), receive(&first));
     sent.unwrap();
     assert_eq!(received, payload);
@@ -224,14 +231,14 @@ async fn gateway_routes_real_datagrams_and_preserves_empty_and_large_packets_acr
             .get_counter("outbound>>>direct>>>traffic>>>uplink")
             .unwrap()
             .value()
-            >= 60000
+            >= payload.len() as i64
     );
     assert!(
         stats
             .get_counter("outbound>>>direct>>>traffic>>>downlink")
             .unwrap()
             .value()
-            >= 60000
+            >= payload.len() as i64
     );
     server.shutdown();
     assert!(

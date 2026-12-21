@@ -5100,3 +5100,24 @@ API traffic tak diprobe terpisah.
   exit 0, fmt bersih, suite penuh
   1.700/0/90 (run pertama OOM SIGKILL
   compile, retry incremental debuginfo=0).
+
+## Increment 249 — fix runtime CI windows/macos (2026-12-21)
+
+- Run 50815039283: lint+ubuntu hijau;
+  windows 6 gagal, macos 7 gagal.
+- Windows: reserve_tcp_port melepas
+  reservasi (exclusive inbound vs
+  reservation AddrInUse), socks UDP
+  send connected + payload 9000,
+  slowdns recv toleran ConnectionReset
+  (WSAECONNRESET ICMP), websocket 400
+  lingering close drain anti-RST.
+- Macos: payload datagram tes cap 8000
+  (maxdgram 9216), lua path compare
+  canonicalize (/var vs /private/var),
+  policy buffer test arch-aware
+  (aarch64 4096 persis Go).
+- Verifikasi VPS -j 3: windows-gnu
+  check -D warnings exit 0, suite penuh
+  1.700/0/90 (run pertama OOM SIGKILL
+  compile, retry incremental debuginfo=0).

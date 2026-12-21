@@ -244,7 +244,7 @@ async fn run(
             _=cancel.cancelled()=>break Ok(()),
             finished=workers.join_next()=>break Err(io::Error::other(format!("SlowDNS worker stopped: {finished:?}"))),
             received=socket.recv_from(&mut buf)=>{
-                let (len,addr)=match received {Ok(v)=>v,Err(e)=>break Err(e)};
+                let (len,addr)=match received {Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::ConnectionReset=>continue,Err(e)=>break Err(e)};
                 let Ok(query)=dns::parse_query(&buf[..len]) else {continue};
                 let (response,decoded)=dns::policy::response_for_with_scratch(query,&domain,settings.udp_limit,&mut scratch);
                 let mut record=DnsRecord{response,addr,client_id:None};

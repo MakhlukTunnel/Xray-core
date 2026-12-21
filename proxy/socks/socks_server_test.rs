@@ -163,7 +163,7 @@ async fn echo_tcp() -> (SocketAddr, Task) {
 
 async fn send_packet(
     client: &UdpSocket,
-    proxy: SocketAddr,
+    _proxy: SocketAddr,
     target: SocketAddr,
     payload: &[u8],
 ) -> Vec<u8> {
@@ -171,7 +171,7 @@ async fn send_packet(
     // Send raw client frames even when a reply of this size would overflow Xray's buffer.
     let mut request = SocksProtocol::encode_udp_packet(&destination, &[]).unwrap();
     request.extend_from_slice(payload);
-    client.send_to(&request, proxy).await.unwrap();
+    client.send(&request).await.unwrap();
     let mut response = vec![0; 65535];
     let size = tokio::time::timeout(Duration::from_secs(2), client.recv(&mut response))
         .await
@@ -192,7 +192,7 @@ async fn udp_associate_routes_packets_locks_client_endpoint_and_closes_with_tcp(
             .unwrap();
     let (address, server, _listener) = start(settings, dispatcher).await;
     let (control, udp, relay) = udp_associate(address, None, None).await;
-    let large = vec![0x5a; 30000];
+    let large = vec![0x5a; 9000];
     assert_eq!(
         send_packet(&udp, relay, target, &large).await,
         &large[..8182]
@@ -202,7 +202,7 @@ async fn udp_associate_routes_packets_locks_client_endpoint_and_closes_with_tcp(
         b"",
     )
     .unwrap();
-    udp.send_to(&header, relay).await.unwrap();
+    udp.send(&header).await.unwrap();
     assert_eq!(send_packet(&udp, relay, target, b"next").await, b"next");
     // The first packet selected freedom for the association. Packet metadata
     // can change destinations without evaluating the route for the new port.

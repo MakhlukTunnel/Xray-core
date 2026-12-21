@@ -26,6 +26,23 @@ pub(crate) fn reserve_tcp_port() -> (socket2::Socket, std::net::SocketAddr) {
     socket.bind(&address.into()).unwrap();
     socket.listen(128).unwrap();
     let address = socket.local_addr().unwrap().as_socket().unwrap();
+    #[cfg(windows)]
+    {
+        // No SO_REUSEPORT on Windows and inbound listeners are
+        // SO_EXCLUSIVEADDRUSE, so holding the reservation would make the
+        // inbound bind fail with AddrInUse. Release it and hand back an
+        // unbound placeholder; the ephemeral port is unlikely to be
+        // claimed in the window before the inbound binds.
+        drop(socket);
+        let placeholder = socket2::Socket::new(
+            socket2::Domain::IPV4,
+            socket2::Type::STREAM,
+            Some(socket2::Protocol::TCP),
+        )
+        .unwrap();
+        return (placeholder, address);
+    }
+    #[cfg(not(windows))]
     (socket, address)
 }
 

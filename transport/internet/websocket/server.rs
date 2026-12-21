@@ -8,7 +8,9 @@ use std::{
     task::{Context, Poll},
     time::Duration,
 };
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, ReadBuf};
+use tokio::io::{
+    AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, ReadBuf,
+};
 
 use super::connection::{PrefixedStream, bridge_ws_stream};
 use crate::common::{
@@ -161,7 +163,22 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
                 // oversized head or exhausted attempts; EOF/timeouts are quiet.
                 let _ = pingora_timeout::timeout(Duration::from_secs(4), async {
                     stream.write_all(BAD_REQUEST).await?;
-                    stream.flush().await
+                    stream.flush().await?;
+                    // Lingering close like Go net/http: half-close and
+                    // drain pipelined bytes so Windows does not RST the
+                    // response away before the client reads it.
+                    let _ = stream.shutdown().await;
+                    let mut sink = [0u8; 4096];
+                    let _ = pingora_timeout::timeout(Duration::from_millis(250), async {
+                        loop {
+                            match stream.read(&mut sink).await {
+                                Ok(0) | Err(_) => break,
+                                Ok(_) => {}
+                            }
+                        }
+                    })
+                    .await;
+                    Ok::<(), io::Error>(())
                 })
                 .await;
             }
