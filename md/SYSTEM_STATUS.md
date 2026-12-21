@@ -5077,3 +5077,26 @@ API traffic tak diprobe terpisah.
   + artifact test-output.log.
 - Commit 7fcf740, c4667d1, b60af2c, bb5b731
   ter-push; hijau penuh menunggu Actions.
+
+## Increment 248 — fix compile CI windows/macos (2026-12-21)
+
+- Artifact run 50808651641: ubuntu hijau;
+  windows gagal set_exclusive_address_use
+  tidak ada di vendor socket2 0.5.10 +
+  unused mapped; macos dead-code
+  BackendError::Unsupported.
+- Vendor socket2: API baru
+  set_exclusive_address_use (windows,
+  SO_EXCLUSIVEADDRUSE=~SO_REUSEADDR),
+  XRAY-PATCH.diff regenerasi dari archive
+  terpin, rekonstruksi terverifikasi
+  13 file. mapped dipakai di windows;
+  Unsupported+arm gate cfg(not(macos)).
+- Dependabot: grouping semua update
+  satu PR per ekosistem, limit 1
+  (pilihan pengguna efisien).
+- Verifikasi VPS -j 3: windows-gnu check
+  all-targets -D warnings exit 0, clippy
+  exit 0, fmt bersih, suite penuh
+  1.700/0/90 (run pertama OOM SIGKILL
+  compile, retry incremental debuginfo=0).

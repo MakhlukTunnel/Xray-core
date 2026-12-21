@@ -1,3 +1,13 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -88,6 +88,7 @@
+ 
+ [target."cfg(windows)".dependencies.windows-sys]
+ version = "0.52"
++default-features = false
+ features = [
+     "Win32_Foundation",
+     "Win32_Networking_WinSock",
 --- a/src/socket.rs
 +++ b/src/socket.rs
 @@ -656,6 +656,20 @@
@@ -21,6 +31,29 @@
      /// Sends data on the socket to a connected peer.
      ///
      /// This is typically used on TCP sockets or datagram sockets which have
+@@ -1080,6 +1094,22 @@
+                 sys::SOL_SOCKET,
+                 sys::SO_REUSEADDR,
+                 reuse as c_int,
++            )
++        }
++    }
++
++    /// Set value for the `SO_EXCLUSIVEADDRUSE` option on this socket.
++    ///
++    /// Windows only: prevents other sockets from binding to the same
++    /// address and port, unlike `SO_REUSEADDR` which would allow it.
++    #[cfg(windows)]
++    pub fn set_exclusive_address_use(&self, exclusive: bool) -> io::Result<()> {
++        unsafe {
++            setsockopt(
++                self.as_raw(),
++                sys::SOL_SOCKET,
++                sys::SO_EXCLUSIVEADDRUSE,
++                exclusive as c_int,
+             )
+         }
+     }
 --- a/src/sys/unix.rs
 +++ b/src/sys/unix.rs
 @@ -1153,6 +1153,39 @@
@@ -112,3 +145,14 @@
          }
      }
  
+--- a/src/sys/windows.rs
++++ b/src/sys/windows.rs
+@@ -83,6 +83,8 @@
+ };
+ pub(crate) const IPPROTO_IP: c_int = windows_sys::Win32::Networking::WinSock::IPPROTO_IP as c_int;
+ pub(crate) const SOL_SOCKET: c_int = windows_sys::Win32::Networking::WinSock::SOL_SOCKET as c_int;
++/// `SO_EXCLUSIVEADDRUSE` is defined by Winsock as `~SO_REUSEADDR`.
++pub(crate) const SO_EXCLUSIVEADDRUSE: c_int = !SO_REUSEADDR;
+ 
+ /// Type used in set/getsockopt to retrieve the `TCP_NODELAY` option.
+ ///

@@ -1098,6 +1098,22 @@ impl Socket {
         }
     }
 
+    /// Set value for the `SO_EXCLUSIVEADDRUSE` option on this socket.
+    ///
+    /// Windows only: prevents other sockets from binding to the same
+    /// address and port, unlike `SO_REUSEADDR` which would allow it.
+    #[cfg(windows)]
+    pub fn set_exclusive_address_use(&self, exclusive: bool) -> io::Result<()> {
+        unsafe {
+            setsockopt(
+                self.as_raw(),
+                sys::SOL_SOCKET,
+                sys::SO_EXCLUSIVEADDRUSE,
+                exclusive as c_int,
+            )
+        }
+    }
+
     /// Get the value of the `SO_SNDBUF` option on this socket.
     ///
     /// For more information about this option, see [`set_send_buffer_size`].

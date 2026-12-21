@@ -7,7 +7,7 @@ and enables only `all`, required for existing platform socket options. License,
 manifest and published lockfile remain unchanged. No libc dependency is added
 to xray-rs itself and its unsafe-code prohibition remains in force.
 
-Four safe APIs are added:
+Five safe APIs are added:
 
 - `recv_from_with_control` (Unix except Redox): takes initialized payload and
   ancillary byte buffers, returns copied bytes, control length, raw flags and
@@ -19,6 +19,9 @@ Four safe APIs are added:
 - `original_destination` (Linux, feature `all`): reads the TCP original
   destination through the IPv4/IPv6 option-80 getsockopt used by transparent
   Dokodemo redirect handling.
+- `set_exclusive_address_use` (Windows): sets `SO_EXCLUSIVEADDRUSE`
+  (`~SO_REUSEADDR` in Winsock) so a second listener cannot hijack a bound
+  port the way Windows `SO_REUSEADDR` would allow; matches Go's listener.
 
 The only new unsafe operations remain inside this dependency. Their comments
 cover exclusive buffer lifetimes, initialized bytes and kernel address storage.

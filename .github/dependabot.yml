@@ -7,17 +7,13 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
-    # Minor+patch bumps land as one grouped PR; major bumps stay in
-    # their own PR so a breaking bump (e.g. rcgen 0.13 -> 0.14) does
-    # not hold the small ones hostage.
+    open-pull-requests-limit: 1
+    # All updates land as one grouped PR per ecosystem (user choice:
+    # one PR to review, fix breakage together).
     groups:
-      cargo-minor-patch:
+      cargo-dependencies:
         patterns:
           - "*"
-        update-types:
-          - "minor"
-          - "patch"
     # These crates are exact-pinned and patched in-tree under vendor/
     # (see [patch.crates-io] in Cargo.toml). A blind version bump would
     # silently drop the local patches, so they are upgraded manually,
@@ -37,24 +33,18 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     groups:
-      github-actions-minor-patch:
+      github-actions:
         patterns:
           - "*"
-        update-types:
-          - "minor"
-          - "patch"
   - package-ecosystem: "docker"
     directory: "/.github/docker"
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     groups:
-      docker-minor-patch:
+      docker:
         patterns:
           - "*"
-        update-types:
-          - "minor"
-          - "patch"

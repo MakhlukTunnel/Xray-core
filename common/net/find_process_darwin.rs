@@ -250,6 +250,7 @@ pub fn find_process(
         BackendError::ProcessPath(pid, err) => {
             Error::Message(format!("could not get process path for PID {pid}: {err}"))
         }
+        #[cfg(not(target_os = "macos"))]
         BackendError::Unsupported => Error::Message(
             "process lookup is not supported on this platform".into(),
         ),
@@ -261,6 +262,7 @@ enum BackendError {
     NotFound,
     Ambiguous,
     ProcessPath(i32, String),
+    #[cfg(not(target_os = "macos"))]
     Unsupported,
 }
 

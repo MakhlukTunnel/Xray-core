@@ -83,6 +83,8 @@ async fn skipped_dns_servers() {
     // Windows keeps the socket IPv6 for a v4-mapped destination.
     #[cfg(not(windows))]
     assert!(mapped.local_addr().unwrap().is_ipv4());
+    #[cfg(windows)]
+    let _ = &mapped;
     skip_dns_servers(&[]);
     assert_eq!(
         events
