@@ -22,7 +22,6 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "A high-performance async Rust implementation of KCP - A Fast and Reliable ARQ Protocol"
-homepage = "https://github.com/leihuxi/rust-kcp"
 readme = "README.md"
 keywords = [
     "kcp",
@@ -142,9 +141,5 @@ version = "0.9"
 [dev-dependencies.tracing-subscriber]
 version = "0.3"
 
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
 
 

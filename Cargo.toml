@@ -20,7 +20,6 @@ edition = "2024"
 authors = ["abc15018045126", "Xray Rust Team", "MakhlukTunnel"]
 description = "Xray-core 26.11.9 ported 1:1 to Rust: no GC, REALITY/Vision/ECH/uTLS fingerprints, plus SSH/SlowDNS/HTTP-custom extensions"
 repository = "https://github.com/MakhlukTunnel/Xray-core"
-homepage = "https://github.com/MakhlukTunnel/Xray-core"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["xray", "vless", "reality", "proxy", "anti-censorship"]

@@ -11496,3 +11496,17 @@ atas keputusan pengguna (refresh
 release notes 225-244, keluarkan
 md/tracked.patch, recount+secret scan)
 atau istirahat.
+
+Increment 245 (2026-12-21): build
+Windows CI diperbaiki (commander unix
+listen cfg unix/abstract linux-android,
+platform lain Unsupported eksplisit,
+unused/dead-code cfg dibersihkan) +
+warning manifest (homepage redundant
+root/vendor dihapus, profile non-root
+vendor kcp-tokio/smux dihapus netral
+karena tak pernah berlaku). Check
+windows-gnu all-targets -D warnings
+EXIT 0 di VPS, suite Linux VPS -j 3
+1.700/0/90. Runtime windows/macos +
+build msvc/darwin menunggu Actions.

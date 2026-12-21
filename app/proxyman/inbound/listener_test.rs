@@ -55,6 +55,7 @@ impl InboundHandler for Echo {
         socket: Arc<dyn crate::common::net::DatagramSocket>,
         _: Arc<crate::app::dispatcher::DefaultDispatcher>,
     ) -> Result<()> {
+        #[cfg(target_os = "linux")]
         if let Some(mark) = self.expected_mark {
             assert_eq!(socket.mark(), mark);
         }

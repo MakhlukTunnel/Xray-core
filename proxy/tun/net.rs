@@ -105,7 +105,7 @@ pub fn set_outbound_bind_interface(name: Option<String>) {
                     ))
                 })?;
                 #[cfg(not(target_os = "linux"))]
-                let _ = socket;
+                let _ = (socket, &iface);
                 Ok(())
             },
         ));
@@ -150,6 +150,7 @@ pub fn find_outbound_interface(
 
 /// Lowest-metric default route in `/proc/net/route` content whose
 /// interface is neither loopback nor the TUN.
+#[cfg(target_os = "linux")]
 pub(crate) fn default_route_interface(route: &str, tun_name: &str) -> Option<String> {
     let mut best: Option<(u32, String)> = None;
     for line in route.lines().skip(1) {
@@ -172,6 +173,7 @@ pub(crate) fn default_route_interface(route: &str, tun_name: &str) -> Option<Str
 
 /// Same for `/proc/net/ipv6_route`: dest and mask are 32 hex chars,
 /// then gateway, metric (hex), refcnt, use, flags, iface.
+#[cfg(target_os = "linux")]
 pub(crate) fn default_route_interface_v6(route: &str, tun_name: &str) -> Option<String> {
     let mut best: Option<(u32, String)> = None;
     for line in route.lines() {

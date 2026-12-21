@@ -28,7 +28,9 @@ impl Drop for Task {
     }
 }
 
+#[cfg(target_os = "linux")]
 struct TempFile(std::path::PathBuf);
+#[cfg(target_os = "linux")]
 impl TempFile {
     fn new(name: &str, contents: &[u8]) -> Self {
         let path =
@@ -37,6 +39,7 @@ impl TempFile {
         Self(path)
     }
 }
+#[cfg(target_os = "linux")]
 impl Drop for TempFile {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);

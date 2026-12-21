@@ -4996,3 +4996,31 @@ API traffic tak diprobe terpisah.
   Unsupported belum diaudit lawan Go;
   streamSettings loopback diabaikan
   handler sama Go tapi tak diprobe.
+
+## Increment 245 — build Windows CI + warning bersih (2026-12-21)
+
+- CI windows-latest gagal: commander gRPC unix/abstract
+  listen tanpa cfg (E0433), unused import/variable cfg,
+  field test linux-only, dead code non-linux.
+- Fix: bind_unix_api cfg(unix), abstract hanya
+  linux/android, platform lain error Unsupported
+  eksplisit (TCP tetap); import config_other cfg
+  not(windows); dest find_process windows dipakai
+  let _; expected_mark linux-only; iface tun
+  non-linux dipakai; default_route_interface(_v6)
+  + TempFile ssh test cfg linux.
+- Warning manifest: homepage redundant repository
+  dihapus di Cargo.toml root + vendor/kcp-tokio +
+  vendor/smux; profile non-root vendor dihapus
+  (kcp release lto=true, smux bench debug=2 —
+  tidak pernah berlaku di workspace, netral;
+  root profile release tetap).
+- Verifikasi VPS: cargo check --locked --all-targets
+  --target x86_64-pc-windows-gnu -j 3 RUSTFLAGS
+  -D warnings EXIT 0 tanpa warning (msvc check
+  terhalang ring butuh lib.exe/MSVC di Linux;
+  macos check terhalang ring butuh Apple clang).
+  Suite Linux VPS cargo test --lib -j 3
+  -D warnings: 1.700/0/90 EXIT 0.
+- Risiko sisa: test runtime windows/macos dan
+  build msvc/darwin baru terbukti saat Actions jalan.

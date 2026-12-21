@@ -1,4 +1,6 @@
+#[cfg(not(windows))]
 use rustls::RootCertStore;
+#[cfg(not(windows))]
 use std::sync::Arc;
 
 pub fn load_system_roots() -> usize {

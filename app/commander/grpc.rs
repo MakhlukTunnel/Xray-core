@@ -227,17 +227,37 @@ impl HandlerApi {
     }
 
     /// Go Commander listen on a Unix socket path ("/path" or "@abstract").
+    /// Unix sockets are unix-only here (abstract names Linux/Android only);
+    /// other platforms reject the listen explicitly, TCP stays available.
+    #[cfg(not(unix))]
+    pub async fn bind_unix_api(path: &str, _services: ApiServices) -> Result<Self> {
+        Err(Error::Unsupported(format!(
+            "unix socket listen {path} is not supported on this platform"
+        )))
+    }
+
+    #[cfg(unix)]
     pub async fn bind_unix_api(path: &str, services: ApiServices) -> Result<Self> {
         let listener = if let Some(abstract_name) = path.strip_prefix('@') {
-            #[cfg(target_os = "android")]
-            use std::os::android::net::SocketAddrExt;
-            #[cfg(target_os = "linux")]
-            use std::os::linux::net::SocketAddrExt;
-            use std::os::unix::net::UnixListener as StdUnixListener;
-            let address = std::os::unix::net::SocketAddr::from_abstract_name(abstract_name)?;
-            let std_listener = StdUnixListener::bind_addr(&address)?;
-            std_listener.set_nonblocking(true)?;
-            tokio::net::UnixListener::from_std(std_listener)?
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            {
+                #[cfg(target_os = "android")]
+                use std::os::android::net::SocketAddrExt;
+                #[cfg(target_os = "linux")]
+                use std::os::linux::net::SocketAddrExt;
+                use std::os::unix::net::UnixListener as StdUnixListener;
+                let address = std::os::unix::net::SocketAddr::from_abstract_name(abstract_name)?;
+                let std_listener = StdUnixListener::bind_addr(&address)?;
+                std_listener.set_nonblocking(true)?;
+                tokio::net::UnixListener::from_std(std_listener)?
+            }
+            #[cfg(not(any(target_os = "linux", target_os = "android")))]
+            {
+                let _ = abstract_name;
+                return Err(Error::Unsupported(format!(
+                    "abstract unix socket listen {path} is not supported on this platform"
+                )));
+            }
         } else {
             let _ = std::fs::remove_file(path);
             tokio::net::UnixListener::bind(path)?

@@ -30,6 +30,7 @@ pub fn find_process(
     }
     #[cfg(target_os = "windows")]
     {
+        let _ = (dest_ip, dest_port);
         let ip: std::net::IpAddr = src_ip
             .parse()
             .map_err(|_| Error::Message(format!("invalid source IP address: {src_ip}")))?;
