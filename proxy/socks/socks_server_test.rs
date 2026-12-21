@@ -129,12 +129,14 @@ async fn udp_associate(
     })
     .await
     .unwrap();
+    let _ = socket2::SockRef::from(&udp).set_recv_buffer_size(1024 * 1024);
     udp.connect(proxy).await.unwrap();
     (control, udp, proxy)
 }
 
 async fn echo_udp(bind: &str) -> (SocketAddr, Task) {
     let socket = UdpSocket::bind(bind).await.unwrap();
+    let _ = socket2::SockRef::from(&socket).set_recv_buffer_size(1024 * 1024);
     let address = socket.local_addr().unwrap();
     (
         address,

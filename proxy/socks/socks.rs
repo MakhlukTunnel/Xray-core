@@ -368,6 +368,9 @@ impl Server {
                 return Err(Error::Io(error));
             }
         };
+        // Windows default SO_RCVBUF (8 KiB) drops larger datagrams;
+        // Go raises UDP buffers on its listeners.
+        let _ = socket2::SockRef::from(&socket).set_recv_buffer_size(1024 * 1024);
         let local = socket.local_addr()?;
         let advertised = if self.settings.ip.is_some() || local.ip().is_loopback() {
             local.ip()

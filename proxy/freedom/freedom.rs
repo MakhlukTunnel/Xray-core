@@ -39,6 +39,7 @@ fn bind_udp_socket(address: std::net::SocketAddr) -> Result<tokio::net::UdpSocke
     // Go freedom UDP dials through DialSystem: bind the
     // sendThrough gateway when one is installed.
     let bind = crate::transport::internet::system_dialer::gateway_bind_addr(address);
+    let _ = socket.set_recv_buffer_size(1024 * 1024);
     socket.bind(&bind.into())?;
     socket.set_nonblocking(true)?;
     Ok(tokio::net::UdpSocket::from_std(socket.into())?)
