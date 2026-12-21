@@ -420,7 +420,10 @@ impl Server {
             stopped.clone(),
             dispatcher.inbound_counters.clone(),
         );
-        let mut datagram = vec![0; crate::common::buf::buffer::DEFAULT_BUFFER_SIZE];
+        // Read into a full-size buffer and truncate afterwards: Windows
+        // recv fails with WSAEMSGSIZE instead of truncating when the
+        // datagram exceeds the buffer.
+        let mut datagram = vec![0; 65535];
         let mut control_buf = [0; 1024];
         let mut first_destination: Option<Destination> = None;
         let mut ray: Option<UdpRay> = None;
@@ -433,7 +436,7 @@ impl Server {
                     if matches!(control_result, Ok(0) | Err(_)) { break; }
                 }
                 packet = socket.read(&mut datagram), if read_udp => {
-                    let (size, source) = match packet {
+                    let (size, source) = match packet.map(|(size, source)| (size.min(crate::common::buf::buffer::DEFAULT_BUFFER_SIZE), source)) {
                         Ok(packet) => packet,
                         Err(error) => { crate::common::errors::log_debug(format!("SOCKS UDP read: {error}")); read_udp = false; ray = None; continue; }
                     };
