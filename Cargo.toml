@@ -116,7 +116,7 @@ russh = { version = "=0.61.1", default-features = false, features = ["ring", "rs
 # russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
 primefield = { version = "=0.14.0-rc.9", default-features = false }
 sha-1 = "0.10"
-base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 # Certificate compression (RFC 8879) for Firefox uTLS profiles;
 # already in the lockfile transitively.
