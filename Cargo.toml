@@ -114,13 +114,13 @@ regex-syntax = "0.8"
 mlua = { version = "0.12.3", default-features = false, features = ["lua51", "send", "vendored"] }
 russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
 # russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
-primefield = { version = "=0.14.0-rc.9", default-features = false }
+primefield = { version = "=0.14.0", default-features = false }
 sha-1 = "0.10"
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 # Certificate compression (RFC 8879) for Firefox uTLS profiles;
 # already in the lockfile transitively.
-zstd = "=0.14.4"
+zstd = "=0.14.5"
 data-encoding = { version = "2.9", default-features = false, features = ["alloc"] }
 kcp-tokio = { version = "=0.7.0", path = "vendor/kcp-tokio", default-features = false, features = ["tokio"] }
 smux = { version = "=0.2.0", path = "vendor/smux" }
