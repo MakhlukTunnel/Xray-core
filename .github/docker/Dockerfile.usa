@@ -17,10 +17,12 @@ ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
 
+# cmake is required by libz-ng-sys (flate2's zlib-ng backend).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      build-essential pkg-config \
+      build-essential pkg-config cmake \
       gcc-i686-linux-gnu gcc-arm-linux-gnueabihf gcc-riscv64-linux-gnu \
+      libc6-dev-i386-cross libc6-dev-armhf-cross libc6-dev-riscv64-cross \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

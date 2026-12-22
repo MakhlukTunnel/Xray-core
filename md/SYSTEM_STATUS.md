@@ -5121,3 +5121,25 @@ API traffic tak diprobe terpisah.
   check -D warnings exit 0, suite penuh
   1.700/0/90 (run pertama OOM SIGKILL
   compile, retry incremental debuginfo=0).
+
+## Increment 250 — baseline kompatibilitas release (2026-12-22)
+
+- Release v26.11.9 publish; 12 asset naik
+  (linux 4 + windows 2), macos 2 cancelled
+  antri runner, asset macos belum ada.
+- Docker workflow gagal: libz-ng-sys butuh
+  cmake, builder rust:1-slim tidak punya.
+  cmake ditambah Dockerfile + Dockerfile.usa
+  (+ libc6-dev-*-cross di usa).
+- Linux amd64/arm64/armv7/riscv64: cargo-zigbuild
+  glibc 2.28 (setara Debian 10 resep pengguna;
+  zigbuild dipilih seragam termasuk riscv64,
+  tanpa apt archive EOL/QEMU/container node).
+- Windows crt-static; macos deployment target
+  11.0 arm64 / 10.13 x86_64.
+- Verifikasi lokal zigbuild amd64 release:
+  readelf GLIBC maksimum 2.28, binary jalan
+  `xray version` 26.11.9.
+- Binary release ter-upload belum baseline:
+  perlu re-run release workflow dari commit
+  ini (tag digeser atas izin) agar berlaku.

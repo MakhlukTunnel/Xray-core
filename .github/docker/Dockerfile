@@ -9,8 +9,9 @@
 FROM rust:1-slim AS build
 
 # C toolchain for crates that compile C sources (ring, vendored Lua, ...).
+# cmake is required by libz-ng-sys (flate2's zlib-ng backend).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends build-essential pkg-config \
+ && apt-get install -y --no-install-recommends build-essential pkg-config cmake \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
