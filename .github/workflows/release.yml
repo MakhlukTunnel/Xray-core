@@ -45,10 +45,12 @@ jobs:
           - target: armv7-unknown-linux-gnueabihf
             os: ubuntu-latest
             zigbuild: true
-            # libz-ng compiles its NEON sources unconditionally;
-            # zig cc defaults to no NEON for armv7 and clang rejects
-            # the intrinsics (run 50973378929).
-            cflags: "-mfpu=neon-vfpv4"
+            # libz-ng compiles its NEON sources unconditionally.
+            # cargo-zigbuild's wrapper pins -mcpu=generic+...-neon,
+            # which overrides -mfpu=neon-vfpv4 (run 50977649589);
+            # a later -mcpu with +neon wins. Proven locally with
+            # zig 0.14.1 on libz-ng's adler32_neon.c.
+            cflags: "-mcpu=generic+v7a+vfp3+thumb2+neon"
           - target: riscv64gc-unknown-linux-gnu
             os: ubuntu-latest
             zigbuild: true
