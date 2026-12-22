@@ -54,25 +54,42 @@ diterima (CertificateVerify tetap diverifikasi asli).
   finalmask, API gRPC, matrix config (564/564 JSON run-test,
   563/564 roundtrip protobuf — satu pengecualiannya deviasi
   sadar `allowInsecure`, yang memang tak punya field protobuf).
-- Suite tes: **1.700 lulus / 0 gagal / 90 ignored** (Linux).
-- Gap tersisa dicatat terbuka di
-  [`md/COMPATIBILITY_ROADMAP.md`](md/COMPATIBILITY_ROADMAP.md) dan
-  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — mis. cipher
-  legacy `tls-360` yang tak bisa dinegosiasi rustls, sisa
-  cakupan call-site logger, SSH outbound tcp header http.
+- Suite tes: **1.700 lulus / 0 gagal / 90 ignored** (Linux);
+  CI (format/lint + Ubuntu/Windows/macOS) hijau.
+- Gap tersisa, dinyatakan terbuka: cipher legacy `tls-360`
+  yang tak bisa dinegosiasi rustls, sisa cakupan call-site
+  logger, SSH outbound tcp header http.
+
+## Unduh
+
+Binary siap pakai 8 target ada di
+[halaman Releases](https://github.com/MakhlukTunnel/Xray-core/releases),
+masing-masing dengan file hash `.dgst`. Baseline kompatibilitas:
+
+- **Linux** (x86_64, arm64, armv7, riscv64): ceiling glibc 2.28
+  (era Debian 10), dibangun cargo-zigbuild — jalan di distro tua.
+- **Windows** (x86_64, arm64): CRT statis, tanpa VCRedist.
+- **macOS**: deployment target 11.0 (arm64) / 10.13 (x86_64).
+
+Image Docker diterbitkan ke `ghcr.io/makhluktunnel/xray-core`
+saat release.
 
 ## Quick start
 
 ```sh
-cargo build --release -j 1
+cargo build --release -j 3
 ./target/release/xray version
 ./target/release/xray run -test -c config.json
 ./target/release/xray run -c config.json
 ```
 
-Client minimal (inbound SOCKS → outbound VLESS+REALITY); lihat
+Contoh lengkap: [`examples/client.json`](examples/client.json)
+dan [`examples/server.json`](examples/server.json) (lihat
+[`examples/README.md`](examples/README.md)), plus
 [matrix config](examples/config-matrix/) untuk semua kombinasi
-valid protokol × transport × security:
+valid protokol × transport × security.
+
+Client minimal (inbound SOCKS → outbound VLESS+REALITY):
 
 ```json
 {

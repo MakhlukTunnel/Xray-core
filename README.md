@@ -53,25 +53,42 @@ is accepted (CertificateVerify is still genuinely verified).
   shape (JA3-identical), VLESS encryption, XUDP/GlobalID, SSH
   prelude, finalmask carriers, gRPC API, config matrix
   (564/564 JSON run-test, 563/564 protobuf roundtrip — the one exception is the deliberate `allowInsecure` deviation, which has no protobuf field).
-- Test suite: **1,700 passed / 0 failed / 90 ignored** (Linux).
-- Known remaining gaps are tracked openly in
-  [`md/COMPATIBILITY_ROADMAP.md`](md/COMPATIBILITY_ROADMAP.md) and
-  [`md/SYSTEM_STATUS.md`](md/SYSTEM_STATUS.md) — e.g. `tls-360`
-  legacy ciphers rustls cannot negotiate, remaining logger
-  call-site coverage, SSH outbound with tcp header http.
+- Test suite: **1,700 passed / 0 failed / 90 ignored** (Linux);
+  CI (format/lint + Ubuntu/Windows/macOS) is green.
+- Known remaining gaps, stated openly: `tls-360` legacy ciphers
+  rustls cannot negotiate, remaining logger call-site coverage,
+  SSH outbound with tcp header http.
+
+## Download
+
+Prebuilt binaries for 8 targets are on the
+[Releases page](https://github.com/MakhlukTunnel/Xray-core/releases),
+each with a `.dgst` hash file. Compatibility baselines:
+
+- **Linux** (x86_64, arm64, armv7, riscv64): glibc 2.28 ceiling
+  (Debian 10 era), built with cargo-zigbuild — runs on old distros.
+- **Windows** (x86_64, arm64): static CRT, no VCRedist needed.
+- **macOS**: deployment target 11.0 (arm64) / 10.13 (x86_64).
+
+A Docker image is published to
+`ghcr.io/makhluktunnel/xray-core` on release.
 
 ## Quick start
 
 ```sh
-cargo build --release -j 1
+cargo build --release -j 3
 ./target/release/xray version
 ./target/release/xray run -test -c config.json
 ./target/release/xray run -c config.json
 ```
 
-Minimal client (SOCKS inbound → VLESS+REALITY outbound); see the
+Full examples: [`examples/client.json`](examples/client.json) and
+[`examples/server.json`](examples/server.json) (see
+[`examples/README.md`](examples/README.md)), plus the
 [config matrix](examples/config-matrix/) for every valid
-protocol × transport × security combination:
+protocol × transport × security combination.
+
+Minimal client (SOCKS inbound → VLESS+REALITY outbound):
 
 ```json
 {
