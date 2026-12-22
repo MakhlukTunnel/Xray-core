@@ -191,9 +191,9 @@ impl OutboundHandler for Client {
     }
     async fn connect(&self, session: &SessionContext) -> Result<BoxStream> {
         if session.destination.network != Network::Tcp {
-            return Err(Error::Unsupported(
-                "Shadowsocks UDP requires packet connector".into(),
-            ));
+            // Plain-UDP stream dispatch: one chunk is one datagram.
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
         }
         let account = self.account()?;
         // Go shadowsocks client dials under retry.ExponentialBackoff(5, 100).

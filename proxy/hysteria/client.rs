@@ -384,6 +384,10 @@ impl OutboundHandler for HysteriaClient {
         &self.tag
     }
     async fn connect(&self, session: &SessionContext) -> Result<BoxStream> {
+        if session.destination.network == Network::Udp {
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
+        }
         let client = self.client().await?;
         crate::common::errors::log_info(format!(
             "tunneling request to {} via TCP:{}",

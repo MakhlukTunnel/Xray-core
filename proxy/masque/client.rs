@@ -534,6 +534,10 @@ impl OutboundHandler for Client {
 
 impl Client {
     async fn connect_inner(&self, session: &SessionContext) -> Result<BoxStream> {
+        if session.destination.network == Network::Udp {
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
+        }
         if session.destination.port == 0 && session.destination.address.is_domain() {
             return Err(Error::Message("target not specified".into()));
         }

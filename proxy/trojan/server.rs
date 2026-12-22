@@ -166,6 +166,12 @@ impl Server {
             .map_err(|_| Error::Timeout)??
         {
             Accepted::Request(mut result) => {
+                if result.session.destination.network == Network::Udp {
+                    // Go handleUDPPayload: packets carry their own
+                    // destinations over one association; the stream
+                    // dispatch would forward the framing raw.
+                    return serve_udp(result, remote, dispatcher).await;
+                }
                 result.session.sniffing_request = sniffing;
                 dispatcher.dispatch(result.stream, result.session).await
             }
@@ -174,6 +180,142 @@ impl Server {
             }
         }
     }
+}
+
+/// Go `handleUDPPayload`: one association, per-packet destinations.
+/// Outbound selection is pinned to the first packet's destination
+/// (Go `udpServer.Dispatch(ctx, *dest, b)` with `dest` set once),
+/// while each packet still carries its own target to the outbound.
+async fn serve_udp(
+    result: InboundResult,
+    remote: SocketAddr,
+    dispatcher: Arc<DefaultDispatcher>,
+) -> Result<()> {
+    use crate::common::net::{BoxPacketConn, Destination};
+    let InboundResult {
+        stream,
+        mut session,
+    } = result;
+    let level = session.user.as_ref().map_or(0, |user| user.level);
+    let idle = dispatcher.timeouts_for_level(level).connection_idle;
+    let idle = if idle.is_zero() {
+        std::time::Duration::from_secs(300)
+    } else {
+        idle
+    };
+    let email = session
+        .user
+        .as_ref()
+        .map(|user| user.email.clone())
+        .unwrap_or_default();
+    let (mut reader, mut writer) = tokio::io::split(stream);
+    // Decode in a task: cancelling a half-read packet in select!
+    // would lose framing bytes when a response wins the race.
+    let (packet_tx, mut packet_rx) =
+        tokio::sync::mpsc::channel::<super::protocol::TrojanUdpPacket>(64);
+    tokio::spawn(async move {
+        while let Ok(packet) = super::protocol::TrojanUdpPacket::decode(&mut reader).await {
+            if packet_tx.send(packet).await.is_err() {
+                break;
+            }
+        }
+    });
+    let mut ray: Option<BoxPacketConn> = None;
+    let mut first_destination: Option<Destination> = None;
+    let mut deadline = tokio::time::Instant::now() + idle;
+    let outcome: Result<()> = async {
+        loop {
+            tokio::select! {
+                packet = packet_rx.recv() => {
+                    let packet = match packet {
+                        Some(packet) => packet,
+                        // Clean EOF and framing errors both end the
+                        // association, like Go requestDone.
+                        None => break,
+                    };
+                    deadline = tokio::time::Instant::now() + idle;
+                    crate::common::errors::log_info(format!(
+                        "tunnelling request to {}",
+                        packet.destination.go_string()
+                    ));
+                    crate::common::log::record(&crate::common::log::AccessMessage {
+                        from: remote.to_string(),
+                        to: packet.destination.go_string(),
+                        status: crate::common::log::AccessStatus::Accepted,
+                        reason: String::new(),
+                        email: email.clone(),
+                        detour: session.inbound_tag.clone(),
+                    });
+                    let first = first_destination
+                        .get_or_insert_with(|| packet.destination.clone())
+                        .clone();
+                    if ray.is_none() {
+                        session.destination = first.clone();
+                        match dispatcher.connect_packet(session.clone()).await {
+                            Ok(connection) => ray = Some(connection),
+                            Err(error) => {
+                                crate::common::errors::log_debug(format!(
+                                    "Trojan UDP dispatch failed: {error}"
+                                ));
+                                continue;
+                            }
+                        }
+                    }
+                    if let Some(connection) = &ray {
+                        let sent = if packet.destination == first {
+                            connection.send(&packet.payload).await
+                        } else {
+                            connection
+                                .send_to(&packet.payload, &packet.destination)
+                                .await
+                        };
+                        if let Err(error) = sent {
+                            crate::common::errors::log_debug(format!(
+                                "Trojan UDP write failed: {error}"
+                            ));
+                            if !matches!(error, Error::Unsupported(_))
+                                && let Some(connection) = ray.take()
+                            {
+                                connection.close();
+                            }
+                        }
+                    }
+                }
+                response = async {
+                    match &ray {
+                        Some(connection) => connection.recv_from().await,
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    match response {
+                        Ok((payload, source)) => {
+                            deadline = tokio::time::Instant::now() + idle;
+                            let source = if source.port == 0 {
+                                first_destination.clone().unwrap_or_default()
+                            } else {
+                                source
+                            };
+                            super::protocol::TrojanUdpPacket::new(source, payload)
+                                .encode(&mut writer)
+                                .await?;
+                        }
+                        Err(_) => {
+                            if let Some(connection) = ray.take() {
+                                connection.close();
+                            }
+                        }
+                    }
+                }
+                _ = tokio::time::sleep_until(deadline) => break,
+            }
+        }
+        Ok(())
+    }
+    .await;
+    if let Some(connection) = ray {
+        connection.close();
+    }
+    outcome
 }
 
 fn request_path(first: &[u8]) -> &str {
@@ -537,7 +679,17 @@ impl InboundHandler for Server {
         remote: SocketAddr,
     ) -> Result<InboundResult> {
         match self.accept(stream, remote).await? {
-            Accepted::Request(result) => Ok(result),
+            Accepted::Request(mut result) => {
+                // Stream-dispatch callers get the fixed-destination
+                // packet framing; serve() relays per-packet targets.
+                if result.session.destination.network == Network::Udp {
+                    result.stream = super::protocol::packet_stream(
+                        result.stream,
+                        result.session.destination.clone(),
+                    );
+                }
+                Ok(result)
+            }
             Accepted::Fallback(route, stream) => {
                 fallback(route, stream, remote, None, Timeout::default()).await?;
                 Err(Error::Closed)

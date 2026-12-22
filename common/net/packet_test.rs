@@ -93,3 +93,77 @@ async fn failure_on_one_endpoint_closes_the_other() {
     );
     assert!(right.recv().await.is_err());
 }
+
+#[tokio::test]
+async fn packet_stream_preserves_boundaries_and_eof() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (mut stream, inbound, mut outbound) = PacketStream::channel(4);
+    inbound.send(Ok(b"one".to_vec())).await.unwrap();
+    inbound.send(Ok(Vec::new())).await.unwrap();
+    inbound.send(Ok(b"twotwo".to_vec())).await.unwrap();
+    drop(inbound);
+    let mut buf = [0u8; 64];
+    let n = stream.read(&mut buf).await.unwrap();
+    assert_eq!(&buf[..n], b"one");
+    // A small read buffer splits one packet, never merges the next.
+    let mut small = [0u8; 3];
+    let n = stream.read(&mut small).await.unwrap();
+    assert_eq!(&small[..n], b"two");
+    let n = stream.read(&mut buf).await.unwrap();
+    assert_eq!(&buf[..n], b"two");
+    assert_eq!(stream.read(&mut buf).await.unwrap(), 0);
+    stream.write_all(b"reply").await.unwrap();
+    assert_eq!(outbound.recv().await.unwrap(), b"reply");
+    stream.shutdown().await.unwrap();
+    assert!(outbound.recv().await.is_none());
+    assert!(stream.write_all(b"late").await.is_err());
+}
+
+#[tokio::test]
+async fn packet_conn_stream_keeps_one_datagram_per_chunk() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    // In-memory packet conn: send records, recv replays queued replies.
+    struct Fake {
+        sent: tokio::sync::Mutex<Vec<Vec<u8>>>,
+        replies: tokio::sync::Mutex<tokio::sync::mpsc::Receiver<Vec<u8>>>,
+    }
+    #[async_trait]
+    impl PacketConn for Fake {
+        async fn send(&self, payload: &[u8]) -> Result<()> {
+            self.sent.lock().await.push(payload.to_vec());
+            Ok(())
+        }
+        async fn recv(&self) -> Result<Vec<u8>> {
+            self.replies.lock().await.recv().await.ok_or(Error::Closed)
+        }
+        fn close(&self) {}
+    }
+    let (reply_tx, reply_rx) = tokio::sync::mpsc::channel(4);
+    let fake = Arc::new(Fake {
+        sent: tokio::sync::Mutex::new(Vec::new()),
+        replies: tokio::sync::Mutex::new(reply_rx),
+    });
+    let mut stream = packet_conn_stream(fake.clone());
+    stream.write_all(b"one").await.unwrap();
+    stream.write_all(b"twotwo").await.unwrap();
+    reply_tx.send(b"reply1".to_vec()).await.unwrap();
+    reply_tx.send(b"reply2".to_vec()).await.unwrap();
+    let mut buf = [0u8; 64];
+    let n = stream.read(&mut buf).await.unwrap();
+    assert_eq!(&buf[..n], b"reply1");
+    let n = stream.read(&mut buf).await.unwrap();
+    assert_eq!(&buf[..n], b"reply2");
+    drop(reply_tx);
+    assert_eq!(stream.read(&mut buf).await.unwrap(), 0);
+    // Writes crossed as separate datagrams, never coalesced.
+    for _ in 0..100 {
+        if fake.sent.lock().await.len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        *fake.sent.lock().await,
+        vec![b"one".to_vec(), b"twotwo".to_vec()]
+    );
+}

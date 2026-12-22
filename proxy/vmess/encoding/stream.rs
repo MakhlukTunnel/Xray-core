@@ -135,6 +135,12 @@ fn wrap<S>(inner: S, header: RequestHeader, server: bool) -> BoxStream
 where
     S: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
 {
+    // Plain UDP: one body record is one datagram (Go chunk reader/
+    // writer over the dispatch link). A byte-stream duplex would
+    // coalesce or split datagrams, so packets cross channels instead.
+    if header.command == crate::common::protocol::RequestCommand::Udp {
+        return wrap_packets(inner, header, server);
+    }
     let (app, peer) = duplex(64 * 1024);
     tokio::spawn(async move {
         let (mut app_read, mut app_write) = split(peer);
@@ -202,6 +208,109 @@ where
         }
         .await;
         let _ = result;
+    });
+    Box::pin(app)
+}
+
+fn wrap_packets<S>(inner: S, header: RequestHeader, server: bool) -> BoxStream
+where
+    S: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
+{
+    let (app, inbound, mut outbound) = crate::common::net::PacketStream::channel(64);
+    tokio::spawn(async move {
+        let (mut wire_read, mut wire_write) = split(inner);
+        let setup: std::io::Result<_> = (|| {
+            let (response_key, response_iv) = response_keys(&header);
+            let request_records = Records::new(
+                &header.request_body_key,
+                &header.request_body_iv,
+                header.security,
+                header.option,
+            )?;
+            let response_records =
+                Records::new(&response_key, &response_iv, header.security, header.option)?;
+            Ok((request_records, response_records))
+        })();
+        let (mut request_records, mut response_records) = match setup {
+            Ok(records) => records,
+            Err(error) => {
+                let _ = inbound.send(Err(error)).await;
+                return;
+            }
+        };
+        if server {
+            let read_task = async {
+                loop {
+                    match request_records.read_record(&mut wire_read).await {
+                        Ok(Some(chunk)) => {
+                            if inbound.send(Ok(chunk)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Ok(None) => break,
+                        Err(error) => {
+                            let _ = inbound.send(Err(error)).await;
+                            break;
+                        }
+                    }
+                }
+            };
+            let write_task = async {
+                if write_response_header(&mut wire_write, &header)
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+                while let Some(packet) = outbound.recv().await {
+                    if response_records
+                        .write_all(&mut wire_write, &packet)
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                let _ = response_records.write_termination(&mut wire_write).await;
+                let _ = wire_write.shutdown().await;
+            };
+            tokio::join!(read_task, write_task);
+        } else {
+            let write_task = async {
+                while let Some(packet) = outbound.recv().await {
+                    if request_records
+                        .write_all(&mut wire_write, &packet)
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                let _ = request_records.write_termination(&mut wire_write).await;
+                let _ = wire_write.shutdown().await;
+            };
+            let read_task = async {
+                if let Err(error) = read_response_header(&mut wire_read, &header).await {
+                    let _ = inbound.send(Err(error)).await;
+                    return;
+                }
+                loop {
+                    match response_records.read_record(&mut wire_read).await {
+                        Ok(Some(chunk)) => {
+                            if inbound.send(Ok(chunk)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Ok(None) => break,
+                        Err(error) => {
+                            let _ = inbound.send(Err(error)).await;
+                            break;
+                        }
+                    }
+                }
+            };
+            tokio::join!(read_task, write_task);
+        }
     });
     Box::pin(app)
 }

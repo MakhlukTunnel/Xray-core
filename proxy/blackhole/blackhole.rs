@@ -65,13 +65,60 @@ impl OutboundHandler for Handler {
             }
             ResponseType::None => None,
         };
-        if let Some(bytes) = msg {
-            tokio::spawn(async move {
-                use tokio::io::AsyncWriteExt;
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            if let Some(bytes) = msg {
                 let _ = client_stream.write_all(bytes).await;
                 let _ = client_stream.flush().await;
-            });
-        }
+            }
+            // Discard uplink instead of stalling once the duplex
+            // buffer fills; UDP datagrams are dropped the same way.
+            let mut sink = [0u8; 8192];
+            while matches!(client_stream.read(&mut sink).await, Ok(n) if n > 0) {}
+        });
         Ok(Box::pin(server_stream))
+    }
+    async fn connect_packet(
+        &self,
+        session: &SessionContext,
+    ) -> Result<crate::common::net::BoxPacketConn> {
+        if session.destination.network != crate::common::net::Network::Udp {
+            return Err(crate::common::errors::Error::Config(
+                "Blackhole packet connector requires UDP".into(),
+            ));
+        }
+        Ok(std::sync::Arc::new(DropPacket {
+            closed: tokio_util::sync::CancellationToken::new(),
+        }))
+    }
+}
+
+/// UDP blackhole: accept every datagram, never reply, until closed.
+struct DropPacket {
+    closed: tokio_util::sync::CancellationToken,
+}
+
+#[async_trait]
+impl crate::common::net::PacketConn for DropPacket {
+    async fn send(&self, _payload: &[u8]) -> Result<()> {
+        if self.closed.is_cancelled() {
+            Err(crate::common::errors::Error::Closed)
+        } else {
+            Ok(())
+        }
+    }
+    async fn send_to(
+        &self,
+        payload: &[u8],
+        _destination: &crate::common::net::Destination,
+    ) -> Result<()> {
+        self.send(payload).await
+    }
+    async fn recv(&self) -> Result<Vec<u8>> {
+        self.closed.cancelled().await;
+        Err(crate::common::errors::Error::Closed)
+    }
+    fn close(&self) {
+        self.closed.cancel();
     }
 }

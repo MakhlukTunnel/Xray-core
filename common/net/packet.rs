@@ -141,6 +141,187 @@ pub trait PacketConn: Send + Sync {
 
 pub type BoxPacketConn = Arc<dyn PacketConn>;
 
+/// Byte-stream adapter that preserves packet boundaries, like a Go
+/// `buf.Reader`/`buf.Writer` pair over a packet framing: each read
+/// returns at most one packet and each write is handed over as one
+/// packet. Protocol tasks feed `inbound` with decoded packets and
+/// drain `outbound` to encode them; plain-UDP dispatch copies chunk
+/// by chunk, so the chunk must stay one datagram end to end.
+pub struct PacketStream {
+    inbound: tokio::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>,
+    outbound: Option<tokio::sync::mpsc::Sender<Vec<u8>>>,
+    // Mutex only for Sync (AsyncStream bound); poll_write has &mut.
+    reserve: std::sync::Mutex<
+        Option<
+            std::pin::Pin<
+                Box<
+                    dyn std::future::Future<
+                            Output = std::result::Result<
+                                tokio::sync::mpsc::OwnedPermit<Vec<u8>>,
+                                tokio::sync::mpsc::error::SendError<()>,
+                            >,
+                        > + Send,
+                >,
+            >,
+        >,
+    >,
+    pending: Vec<u8>,
+    pending_offset: usize,
+}
+
+impl PacketStream {
+    /// Returns the adapter plus the protocol task's ends: send decoded
+    /// packets (or one terminal error) into the first channel, receive
+    /// packets to encode from the second. Dropping the sender signals
+    /// EOF; the receiver closes when the adapter shuts down or drops.
+    pub fn channel(
+        capacity: usize,
+    ) -> (
+        Self,
+        tokio::sync::mpsc::Sender<std::io::Result<Vec<u8>>>,
+        tokio::sync::mpsc::Receiver<Vec<u8>>,
+    ) {
+        let (inbound_tx, inbound_rx) = tokio::sync::mpsc::channel(capacity);
+        let (outbound_tx, outbound_rx) = tokio::sync::mpsc::channel(capacity);
+        (
+            Self {
+                inbound: inbound_rx,
+                outbound: Some(outbound_tx),
+                reserve: std::sync::Mutex::new(None),
+                pending: Vec::new(),
+                pending_offset: 0,
+            },
+            inbound_tx,
+            outbound_rx,
+        )
+    }
+}
+
+impl tokio::io::AsyncRead for PacketStream {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        loop {
+            if self.pending_offset < self.pending.len() {
+                let n = buf
+                    .remaining()
+                    .min(self.pending.len() - self.pending_offset);
+                buf.put_slice(&self.pending[self.pending_offset..self.pending_offset + n]);
+                self.pending_offset += n;
+                if self.pending_offset == self.pending.len() {
+                    self.pending.clear();
+                    self.pending_offset = 0;
+                }
+                return std::task::Poll::Ready(Ok(()));
+            }
+            match self.inbound.poll_recv(cx) {
+                std::task::Poll::Ready(Some(Ok(packet))) => {
+                    // An empty packet must not read as EOF.
+                    if packet.is_empty() {
+                        continue;
+                    }
+                    self.pending = packet;
+                    self.pending_offset = 0;
+                }
+                std::task::Poll::Ready(Some(Err(error))) => {
+                    return std::task::Poll::Ready(Err(error));
+                }
+                std::task::Poll::Ready(None) => return std::task::Poll::Ready(Ok(())),
+                std::task::Poll::Pending => return std::task::Poll::Pending,
+            }
+        }
+    }
+}
+
+impl tokio::io::AsyncWrite for PacketStream {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        if buf.is_empty() {
+            return std::task::Poll::Ready(Ok(0));
+        }
+        let Some(outbound) = &self.outbound else {
+            return std::task::Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into()));
+        };
+        let mut reserve = self.reserve.lock().unwrap();
+        if reserve.is_none() {
+            *reserve = Some(Box::pin(outbound.clone().reserve_owned()));
+        }
+        match std::future::Future::poll(reserve.as_mut().unwrap().as_mut(), cx) {
+            std::task::Poll::Ready(Ok(permit)) => {
+                *reserve = None;
+                permit.send(buf.to_vec());
+                std::task::Poll::Ready(Ok(buf.len()))
+            }
+            std::task::Poll::Ready(Err(_)) => {
+                *reserve = None;
+                std::task::Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into()))
+            }
+            std::task::Poll::Pending => std::task::Poll::Pending,
+        }
+    }
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        self.outbound = None;
+        *self.reserve.lock().unwrap() = None;
+        std::task::Poll::Ready(Ok(()))
+    }
+}
+
+/// Packet connector as a packet-preserving byte stream: one write is
+/// one datagram to the connector's fixed destination, one read
+/// returns at most one reply datagram. Stream dispatch (plain-UDP
+/// inbounds) copies chunk by chunk, so this is how packet-only
+/// outbounds (shadowsocks, socks, hysteria, ...) serve a UDP
+/// destination reached through `connect` instead of `connect_packet`.
+pub fn packet_conn_stream(conn: BoxPacketConn) -> super::BoxStream {
+    let (stream, inbound, mut outbound) = PacketStream::channel(64);
+    let reader = conn.clone();
+    tokio::spawn(async move {
+        loop {
+            match reader.recv().await {
+                Ok(packet) => {
+                    if inbound.send(Ok(packet)).await.is_err() {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    if !matches!(error, Error::Closed | Error::Eof) {
+                        let _ = inbound
+                            .send(Err(std::io::Error::new(
+                                std::io::ErrorKind::BrokenPipe,
+                                error.to_string(),
+                            )))
+                            .await;
+                    }
+                    break;
+                }
+            }
+        }
+    });
+    tokio::spawn(async move {
+        while let Some(packet) = outbound.recv().await {
+            if conn.send(&packet).await.is_err() {
+                break;
+            }
+        }
+        conn.close();
+    });
+    Box::pin(stream)
+}
+
 #[cfg(test)]
 #[path = "packet_test.rs"]
 mod tests;

@@ -698,6 +698,13 @@ impl Handler {
             } else {
                 stream
             };
+        // Go DecodeBodyAddons/EncodeBodyAddons: a plain UDP request
+        // body is length-prefixed packets, not a raw byte stream.
+        let final_stream: BoxStream = if req.command == RequestCommand::Udp {
+            Box::pin(crate::proxy::vless::encoding::addons::LengthPacketStream::new(final_stream))
+        } else {
+            final_stream
+        };
         Ok(Accepted::Request(InboundResult {
             stream: final_stream,
             session,

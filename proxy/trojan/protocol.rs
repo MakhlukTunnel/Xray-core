@@ -209,3 +209,96 @@ impl TrojanUdpPacket {
         })
     }
 }
+
+/// Plain-UDP body as a packet-preserving stream for the fixed
+/// destination, Go trojan `PacketReader`/`PacketWriter` over the
+/// dispatch link: reads return one packet payload, each write is
+/// framed as one packet to `destination`. Per-packet destinations
+/// are carried by the server relay and the client packet connector;
+/// this adapter serves the fixed-destination stream paths.
+pub fn packet_stream(
+    inner: crate::common::net::BoxStream,
+    destination: Destination,
+) -> crate::common::net::BoxStream {
+    let (stream, inbound, mut outbound) = crate::common::net::PacketStream::channel(64);
+    let (mut reader, mut writer) = tokio::io::split(inner);
+    tokio::spawn(async move {
+        let read_task = async {
+            loop {
+                match TrojanUdpPacket::decode(&mut reader).await {
+                    Ok(packet) => {
+                        if inbound.send(Ok(packet.payload)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(error) => {
+                        let io_error = match error {
+                            Error::Io(io_error)
+                                if io_error.kind() == std::io::ErrorKind::UnexpectedEof =>
+                            {
+                                None
+                            }
+                            other => Some(std::io::Error::new(
+                                std::io::ErrorKind::InvalidData,
+                                other.to_string(),
+                            )),
+                        };
+                        if let Some(io_error) = io_error {
+                            let _ = inbound.send(Err(io_error)).await;
+                        }
+                        break;
+                    }
+                }
+            }
+        };
+        let write_task = async {
+            while let Some(payload) = outbound.recv().await {
+                if TrojanUdpPacket::new(destination.clone(), payload)
+                    .encode(&mut writer)
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            let _ = writer.shutdown().await;
+        };
+        tokio::join!(read_task, write_task);
+    });
+    Box::pin(stream)
+}
+
+#[cfg(test)]
+mod packet_stream_tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn frames_writes_and_strips_packet_headers() {
+        let (client, mut wire) = tokio::io::duplex(4096);
+        let destination = Destination::udp(Address::Ipv4(std::net::Ipv4Addr::new(8, 8, 8, 8)), 53);
+        let mut stream = packet_stream(Box::pin(client), destination.clone());
+        stream.write_all(b"query").await.unwrap();
+        let mut buf = [0u8; 64];
+        let n = wire.read(&mut buf).await.unwrap();
+        let mut framed = &buf[..n];
+        let packet = TrojanUdpPacket::decode(&mut framed).await.unwrap();
+        assert_eq!(packet.destination, destination);
+        assert_eq!(packet.payload, b"query");
+        TrojanUdpPacket::new(destination, b"reply".to_vec())
+            .encode(&mut wire)
+            .await
+            .unwrap();
+        TrojanUdpPacket::new(
+            Destination::udp(Address::Ipv4(std::net::Ipv4Addr::new(1, 1, 1, 1)), 53),
+            b"second".to_vec(),
+        )
+        .encode(&mut wire)
+        .await
+        .unwrap();
+        let n = stream.read(&mut buf).await.unwrap();
+        assert_eq!(&buf[..n], b"reply");
+        let n = stream.read(&mut buf).await.unwrap();
+        assert_eq!(&buf[..n], b"second");
+    }
+}

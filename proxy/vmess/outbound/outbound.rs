@@ -130,6 +130,97 @@ impl OutboundHandler for Client {
         header.encode_secure(&mut stream).await?;
         Ok(wrap_client(stream, header))
     }
+    async fn connect_packet(
+        &self,
+        session: &SessionContext,
+    ) -> Result<crate::common::net::BoxPacketConn> {
+        if session.destination.network != Network::Udp {
+            return Err(crate::common::errors::Error::Config(
+                "VMess packet connector requires UDP".into(),
+            ));
+        }
+        // Plain UDP command (Go singleXUDP XUDP framing for ports
+        // other than 53/443 is not implemented for VMess here; the
+        // fixed-destination packet path below is the plain form).
+        let stream = self.connect(session).await?;
+        let (mut reader, writer) = tokio::io::split(stream);
+        // Read in a task so select! cancellation in callers cannot
+        // drop a half-read record (see TrojanPacketConn).
+        let (packet_tx, packet_rx) = tokio::sync::mpsc::channel(64);
+        tokio::spawn(async move {
+            use tokio::io::AsyncReadExt;
+            loop {
+                let mut buf = vec![0u8; 65535];
+                let packet = match reader.read(&mut buf).await {
+                    Ok(0) => Err(crate::common::errors::Error::Closed),
+                    Ok(n) => {
+                        buf.truncate(n);
+                        Ok(buf)
+                    }
+                    Err(error) => Err(error.into()),
+                };
+                let done = packet.is_err();
+                if packet_tx.send(packet).await.is_err() || done {
+                    break;
+                }
+            }
+        });
+        Ok(Arc::new(VmessPacketConn {
+            reader: tokio::sync::Mutex::new(packet_rx),
+            writer: tokio::sync::Mutex::new(writer),
+            target: session.destination.clone(),
+            closed: std::sync::atomic::AtomicBool::new(false),
+        }))
+    }
+}
+
+/// Plain VMess UDP: one body record per datagram to a fixed target.
+/// The wrapped stream preserves record boundaries, so one write is
+/// one packet and one read returns one packet.
+struct VmessPacketConn {
+    reader: tokio::sync::Mutex<tokio::sync::mpsc::Receiver<Result<Vec<u8>>>>,
+    writer: tokio::sync::Mutex<tokio::io::WriteHalf<BoxStream>>,
+    target: Destination,
+    closed: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait]
+impl crate::common::net::PacketConn for VmessPacketConn {
+    async fn send(&self, payload: &[u8]) -> Result<()> {
+        if self.closed.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(crate::common::errors::Error::Closed);
+        }
+        use tokio::io::AsyncWriteExt;
+        let mut writer = self.writer.lock().await;
+        writer.write_all(payload).await?;
+        writer.flush().await?;
+        Ok(())
+    }
+    async fn send_to(&self, payload: &[u8], destination: &Destination) -> Result<()> {
+        if destination.address != self.target.address || destination.port != self.target.port {
+            return Err(crate::common::errors::Error::Unsupported(
+                "plain VMess UDP has a fixed destination".into(),
+            ));
+        }
+        self.send(payload).await
+    }
+    async fn recv(&self) -> Result<Vec<u8>> {
+        if self.closed.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(crate::common::errors::Error::Closed);
+        }
+        self.reader
+            .lock()
+            .await
+            .recv()
+            .await
+            .ok_or(crate::common::errors::Error::Closed)?
+    }
+    async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
+        Ok((self.recv().await?, self.target.clone()))
+    }
+    fn close(&self) {
+        self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 pub use Client as VmessOutboundClient;

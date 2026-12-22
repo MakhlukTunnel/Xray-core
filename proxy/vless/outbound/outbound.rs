@@ -1050,13 +1050,26 @@ impl Client {
         )
         .await?;
         let (reader, writer) = tokio::io::split(carrier);
+        // Read in a task: select! cancellation in callers must not
+        // drop a half-read XUDP frame.
+        let (packet_tx, packet_rx) = tokio::sync::mpsc::channel(64);
+        tokio::spawn(async move {
+            let mut reader = crate::common::xudp::PacketReader::new(reader);
+            loop {
+                let packet = reader.read_packet().await;
+                let done = packet.is_err();
+                if packet_tx.send(packet).await.is_err() || done {
+                    break;
+                }
+            }
+        });
         Ok(Arc::new(SingleXudpPacketConn {
             writer: tokio::sync::Mutex::new(crate::common::xudp::PacketWriter::new(
                 writer,
                 session.destination.clone(),
                 crate::proxy::vless::multiplex::xudp_global_id(session),
             )),
-            reader: tokio::sync::Mutex::new(crate::common::xudp::PacketReader::new(reader)),
+            reader: tokio::sync::Mutex::new(packet_rx),
             target: session.destination.clone(),
             closed: AtomicBool::new(false),
         }))
@@ -1082,10 +1095,31 @@ impl Client {
             true,
             req.encode_bytes(),
         ));
-        let (reader, writer) = tokio::io::split(vless);
+        let (mut reader, writer) = tokio::io::split(vless);
+        // Read in a task: select! cancellation in callers must not
+        // drop a half-read length-prefixed packet.
+        let (packet_tx, packet_rx) = tokio::sync::mpsc::channel(64);
+        tokio::spawn(async move {
+            loop {
+                // VlessStream UDP reads return at most one packet.
+                let mut buf = vec![0u8; 65535];
+                let packet = match reader.read(&mut buf).await {
+                    Ok(0) => Err(Error::Closed),
+                    Ok(n) => {
+                        buf.truncate(n);
+                        Ok(buf)
+                    }
+                    Err(error) => Err(Error::Io(error)),
+                };
+                let done = packet.is_err();
+                if packet_tx.send(packet).await.is_err() || done {
+                    break;
+                }
+            }
+        });
         Ok(Arc::new(PlainUdpPacketConn {
             writer: tokio::sync::Mutex::new(writer),
-            reader: tokio::sync::Mutex::new(reader),
+            reader: tokio::sync::Mutex::new(packet_rx),
             target: session.destination.clone(),
             closed: AtomicBool::new(false),
         }))
@@ -1128,7 +1162,7 @@ impl Client {
 /// One XUDP association on a dedicated Mux connection (session 0).
 struct SingleXudpPacketConn {
     writer: tokio::sync::Mutex<crate::common::xudp::PacketWriter<tokio::io::WriteHalf<BoxStream>>>,
-    reader: tokio::sync::Mutex<crate::common::xudp::PacketReader<tokio::io::ReadHalf<BoxStream>>>,
+    reader: tokio::sync::Mutex<tokio::sync::mpsc::Receiver<Result<(Destination, Vec<u8>)>>>,
     target: Destination,
     closed: AtomicBool,
 }
@@ -1152,7 +1186,13 @@ impl PacketConn for SingleXudpPacketConn {
         Ok(self.recv_from().await?.0)
     }
     async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
-        let (dest, payload) = self.reader.lock().await.read_packet().await?;
+        let (dest, payload) = self
+            .reader
+            .lock()
+            .await
+            .recv()
+            .await
+            .ok_or(Error::Closed)??;
         // Keep frames without a destination belong to the target.
         let dest = if dest.port == 0 {
             self.target.clone()
@@ -1169,7 +1209,7 @@ impl PacketConn for SingleXudpPacketConn {
 /// Plain VLESS UDP command packet connection, fixed target.
 struct PlainUdpPacketConn {
     writer: tokio::sync::Mutex<tokio::io::WriteHalf<BoxStream>>,
-    reader: tokio::sync::Mutex<tokio::io::ReadHalf<BoxStream>>,
+    reader: tokio::sync::Mutex<tokio::sync::mpsc::Receiver<Result<Vec<u8>>>>,
     target: Destination,
     closed: AtomicBool,
 }
@@ -1193,20 +1233,7 @@ impl PacketConn for PlainUdpPacketConn {
         self.send(payload).await
     }
     async fn recv(&self) -> Result<Vec<u8>> {
-        // VlessStream UDP reads return at most one packet per read.
-        let mut buf = vec![0u8; 65535];
-        let n = self
-            .reader
-            .lock()
-            .await
-            .read(&mut buf)
-            .await
-            .map_err(Error::Io)?;
-        if n == 0 {
-            return Err(Error::Closed);
-        }
-        buf.truncate(n);
-        Ok(buf)
+        self.reader.lock().await.recv().await.ok_or(Error::Closed)?
     }
     async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
         Ok((self.recv().await?, self.target.clone()))
@@ -1310,7 +1337,11 @@ impl AsyncRead for VlessStream {
             if self.header_parsed {
                 if self.is_udp {
                     if self.udp_pkt_remaining > 0 {
-                        if !self.pending_buf.is_empty() {
+                        // One whole packet per read (see LengthPacketStream):
+                        // partial inner reads accumulate first.
+                        if self.pending_buf.len() >= self.udp_pkt_remaining
+                            || self.pending_buf.len() >= buf.remaining()
+                        {
                             let n = buf
                                 .remaining()
                                 .min(self.udp_pkt_remaining)
@@ -1489,6 +1520,22 @@ mod tests {
         assert_eq!(&buf[..n1], b"ack");
         let n2 = stream.read(&mut buf).await.unwrap();
         assert_eq!(&buf[..n2], b"ok");
+        // A packet larger than one inner read (or split across reads)
+        // is delivered whole, not truncated at the first chunk.
+        let large = vec![0x5au8; 4096];
+        let mut frame = vec![0x10, 0x00];
+        frame.extend_from_slice(&large);
+        server_io.write_all(&frame[..100]).await.unwrap();
+        let mut big = vec![0u8; 65535];
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), stream.read(&mut big))
+                .await
+                .is_err(),
+            "partial packet must not be returned"
+        );
+        server_io.write_all(&frame[100..]).await.unwrap();
+        let n = stream.read(&mut big).await.unwrap();
+        assert_eq!(&big[..n], large.as_slice());
     }
     #[test]
     fn test_single_xudp_decision() {

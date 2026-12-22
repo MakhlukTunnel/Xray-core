@@ -762,9 +762,8 @@ impl OutboundHandler for DnsOutbound {
             return Err(Error::Closed);
         }
         if session.destination.network != Network::Tcp {
-            return Err(Error::Unsupported(
-                "DNS UDP requires the packet connector".into(),
-            ));
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
         }
         let option = crate::transport::pipe::options_from_context(session);
         let (requests, request_writer) = crate::transport::pipe::new_pipe(option);

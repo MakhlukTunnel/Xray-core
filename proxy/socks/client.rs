@@ -198,6 +198,11 @@ impl OutboundHandler for Client {
     }
 
     async fn connect(&self, session: &SessionContext) -> Result<BoxStream> {
+        if session.destination.network == Network::Udp {
+            // UDP associate, exposed as one datagram per chunk.
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
+        }
         let mut stream = self.dial(session).await?;
         self.negotiate(SocksProtocol::client_handshake_with_auth(
             &mut stream,

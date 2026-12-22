@@ -38,7 +38,9 @@ pub use cnc::CncConnection;
 pub use destination::{Destination, parse_destination, tcp_destination, udp_destination};
 pub use find_process::ProcessFinder;
 pub use network::{Network, NetworkList};
-pub use packet::{BoxPacketConn, ConnectedUdp, DatagramSocket, PacketConn};
+pub use packet::{
+    BoxPacketConn, ConnectedUdp, DatagramSocket, PacketConn, PacketStream, packet_conn_stream,
+};
 pub use port::{Port, PortList, PortRange};
 pub use system::SystemListener;
 

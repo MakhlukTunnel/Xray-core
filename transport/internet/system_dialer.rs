@@ -357,6 +357,9 @@ impl PacketConnWrapper {
     pub fn remote_addr(&self) -> SocketAddr {
         self.dest
     }
+    pub fn local_addr(&self) -> Option<SocketAddr> {
+        self.socket.local_addr().ok()
+    }
 }
 
 impl AsyncRead for PacketConnWrapper {

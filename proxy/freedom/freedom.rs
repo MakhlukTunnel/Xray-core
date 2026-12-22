@@ -571,10 +571,15 @@ impl Handler {
         let dial_dest = self.resolve_destination(dest).await?;
         if dial_dest.network == crate::common::net::Network::Udp {
             let stream = crate::transport::internet::dialer::dial_system(&dial_dest, None).await?;
+            let local_endpoint = (stream.as_ref().get_ref() as &dyn std::any::Any)
+                .downcast_ref::<crate::transport::internet::system_dialer::PacketConnWrapper>()
+                .and_then(|wrapper| wrapper.local_addr())
+                .map(|addr| addr.to_string())
+                .unwrap_or_default();
             crate::common::errors::log_info(format!(
                 "connection opened to {}, local endpoint {}, remote endpoint {}",
                 dest.go_string(),
-                "",
+                local_endpoint,
                 dial_dest.net_addr()
             ));
             Ok(stream)

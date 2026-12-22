@@ -455,9 +455,8 @@ impl OutboundHandler for Client {
     }
     async fn connect(&self, session: &SessionContext) -> Result<BoxStream> {
         if session.destination.network != Network::Tcp {
-            return Err(Error::Unsupported(
-                "SSH UDP requires the packet connector API".into(),
-            ));
+            let conn = self.connect_packet(session).await?;
+            return Ok(crate::common::net::packet_conn_stream(conn));
         }
         if session.destination.port == 0 {
             return Err(Error::Config("SSH target port must not be zero".into()));
