@@ -45,6 +45,10 @@ jobs:
           - target: armv7-unknown-linux-gnueabihf
             os: ubuntu-latest
             zigbuild: true
+            # libz-ng compiles its NEON sources unconditionally;
+            # zig cc defaults to no NEON for armv7 and clang rejects
+            # the intrinsics (run 50973378929).
+            cflags: "-mfpu=neon-vfpv4"
           - target: riscv64gc-unknown-linux-gnu
             os: ubuntu-latest
             zigbuild: true
@@ -52,10 +56,17 @@ jobs:
             os: windows-latest
             wintun_arch: amd64
             rustflags: "-C target-feature=+crt-static"
+            # C deps (libz-ng via cmake) must match crt-static:
+            # /MD objects import __imp__wassert, unresolved against
+            # the static CRT (run 50973378929).
+            cflags: "/MT"
+            cmake_msvc_runtime: "MultiThreaded"
           - target: aarch64-pc-windows-msvc
             os: windows-latest
             wintun_arch: arm64
             rustflags: "-C target-feature=+crt-static"
+            cflags: "/MT"
+            cmake_msvc_runtime: "MultiThreaded"
           - target: aarch64-apple-darwin
             os: macos-latest
             deployment_target: "11.0"
@@ -111,6 +122,9 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
+          CFLAGS: ${{ matrix.cflags }}
+          CXXFLAGS: ${{ matrix.cflags }}
+          CMAKE_MSVC_RUNTIME_LIBRARY: ${{ matrix.cmake_msvc_runtime }}
         run: |
           set -euo pipefail
           # -j 2: one large crate; higher parallelism has OOM-killed test
