@@ -60,16 +60,19 @@ jobs:
             rustflags: "-C target-feature=+crt-static"
             # libz-ng (cmake) must match crt-static: /MD objects
             # import __imp__wassert, unresolved against the static
-            # CRT (run 50973378929). No CFLAGS=/MT: Git Bash rewrites
-            # it to C:/Program Files/Git/MT and clang (ring, arm64)
-            # takes that as input files (run 50977173774); cc-rs
-            # already passes /MT itself under crt-static.
-            cmake_msvc_runtime: "MultiThreaded"
+            # CRT (runs 50973378929, 50979754017). The cmake crate
+            # ignores a CMAKE_MSVC_RUNTIME_LIBRARY env var, and
+            # cc-rs does not see crt-static from RUSTFLAGS, so pass
+            # -MT through CFLAGS: dash form survives Git Bash (the
+            # /MT form was rewritten to C:/Program Files/Git/MT,
+            # run 50977173774) and cl.exe accepts it. x86_64 only:
+            # arm64 builds ring with clang, where -MT is the make
+            # dependency flag, and arm64 already links fine.
+            cflags: "-MT"
           - target: aarch64-pc-windows-msvc
             os: windows-latest
             wintun_arch: arm64
             rustflags: "-C target-feature=+crt-static"
-            cmake_msvc_runtime: "MultiThreaded"
           - target: aarch64-apple-darwin
             os: macos-latest
             deployment_target: "11.0"
@@ -118,7 +121,9 @@ jobs:
       - name: Cache cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          # Workflow in the key: CFLAGS/RUSTFLAGS changes must not
+          # resurrect stale C objects (e.g. /MD libz-ng) from cache.
+          key: ${{ matrix.target }}-${{ hashFiles('.github/workflows/release.yml') }}
 
       - name: Build xray
         shell: bash
@@ -127,7 +132,6 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
           CFLAGS: ${{ matrix.cflags }}
           CXXFLAGS: ${{ matrix.cflags }}
-          CMAKE_MSVC_RUNTIME_LIBRARY: ${{ matrix.cmake_msvc_runtime }}
         run: |
           set -euo pipefail
           # -j 2: one large crate; higher parallelism has OOM-killed test
