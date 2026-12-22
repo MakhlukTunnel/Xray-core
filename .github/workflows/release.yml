@@ -57,22 +57,11 @@ jobs:
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             wintun_arch: amd64
-            rustflags: "-C target-feature=+crt-static"
-            # libz-ng (cmake) must match crt-static: /MD objects
-            # import __imp__wassert, unresolved against the static
-            # CRT (runs 50973378929, 50979754017). The cmake crate
-            # ignores a CMAKE_MSVC_RUNTIME_LIBRARY env var, and
-            # cc-rs does not see crt-static from RUSTFLAGS, so pass
-            # -MT through CFLAGS: dash form survives Git Bash (the
-            # /MT form was rewritten to C:/Program Files/Git/MT,
-            # run 50977173774) and cl.exe accepts it. x86_64 only:
-            # arm64 builds ring with clang, where -MT is the make
-            # dependency flag, and arm64 already links fine.
-            cflags: "-MT"
+            # crt-static comes from .cargo/config.toml; see there
+            # for why RUSTFLAGS/CFLAGS -MT did not reach libz-ng.
           - target: aarch64-pc-windows-msvc
             os: windows-latest
             wintun_arch: arm64
-            rustflags: "-C target-feature=+crt-static"
           - target: aarch64-apple-darwin
             os: macos-latest
             deployment_target: "11.0"

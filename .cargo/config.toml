@@ -12,3 +12,15 @@ lint = "clippy --all-targets"
 
 # 4. Strict Mode Clippy Check (Warnings Treated as Errors)
 lint-strict = "clippy --all-targets -- -D warnings"
+
+# Windows: static CRT, no VCRedist needed. This must live here, not in
+# RUSTFLAGS: cargo only propagates target features to build scripts
+# (CARGO_CFG_TARGET_FEATURE) when they come from config, and cc/cmake
+# read that to choose -MT over -MD. With RUSTFLAGS alone, libz-ng
+# built /MD and failed to link against the static CRT
+# (__imp__wassert unresolved, runs 50973378929..50982749393).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
