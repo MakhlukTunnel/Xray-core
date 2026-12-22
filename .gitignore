@@ -33,3 +33,6 @@ __pycache__/
 
 # Release notes drafts live on the GitHub Releases page, not in the repo
 /docs/release-notes/
+
+# Internal parity working notes, not public documentation
+/md/
