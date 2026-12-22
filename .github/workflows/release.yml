@@ -87,11 +87,13 @@ jobs:
       # install-action does not know a "zig" tool (run 50971582542:
       # cargo-binstall "zig is not found"), so zig gets its own setup
       # action and install-action only provides cargo-zigbuild.
+      # zig >= 0.14: 0.13.0 riscv64 glibc headers lack
+      # gnu/stubs-lp64d.h, ring fails to compile (run 50972349742).
       - name: Install zig (glibc 2.28 baseline)
         if: matrix.zigbuild
         uses: mlugg/setup-zig@v2
         with:
-          version: 0.13.0
+          version: 0.14.1
 
       - name: Install cargo-zigbuild (glibc 2.28 baseline)
         if: matrix.zigbuild
