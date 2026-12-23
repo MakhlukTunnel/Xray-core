@@ -732,6 +732,39 @@ fn decode_tcp_settings(
     Ok((header, tcp.accept_proxy_protocol))
 }
 
+/// A tcp TransportConfig carrying an http header while the
+/// stream protocol is not raw/tcp (httpcustom, slowdns, ws,
+/// ...). `take_tcp_settings` only consumes it on raw/tcp and
+/// the other transport consumers clear `transport_settings`,
+/// so without this probe the header would drop silently.
+/// Go ignores such an entry for its own protocols; the SSH
+/// extension rejects it (header only on raw/tcp). A noop
+/// header entry is not stray.
+fn stray_tcp_http_header(stream: Option<&wire::transport::internet::StreamConfig>) -> bool {
+    let Some(settings) = stream else {
+        return false;
+    };
+    if matches!(
+        settings.protocol_name.to_ascii_lowercase().as_str(),
+        "" | "tcp" | "raw"
+    ) {
+        return false;
+    }
+    settings.transport_settings.iter().any(|entry| {
+        entry.protocol_name.eq_ignore_ascii_case("tcp")
+            && entry
+                .settings
+                .as_ref()
+                .and_then(|typed| {
+                    decode::<TcpConfigPb>(typed, "xray.transport.internet.tcp.Config").ok()
+                })
+                .and_then(|tcp| tcp.header_settings)
+                .is_some_and(|header| {
+                    header.type_name() == "xray.transport.internet.headers.http.Config"
+                })
+    })
+}
+
 fn raw_stream(stream: Option<&wire::transport::internet::StreamConfig>) -> Result<()> {
     if let Some(stream) = stream {
         let mut remainder = stream.clone();
@@ -1150,6 +1183,24 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
         ));
     }
     let mut stream = receiver.stream_settings.clone();
+    // Probe before the transport consumers clear the entry:
+    // SSH + tcp http header off raw/tcp must fail clearly.
+    let stray_header = stray_tcp_http_header(stream.as_ref());
+    let stray_network = stream
+        .as_ref()
+        .map(|s| s.protocol_name.to_ascii_lowercase())
+        .unwrap_or_default();
+    if stray_header
+        && config
+            .proxy_settings
+            .as_ref()
+            .is_some_and(|proxy| proxy.type_name() == crate::proxy::ssh::config::INBOUND_TYPE_URL)
+    {
+        return Err(Error::Unsupported(format!(
+            "tcp http header on SSH inbound is only supported on raw/tcp, \
+             not with protocol={stray_network} (httpcustom/slowdns cannot carry it)"
+        )));
+    }
     let mut socket_options = if let Some(options) = stream
         .as_mut()
         .and_then(|stream| stream.socket_settings.take())
@@ -1316,6 +1367,12 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
     }
     if httpcustom.is_some() && proxy.type_name() != crate::proxy::ssh::config::INBOUND_TYPE_URL {
         return Err(unsupported("httpcustom on this inbound protocol"));
+    }
+    if stray_header && proxy.type_name() == crate::proxy::ssh::config::INBOUND_TYPE_URL {
+        return Err(Error::Unsupported(format!(
+            "tcp http header on SSH inbound is only supported on raw/tcp, \
+             not with protocol={stray_network} (httpcustom/slowdns cannot carry it)"
+        )));
     }
     let mut handler: Arc<dyn InboundHandler> = match proxy.type_name() {
         "xray.proxy.dokodemo.Config" => Arc::new(crate::proxy::dokodemo::Server::from_protobuf(
@@ -1680,12 +1737,33 @@ pub(crate) fn outbound_with_policy(
     let mut quic_params = None;
     let mut outbound_stream = None;
     let mut tcp_header = None;
+    let mut stray_header = false;
+    let mut stray_network = String::new();
     let mut socket_domain_strategy = 0i32;
     let mut send_through = None;
     if let Some(sender) = &config.sender_settings {
         let sender: wire::app::proxyman::SenderConfig =
             decode(sender, "xray.app.proxyman.SenderConfig")?;
         let mut stream = sender.stream_settings.clone();
+        // Probe before the transport consumers clear the entry:
+        // SSH + tcp http header off raw/tcp must fail clearly.
+        stray_header = stray_tcp_http_header(stream.as_ref());
+        stray_network = stream
+            .as_ref()
+            .map(|s| s.protocol_name.to_ascii_lowercase())
+            .unwrap_or_default();
+        // Reject before slowdns/httpcustom consumption can fail
+        // (or clear the header entry) with a less clear error.
+        if stray_header
+            && config.proxy_settings.as_ref().is_some_and(|proxy| {
+                proxy.type_name() == crate::proxy::ssh::config::OUTBOUND_TYPE_URL
+            })
+        {
+            return Err(Error::Unsupported(format!(
+                "tcp http header on SSH outbound is only supported on raw/tcp, \
+                 not with protocol={stray_network} (httpcustom/slowdns cannot carry it)"
+            )));
+        }
         if let Some(socket) = stream.as_mut().and_then(|s| s.socket_settings.as_mut()) {
             dialer_proxy = std::mem::take(&mut socket.dialer_proxy);
             socket_domain_strategy = socket.domain_strategy;
@@ -2073,10 +2151,38 @@ pub(crate) fn outbound_with_policy(
             if finalmask.is_some() {
                 return Err(unsupported("finalmask on SSH outbound"));
             }
-            if upgrade.is_some() {
-                return Err(unsupported("transport on SSH outbound"));
+            if stray_header {
+                return Err(Error::Unsupported(format!(
+                    "tcp http header on SSH outbound is only supported on raw/tcp, \
+                     not with protocol={stray_network} (httpcustom/slowdns cannot carry it)"
+                )));
+            }
+            // Raw/tcp header arrives as TcpHeader slot;
+            // websocket/httpupgrade ride the upgrade slot;
+            // grpc/kcp/xhttp stay rejected for SSH.
+            if upgrade.is_some() && (carrier.is_some() || httpcustom.is_some()) {
+                return Err(unsupported(
+                    "SSH outbound transport upgrade with httpcustom/slowdns",
+                ));
             }
             let mut client = crate::proxy::ssh::Client::from_protobuf(&config.tag, settings, tls)?;
+            match upgrade {
+                None => {}
+                Some(crate::transport::internet::carrier::ClientUpgrade::TcpHeader(header)) => {
+                    client = client.with_tcp_header(header);
+                }
+                Some(
+                    upgrade @ (crate::transport::internet::carrier::ClientUpgrade::WebSocket {
+                        ..
+                    }
+                    | crate::transport::internet::carrier::ClientUpgrade::HttpUpgrade {
+                        ..
+                    }),
+                ) => {
+                    client = client.with_upgrade(upgrade);
+                }
+                Some(_) => return Err(unsupported("transport on SSH outbound")),
+            }
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
             }
@@ -3316,5 +3422,131 @@ mod http_api_tls_tests {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn builder_ssh_tcp_http_header_raw_only() {
+        // Increment 252 programmatic path: raw/tcp + header
+        // builds on both sides; a tcp header entry riding
+        // httpcustom/slowdns is rejected, not dropped by the
+        // transport consumers that clear transport_settings.
+        let header_entry = || wire::transport::internet::TransportConfig {
+            protocol_name: "tcp".into(),
+            settings: Some(TypedMessage::new(
+                "xray.transport.internet.tcp.Config",
+                TcpConfigPb {
+                    header_settings: Some(TypedMessage::new(
+                        "xray.transport.internet.headers.http.Config",
+                        crate::transport::internet::headers::http::Config::default()
+                            .encode_to_vec(),
+                    )),
+                    accept_proxy_protocol: false,
+                }
+                .encode_to_vec(),
+            )),
+        };
+        let httpcustom_entry = || wire::transport::internet::TransportConfig {
+            protocol_name: "httpcustom".into(),
+            settings: Some(TypedMessage::new(
+                crate::transport::internet::httpcustom::config_pb::TYPE_NAME,
+                crate::transport::internet::httpcustom::config_pb::Config {
+                    path: "/tunnel".into(),
+                    host: Some("ssh.example".into()),
+                    raw_request_template: "GET / HTTP/1.1[crlf*2][real_raw]".into(),
+                    response_timeout_ms: 2000,
+                    read_response: Some(true),
+                    response: None,
+                }
+                .encode_to_vec(),
+            )),
+        };
+        let ssh_outbound = |stream: wire::transport::internet::StreamConfig| {
+            let sender = wire::app::proxyman::SenderConfig {
+                stream_settings: Some(stream),
+                ..Default::default()
+            };
+            OutboundHandlerConfig {
+                tag: "ssh-out".into(),
+                sender_settings: Some(TypedMessage::new(
+                    "xray.app.proxyman.SenderConfig",
+                    sender.encode_to_vec(),
+                )),
+                proxy_settings: Some(TypedMessage::new(
+                    crate::proxy::ssh::config::OUTBOUND_TYPE_URL,
+                    crate::proxy::ssh::config_pb::OutboundConfig {
+                        address: "127.0.0.1".into(),
+                        port: Some(2222),
+                        username: "tester".into(),
+                        password: Some("test-password".into()),
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                )),
+                ..Default::default()
+            }
+        };
+        let ssh_inbound = |stream: wire::transport::internet::StreamConfig| {
+            let receiver = wire::app::proxyman::ReceiverConfig {
+                port_list: Some(wire::common::net::PortList {
+                    range: vec![wire::common::net::PortRange {
+                        from: 12222,
+                        to: 12222,
+                    }],
+                }),
+                listen: Some(wire::common::net::IpOrDomain {
+                    address: Some(wire::common::net::ip_or_domain::Address::Ip(vec![
+                        127, 0, 0, 1,
+                    ])),
+                }),
+                stream_settings: Some(stream),
+                ..Default::default()
+            };
+            InboundHandlerConfig {
+                tag: "ssh-in".into(),
+                receiver_settings: Some(TypedMessage::new(
+                    "xray.app.proxyman.ReceiverConfig",
+                    receiver.encode_to_vec(),
+                )),
+                proxy_settings: Some(TypedMessage::new(
+                    crate::proxy::ssh::config::INBOUND_TYPE_URL,
+                    crate::proxy::ssh::config_pb::InboundConfig {
+                        clients: vec![crate::proxy::ssh::config_pb::Client {
+                            username: "tester".into(),
+                            password: Some("test-password".into()),
+                            public_key: None,
+                        }],
+                        ..Default::default()
+                    }
+                    .encode_to_vec(),
+                )),
+            }
+        };
+        let raw = || wire::transport::internet::StreamConfig {
+            protocol_name: "tcp".into(),
+            transport_settings: vec![header_entry()],
+            ..Default::default()
+        };
+        assert!(outbound(ssh_outbound(raw())).is_ok());
+        assert!(inbound(ssh_inbound(raw())).is_ok());
+
+        for protocol in ["httpcustom", "slowdns", "websocket"] {
+            let stream = || wire::transport::internet::StreamConfig {
+                protocol_name: protocol.into(),
+                transport_settings: vec![httpcustom_entry(), header_entry()],
+                ..Default::default()
+            };
+            let error = outbound(ssh_outbound(stream()))
+                .map(|_| ())
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("tcp http header"), "{protocol}: {error}");
+            assert!(error.contains("raw/tcp"), "{protocol}: {error}");
+            let error = inbound(ssh_inbound(stream()))
+                .map(|_| ())
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("tcp http header"), "{protocol}: {error}");
+            assert!(error.contains("raw/tcp"), "{protocol}: {error}");
+        }
     }
 }

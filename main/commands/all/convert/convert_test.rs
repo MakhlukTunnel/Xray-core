@@ -689,6 +689,76 @@ mod tests {
     }
 
     #[test]
+    fn test_convert_pb_ssh_tcp_http_header_roundtrip_and_rejects() {
+        // Increment 252: SSH + tcp http header encodes on
+        // raw/tcp for both sides and the protobuf builder
+        // consumes it (outbound TcpHeader upgrade slot,
+        // inbound header wrapper); header+httpcustom/slowdns
+        // is rejected at conversion instead of dropping the
+        // tcpSettings silently.
+        let header = serde_json::json!({"header": {"type": "http",
+            "request": {"path": ["/ssh"], "headers": {"Host": ["ssh.example"]}},
+            "response": {"status": "200", "reason": "OK"}}});
+        let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
+            "inbounds": [{"tag": "ssh-in", "listen": "127.0.0.1", "port": 2222,
+                "protocol": "ssh",
+                "settings": {"clients": [{"username": "tester",
+                                          "password": "test-password"}]},
+                "streamSettings": {"network": "tcp", "security": "none",
+                                   "tcpSettings": header}}],
+            "outbounds": [{"tag": "ssh-out", "protocol": "ssh",
+                "settings": {"address": "127.0.0.1", "port": 2222,
+                             "username": "tester", "password": "test-password"},
+                "streamSettings": {"network": "raw", "security": "none",
+                                   "rawSettings": header}}]
+        }))
+        .unwrap();
+        let bytes = encode_proto_config(&config).unwrap();
+        let loaded = crate::core::load_config("protobuf", &bytes).unwrap();
+        let built = loaded.build().unwrap();
+        assert_eq!(built.inbounds.len(), 1);
+        assert!(built.outbounds.contains_key("ssh-out"));
+
+        for (side, value) in [
+            (
+                "outbound httpcustom",
+                serde_json::json!({"outbounds": [{"tag": "ssh-out", "protocol": "ssh",
+                    "settings": {"address": "127.0.0.1", "port": 22,
+                                 "username": "tester", "password": "test-password"},
+                    "streamSettings": {"network": "httpcustom", "security": "none",
+                        "httpcustomSettings": {"host": "ssh.example", "path": "/tunnel",
+                            "rawRequest": "GET / HTTP/1.1[crlf*2][real_raw]"},
+                        "tcpSettings": header}}]}),
+            ),
+            (
+                "outbound slowdns",
+                serde_json::json!({"outbounds": [{"tag": "ssh-out", "protocol": "ssh",
+                    "settings": {"address": "127.0.0.1", "port": 22,
+                                 "username": "tester", "password": "test-password"},
+                    "streamSettings": {"network": "slowdns", "security": "none",
+                        "slowdnsSettings": {"domain": "t.example.com",
+                            "publicKey": "00".repeat(32), "resolver": "127.0.0.1"},
+                        "tcpSettings": header}}]}),
+            ),
+            (
+                "inbound httpcustom",
+                serde_json::json!({"inbounds": [{"tag": "ssh-in", "listen": "127.0.0.1",
+                    "port": 2222, "protocol": "ssh",
+                    "settings": {"clients": [{"username": "tester",
+                                              "password": "test-password"}]},
+                    "streamSettings": {"network": "httpcustom", "security": "none",
+                                       "tcpSettings": header}}],
+                    "outbounds": [{"tag": "direct", "protocol": "freedom"}]}),
+            ),
+        ] {
+            let config: crate::infra::conf::Config = serde_json::from_value(value).unwrap();
+            let error = encode_proto_config(&config).unwrap_err().to_string();
+            assert!(error.contains("tcp http header"), "{side}: {error}");
+            assert!(error.contains("raw/tcp"), "{side}: {error}");
+        }
+    }
+
+    #[test]
     fn test_convert_pb_http_ws_tun_vless_encryption_roundtrip() {
         use base64::Engine;
         use prost::Message;

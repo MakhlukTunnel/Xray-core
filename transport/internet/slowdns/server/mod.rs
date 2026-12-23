@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone)]
 pub struct Settings {
     pub domain: String,
-    pub private_key: [u8; 32],
+    pub private_key: Option<[u8; 32]>,
     pub udp_limit: usize,
     pub max_sessions: usize,
     pub max_streams: usize,
@@ -214,7 +214,7 @@ async fn run(
             sessions.spawn(async move {
                 let _permit=permit;
                 let work=async {
-                    let session=Session::accept_server(stream,&settings.private_key,Duration::from_secs(30)).await?;
+                    let session=Session::accept_server(stream,settings.private_key.as_ref(),Duration::from_secs(30)).await?;
                     let slots=Arc::new(Semaphore::new(settings.max_streams_per_session));
                     loop {
                         let stream=session.accept_stream().await.map_err(io::Error::other)?;
@@ -301,7 +301,7 @@ mod tests {
     fn settings() -> Settings {
         Settings {
             domain: "t.example".into(),
-            private_key: [42; 32],
+            private_key: Some([42; 32]),
             udp_limit: 1232,
             max_sessions: 8,
             max_streams: 16,
@@ -406,7 +406,7 @@ mod tests {
         ] {
             let settings = Settings {
                 domain: "t.example".into(),
-                private_key: key,
+                private_key: Some(key),
                 udp_limit: 1232,
                 max_sessions: 8,
                 max_streams: 16,

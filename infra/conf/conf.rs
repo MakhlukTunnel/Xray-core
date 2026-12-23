@@ -1313,6 +1313,31 @@ impl Config {
                 )?;
                 build_httpupgrade_raw_request(upgrade)?;
             }
+            // SSH extension: the tcp http header is a raw/tcp
+            // layer inside TLS. On httpcustom/slowdns (or any
+            // other network) it would be silently dropped by
+            // the carrier, so reject it clearly on both sides.
+            // Header type "none" is a noop and stays allowed.
+            if protocol.eq_ignore_ascii_case("ssh") {
+                let network = stream.effective_network().to_ascii_lowercase();
+                let has_http_header = stream
+                    .raw_settings
+                    .as_ref()
+                    .or(stream.tcp_settings.as_ref())
+                    .and_then(|tcp| tcp.header.as_ref())
+                    .and_then(|header| header.get("type"))
+                    .and_then(|typ| typ.as_str())
+                    .is_some_and(|typ| typ.eq_ignore_ascii_case("http"));
+                if has_http_header && !matches!(network.as_str(), "" | "tcp" | "raw") {
+                    return Err(Error::Unsupported(format!(
+                        "{}: tcp http header on SSH {} is only supported on raw/tcp, \
+                         not with network={} (httpcustom/slowdns cannot carry it)",
+                        path,
+                        if is_outbound { "outbound" } else { "inbound" },
+                        network
+                    )));
+                }
+            }
             if slowdns {
                 if !slowdns_outbound && !slowdns_inbound {
                     return Err(Error::Unsupported(format!(
@@ -1801,15 +1826,51 @@ impl Config {
                             stream.security.as_deref(),
                         )?;
                     }
-                    if tcp_built(out_cfg.stream_settings.as_ref())?
-                        .is_some_and(|built| built.header_config.is_some())
+                    // Tcp http header rides raw/tcp inside TLS,
+                    // below russh (vless/freedom pattern).
+                    // validate_stream already rejected
+                    // header+httpcustom/slowdns/other networks;
+                    // keep the guard here so this arm never
+                    // drops a header silently.
+                    let tcp_header = tcp_built(out_cfg.stream_settings.as_ref())?
+                        .and_then(|built| built.header_config);
+                    if tcp_header.is_some()
+                        && !out_cfg.stream_settings.as_ref().is_some_and(|stream| {
+                            matches!(
+                                stream.effective_network().to_ascii_lowercase().as_str(),
+                                "" | "tcp" | "raw"
+                            )
+                        })
                     {
-                        return Err(Error::Unsupported("tcp http header on SSH outbound".into()));
+                        return Err(Error::Unsupported(
+                            "tcp http header on SSH outbound is only supported on raw/tcp, \
+                             not with httpcustom/slowdns"
+                                .into(),
+                        ));
                     }
                     let (tls, sni) =
                         build_optional_tls(out_cfg.stream_settings.as_ref(), &settings.address)?;
                     let tls = tls.zip(sni);
                     let mut client = p::ssh::Client::new(&tag, settings, tls)?;
+                    if let Some(header) = tcp_header {
+                        client = client.with_tcp_header(header);
+                    }
+                    // WS/httpupgrade upgrade after TLS, below
+                    // russh; other networks return None here
+                    // and validate_outbound_stream already
+                    // rejected unsupported ones. Header+ws was
+                    // rejected above, httpcustom/slowdns carry
+                    // no upgrade slot.
+                    if out_cfg.stream_settings.as_ref().is_some_and(|stream| {
+                        matches!(
+                            stream.effective_network().to_ascii_lowercase().as_str(),
+                            "ws" | "websocket" | "httpupgrade"
+                        )
+                    }) && let Some(upgrade) =
+                        build_http_client_upgrade(out_cfg.stream_settings.as_ref())?
+                    {
+                        client = client.with_upgrade(upgrade);
+                    }
                     if let Some(carrier) = carrier.clone() {
                         client = client.with_carrier(carrier);
                     }

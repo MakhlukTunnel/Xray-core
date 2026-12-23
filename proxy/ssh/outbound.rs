@@ -157,6 +157,8 @@ pub struct Client {
     key: Option<Arc<PrivateKey>>,
     host_key: Arc<StdMutex<Option<String>>>,
     tls: Option<(TlsClient, String)>,
+    tcp_header: Option<crate::transport::internet::headers::http::Config>,
+    upgrade: Option<crate::transport::internet::carrier::ClientUpgrade>,
     httpcustom: Option<crate::transport::internet::httpcustom::Config>,
     carrier: Option<Arc<dyn crate::transport::internet::ByteStreamCarrier>>,
     session: Mutex<Option<Arc<Session>>>,
@@ -246,6 +248,8 @@ impl Client {
             key,
             host_key,
             tls,
+            tcp_header: None,
+            upgrade: None,
             httpcustom: None,
             carrier: None,
             session: Mutex::new(None),
@@ -253,6 +257,31 @@ impl Client {
             closed: AtomicBool::new(false),
             shutdown: CancellationToken::new(),
         })
+    }
+
+    /// Go tcp dialer header authenticator, applied inside TLS
+    /// before the russh handshake (raw/tcp carrier only; the
+    /// config builders reject header+httpcustom/slowdns, and
+    /// `open_session` refuses the combination rather than
+    /// silently dropping the header).
+    pub fn with_tcp_header(
+        mut self,
+        config: crate::transport::internet::headers::http::Config,
+    ) -> Self {
+        self.tcp_header = Some(config);
+        self
+    }
+
+    /// WebSocket/httpupgrade carrier applied after TLS and
+    /// before russh (SSH-WS/WSS). Only those two variants are
+    /// accepted; open_session rejects combinations with the
+    /// tcp header, httpcustom prelude or SlowDNS carrier.
+    pub fn with_upgrade(
+        mut self,
+        upgrade: crate::transport::internet::carrier::ClientUpgrade,
+    ) -> Self {
+        self.upgrade = Some(upgrade);
+        self
     }
 
     pub fn with_httpcustom(
@@ -289,7 +318,115 @@ impl Client {
         self
     }
 
+    async fn apply_upgrade(
+        &self,
+        upgrade: &crate::transport::internet::carrier::ClientUpgrade,
+        stream: BoxStream,
+    ) -> Result<BoxStream> {
+        use crate::transport::internet::carrier::ClientUpgrade;
+        let fallback = self
+            .tls
+            .as_ref()
+            .map(|(_, sni)| sni.clone())
+            .unwrap_or_else(|| self.server.address.to_string());
+        match upgrade {
+            ClientUpgrade::WebSocket {
+                path,
+                host,
+                headers,
+                heartbeat,
+                early_data: _,
+                raw_request,
+            } => {
+                let address = match &self.server.address {
+                    Address::Ipv6(ip) => format!("[{ip}]"),
+                    address => address.to_string(),
+                };
+                let url = format!(
+                    "{}://{}{}",
+                    if self.tls.is_some() { "wss" } else { "ws" },
+                    address,
+                    path
+                );
+                let host = host.as_deref().unwrap_or(&fallback);
+                let future = async {
+                    if let Some(raw) = raw_request {
+                        crate::transport::internet::websocket::raw_request::client_handshake(
+                            &url,
+                            Some(host),
+                            Some(headers),
+                            stream,
+                            *heartbeat,
+                            None,
+                            raw,
+                        )
+                        .await
+                    } else {
+                        crate::transport::internet::WebSocketStream::client_handshake_with_headers(
+                            &url,
+                            Some(host),
+                            Some(headers),
+                            stream,
+                            *heartbeat,
+                            None,
+                        )
+                        .await
+                    }
+                };
+                tokio::time::timeout(Duration::from_secs(8), future)
+                    .await
+                    .map_err(|_| Error::Protocol("WebSocket handshake timed out (8s)".into()))?
+            }
+            ClientUpgrade::HttpUpgrade {
+                path,
+                host,
+                headers,
+                raw_request,
+            } => {
+                let host = host.as_deref().unwrap_or(&fallback);
+                match raw_request {
+                    Some(raw) => {
+                        crate::transport::internet::HttpUpgradeStream::client_handshake_with_raw_request(
+                            host, path, stream, headers, raw,
+                        )
+                        .await
+                    }
+                    None => {
+                        crate::transport::internet::HttpUpgradeStream::client_handshake(
+                            host, path, stream, headers,
+                        )
+                        .await
+                    }
+                }
+            }
+            _ => Err(Error::Unsupported(
+                "SSH outbound only supports websocket/httpupgrade transport upgrade".into(),
+            )),
+        }
+    }
+
     async fn open_session(&self) -> Result<Arc<Session>> {
+        // The tcp http header is a raw/tcp layer inside TLS; it
+        // cannot ride a byte-stream carrier (SlowDNS) or the
+        // HTTP Custom prelude. Builders reject those configs,
+        // and direct API misuse fails here instead of dropping
+        // the header silently.
+        if self.upgrade.is_some()
+            && (self.tcp_header.is_some() || self.carrier.is_some() || self.httpcustom.is_some())
+        {
+            return Err(Error::Unsupported(
+                "SSH outbound websocket/httpupgrade cannot combine with tcp http header, \
+                 httpcustom or a SlowDNS carrier"
+                    .into(),
+            ));
+        }
+        if self.tcp_header.is_some() && (self.carrier.is_some() || self.httpcustom.is_some()) {
+            return Err(Error::Unsupported(
+                "tcp http header on SSH outbound is only supported on raw/tcp, \
+                 not with httpcustom or a SlowDNS carrier"
+                    .into(),
+            ));
+        }
         let stream: BoxStream = if let Some(carrier) = &self.carrier {
             carrier.open_stream().await?
         } else {
@@ -297,8 +434,19 @@ impl Client {
             if let Some((tls, name)) = &self.tls {
                 stream = tls.connect(name, stream).await?;
             }
+            if let Some(header) = &self.tcp_header {
+                // Go tcp dialer: header authenticator inside TLS,
+                // below the SSH handshake (same order as
+                // vless/freedom `with_tcp_header`).
+                stream =
+                    crate::transport::internet::headers::http::new_authenticator(header.clone())
+                        .client_stream(stream);
+            }
             if let Some(custom) = &self.httpcustom {
                 stream = custom.connect(stream).await?;
+            }
+            if let Some(upgrade) = &self.upgrade {
+                stream = self.apply_upgrade(upgrade, stream).await?;
             }
             stream
         };

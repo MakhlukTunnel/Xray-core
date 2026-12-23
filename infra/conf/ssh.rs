@@ -15,9 +15,12 @@ pub fn build_inbound(
     httpcustom: Option<&crate::transport::internet::httpcustom::Settings>,
 ) -> Result<Arc<dyn crate::features::inbound::InboundHandler>> {
     let network = network.unwrap_or("tcp").to_ascii_lowercase();
-    if !matches!(network.as_str(), "tcp" | "raw" | "httpcustom" | "slowdns") {
+    if !matches!(
+        network.as_str(),
+        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade"
+    ) {
         return Err(Error::Unsupported(
-            "SSH inbound accepts raw/tcp/httpcustom/slowdns carriers".into(),
+            "SSH inbound accepts raw/tcp/websocket/httpupgrade/httpcustom/slowdns carriers".into(),
         ));
     }
     let settings: p::ssh::InboundSettings = serde_json::from_value(
@@ -52,10 +55,10 @@ pub fn build_outbound_settings(settings: Option<serde_json::Value>) -> Result<p:
 pub fn validate_outbound_stream(network: &str, security: Option<&str>) -> Result<()> {
     if !matches!(
         network.to_ascii_lowercase().as_str(),
-        "tcp" | "raw" | "httpcustom" | "slowdns"
+        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade"
     ) {
         return Err(Error::Unsupported(
-            "SSH currently supports raw/tcp, HTTP Custom and SlowDNS carriers".into(),
+            "SSH currently supports raw/tcp, websocket, httpupgrade, HTTP Custom and SlowDNS carriers".into(),
         ));
     }
     if !matches!(security.unwrap_or("none"), "" | "none" | "tls") {

@@ -61,7 +61,7 @@ pub struct Resolver {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub domain: String,
-    pub public_key: [u8; 32],
+    pub public_key: Option<[u8; 32]>,
     pub resolvers: Vec<Resolver>,
     pub port: u16,
     pub qtype: u16,
@@ -178,25 +178,33 @@ impl JsonSettings {
                 "SlowDNS inbound accepts mtu or udpLimit, not both".into(),
             ));
         }
+        // Key optional: no privateKey/privateKeyFile runs the
+        // unauthenticated Noise NN mode; a key keeps NK.
         let text = match (&self.private_key, &self.private_key_file) {
-            (Some(text), None) => text.clone(),
-            (None, Some(path)) => std::fs::read_to_string(path)?,
-            _ => {
+            (Some(text), None) => Some(text.clone()),
+            (None, Some(path)) => Some(std::fs::read_to_string(path)?),
+            (None, None) => None,
+            (Some(_), Some(_)) => {
                 return Err(Error::Config(
-                    "SlowDNS inbound requires exactly one of privateKey/privateKeyFile".into(),
+                    "SlowDNS inbound accepts at most one of privateKey/privateKeyFile".into(),
                 ));
             }
         };
-        let text = text.trim();
-        if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(Error::Config(
-                "SlowDNS private key must be 64 hexadecimal characters".into(),
-            ));
-        }
-        let mut key = [0; 32];
-        for (i, pair) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
-            key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
-        }
+        let key = match text.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(text) => {
+                if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(Error::Config(
+                        "SlowDNS private key must be 64 hexadecimal characters".into(),
+                    ));
+                }
+                let mut key = [0; 32];
+                for (i, pair) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+                    key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
+                }
+                Some(key)
+            }
+        };
         let domain = self.domain.trim_end_matches('.').to_ascii_lowercase();
         validate_domain(&domain)?;
         let labels: Vec<_> = domain.split('.').map(|s| s.as_bytes().to_vec()).collect();
@@ -230,16 +238,22 @@ impl JsonSettings {
         }
         let domain = self.domain.trim_end_matches('.').to_ascii_lowercase();
         validate_domain(&domain)?;
+        // Key optional: empty publicKey runs Noise NN.
         let key_text = self.public_key.trim();
-        if key_text.len() != 64 || !key_text.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(Error::Config(
-                "SlowDNS publicKey must be 64 hexadecimal characters".into(),
-            ));
-        }
-        let mut key = [0u8; 32];
-        for (i, pair) in key_text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
-            key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
-        }
+        let key = if key_text.is_empty() {
+            None
+        } else {
+            if key_text.len() != 64 || !key_text.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(Error::Config(
+                    "SlowDNS publicKey must be 64 hexadecimal characters".into(),
+                ));
+            }
+            let mut key = [0u8; 32];
+            for (i, pair) in key_text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+                key[i] = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
+            }
+            Some(key)
+        };
         let entries: Vec<&str> = match &self.resolver {
             ResolverInput::One(s) => s.split(',').map(str::trim).collect(),
             ResolverInput::Many(v) => v.iter().map(|s| s.trim()).collect(),
@@ -604,7 +618,10 @@ mod tests {
         };
         let proto = inbound.build_protobuf(true).unwrap();
         let settings = proto.build_server().unwrap();
-        assert_eq!(settings.private_key, hex::decode(KEY).unwrap().as_slice());
+        assert_eq!(
+            settings.private_key.unwrap().as_slice(),
+            hex::decode(KEY).unwrap().as_slice()
+        );
         assert_eq!(settings.max_sessions, 8);
         assert_eq!(settings.max_streams, 16);
         assert_eq!(settings.max_streams_per_session, 4);

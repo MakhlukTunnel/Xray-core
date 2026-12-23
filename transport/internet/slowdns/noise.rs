@@ -200,27 +200,40 @@ async fn write_frame<W: AsyncWrite + Unpin>(writer: &mut W, data: &[u8]) -> io::
 
 /// Runs the initiator's NK handshake over `kcp` and returns the encrypted
 /// stream.
-pub async fn client<S>(kcp: S, public_key: &[u8; 32]) -> io::Result<NoiseStream>
+pub async fn client<S>(kcp: S, public_key: Option<&[u8; 32]>) -> io::Result<NoiseStream>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let params: NoiseParams = "Noise_NK_25519_ChaChaPoly_BLAKE2s"
-        .parse()
-        .map_err(crypto_error)?;
-    let mut handshake = Builder::new(params)
-        .remote_public_key(public_key)
-        .map_err(crypto_error)?
+    // With a server public key: NK (authenticated). Without:
+    // NN (encrypted, unauthenticated) — the no-key default.
+    let params: NoiseParams = if public_key.is_some() {
+        "Noise_NK_25519_ChaChaPoly_BLAKE2s"
+    } else {
+        "Noise_NN_25519_ChaChaPoly_BLAKE2s"
+    }
+    .parse()
+    .map_err(crypto_error)?;
+    let mut builder = Builder::new(params)
         .prologue(PROLOGUE)
-        .map_err(crypto_error)?
-        .build_initiator()
         .map_err(crypto_error)?;
+    if let Some(public_key) = public_key {
+        builder = builder
+            .remote_public_key(public_key)
+            .map_err(crypto_error)?;
+    }
+    let mut handshake = builder.build_initiator().map_err(crypto_error)?;
 
     // -> e, es
     let mut message = [0u8; NK_EMPTY_MESSAGE];
     let len = handshake
         .write_message(&[], &mut message)
         .map_err(crypto_error)?;
-    if len != NK_EMPTY_MESSAGE {
+    let expected = if public_key.is_some() {
+        NK_EMPTY_MESSAGE
+    } else {
+        32
+    };
+    if len != expected {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "unexpected Noise initiator message length",
@@ -231,7 +244,7 @@ where
     write_frame(&mut kcp, &message[..len]).await?;
 
     // <- e, ee
-    let reply = read_handshake(&mut kcp).await?;
+    let reply = read_handshake(&mut kcp, NK_EMPTY_MESSAGE).await?;
     let mut scratch = [0u8; NK_EMPTY_MESSAGE];
     let payload_len = handshake
         .read_message(&reply, &mut scratch)
@@ -247,21 +260,35 @@ where
 
 /// Authenticate the peer's carrier and return a decrypted stream. Backend
 /// selection belongs to the configured inbound, not to this transport layer.
-pub async fn server<S>(mut kcp: S, private_key: &[u8; 32]) -> io::Result<NoiseStream>
+pub async fn server<S>(mut kcp: S, private_key: Option<&[u8; 32]>) -> io::Result<NoiseStream>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let params: NoiseParams = "Noise_NK_25519_ChaChaPoly_BLAKE2s"
-        .parse()
-        .map_err(crypto_error)?;
-    let mut handshake = Builder::new(params)
-        .local_private_key(private_key)
-        .map_err(crypto_error)?
+    let params: NoiseParams = if private_key.is_some() {
+        "Noise_NK_25519_ChaChaPoly_BLAKE2s"
+    } else {
+        "Noise_NN_25519_ChaChaPoly_BLAKE2s"
+    }
+    .parse()
+    .map_err(crypto_error)?;
+    let mut builder = Builder::new(params)
         .prologue(PROLOGUE)
-        .map_err(crypto_error)?
-        .build_responder()
         .map_err(crypto_error)?;
-    let first = read_handshake(&mut kcp).await?;
+    if let Some(private_key) = private_key {
+        builder = builder
+            .local_private_key(private_key)
+            .map_err(crypto_error)?;
+    }
+    let mut handshake = builder.build_responder().map_err(crypto_error)?;
+    let first = read_handshake(
+        &mut kcp,
+        if private_key.is_some() {
+            NK_EMPTY_MESSAGE
+        } else {
+            32
+        },
+    )
+    .await?;
     let mut scratch = [0u8; NK_EMPTY_MESSAGE];
     let payload_len = handshake
         .read_message(&first, &mut scratch)
@@ -283,14 +310,15 @@ where
 // body. Neither role accepts handshake payload extensions on this carrier.
 async fn read_handshake<R: AsyncRead + Unpin>(
     reader: &mut R,
-) -> io::Result<[u8; NK_EMPTY_MESSAGE]> {
-    if reader.read_u16().await? as usize != NK_EMPTY_MESSAGE {
+    expected: usize,
+) -> io::Result<Vec<u8>> {
+    if reader.read_u16().await? as usize != expected {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "unexpected Noise handshake length",
         ));
     }
-    let mut message = [0u8; NK_EMPTY_MESSAGE];
+    let mut message = vec![0u8; expected];
     reader.read_exact(&mut message).await?;
     Ok(message)
 }

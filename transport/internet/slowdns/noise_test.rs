@@ -13,7 +13,7 @@ fn public_key() -> [u8; 32] {
 async fn pair() -> (NoiseStream, NoiseStream) {
     let (a, b) = tokio::io::duplex(256);
     let public = public_key();
-    let (a, b) = tokio::join!(client(a, &public), server(b, &SECRET));
+    let (a, b) = tokio::join!(client(a, Some(&public)), server(b, Some(&SECRET)));
     (a.unwrap(), b.unwrap())
 }
 
@@ -56,7 +56,7 @@ async fn wrong_key_and_invalid_handshake_lengths_are_rejected() {
     timeout(DEADLINE, async {
         let (a, b) = tokio::io::duplex(256);
         let wrong = PublicKey::from(&StaticSecret::from([8; 32])).to_bytes();
-        let (a, b) = tokio::join!(client(a, &wrong), server(b, &SECRET));
+        let (a, b) = tokio::join!(client(a, Some(&wrong)), server(b, Some(&SECRET)));
         assert!(a.is_err());
         assert_eq!(b.err().unwrap().kind(), io::ErrorKind::InvalidData);
         for n in [0, 1, 16, 47, 49, 65535] {
@@ -65,9 +65,9 @@ async fn wrong_key_and_invalid_handshake_lengths_are_rejected() {
                 b.write_u16(n).await.unwrap();
                 // Leave b open: rejection must depend on the length, not EOF.
                 let result = if initiator {
-                    client(a, &public_key()).await
+                    client(a, Some(&public_key())).await
                 } else {
-                    server(a, &SECRET).await
+                    server(a, Some(&SECRET)).await
                 };
                 assert_eq!(result.err().unwrap().kind(), io::ErrorKind::InvalidData);
             }
@@ -89,7 +89,7 @@ async fn raw_server(
         .unwrap()
         .build_responder()
         .unwrap();
-    let first = read_handshake(&mut wire).await.unwrap();
+    let first = read_handshake(&mut wire, NK_EMPTY_MESSAGE).await.unwrap();
     let mut scratch = [0; 48];
     hs.read_message(&first, &mut scratch).unwrap();
     let n = hs.write_message(&[], &mut scratch).unwrap();
@@ -102,7 +102,7 @@ async fn tag_only_frames_and_authentication_failure_preserve_buffered_data() {
     timeout(DEADLINE, async {
         let (a, b) = tokio::io::duplex(256);
         let public = public_key();
-        let (stream, (mut wire, mut state)) = tokio::join!(client(a, &public), raw_server(b));
+        let (stream, (mut wire, mut state)) = tokio::join!(client(a, Some(&public)), raw_server(b));
         let mut stream = stream.unwrap();
         let mut encrypted = [0; 64];
         let n = state.write_message(&[], &mut encrypted).unwrap();
@@ -142,7 +142,7 @@ async fn truncated_frames_are_errors_and_clean_eof_is_not() {
         ] {
             let (a, b) = tokio::io::duplex(256);
             let public = public_key();
-            let (stream, (mut wire, _)) = tokio::join!(client(a, &public), raw_server(b));
+            let (stream, (mut wire, _)) = tokio::join!(client(a, Some(&public)), raw_server(b));
             let mut stream = stream.unwrap();
             wire.write_all(&frame).await.unwrap();
             wire.shutdown().await.unwrap();
@@ -164,7 +164,7 @@ async fn flush_waits_for_wire_and_drop_releases_blocked_pumps() {
     timeout(DEADLINE, async {
         let (a, b) = tokio::io::duplex(64);
         let public = public_key();
-        let (stream, (mut wire, mut state)) = tokio::join!(client(a, &public), raw_server(b));
+        let (stream, (mut wire, mut state)) = tokio::join!(client(a, Some(&public)), raw_server(b));
         let mut stream = stream.unwrap();
         stream.write_all(b"flush").await.unwrap();
         let mut frame = Vec::new();
@@ -201,7 +201,7 @@ async fn cancelled_handshake_releases_underlying_connection() {
     timeout(DEADLINE, async {
         let (a, mut b) = tokio::io::duplex(256);
         assert!(
-            timeout(Duration::from_millis(20), client(a, &public_key()))
+            timeout(Duration::from_millis(20), client(a, Some(&public_key())))
                 .await
                 .is_err()
         );
@@ -247,9 +247,9 @@ async fn independent_go_noise_client_and_server() {
                 None,
             );
             let mut stream = if initiator {
-                client(wire, &public_key()).await.unwrap()
+                client(wire, Some(&public_key())).await.unwrap()
             } else {
-                server(wire, &SECRET).await.unwrap()
+                server(wire, Some(&SECRET)).await.unwrap()
             };
             if initiator {
                 let payload = (0..300_017).map(|i| (i * 37) as u8).collect::<Vec<_>>();
@@ -285,4 +285,24 @@ async fn independent_go_noise_client_and_server() {
         .await
         .unwrap();
     }
+}
+
+#[tokio::test]
+async fn no_key_nn_pair_echoes() {
+    timeout(DEADLINE, async {
+        let (a, b) = tokio::io::duplex(256);
+        let (a, b) = tokio::join!(client(a, None), server(b, None));
+        let (mut a, mut b) = (a.unwrap(), b.unwrap());
+        a.write_all(b"no-key slowdns").await.unwrap();
+        a.flush().await.unwrap();
+        let mut buf = [0u8; 14];
+        b.read_exact(&mut buf).await.unwrap();
+        assert_eq!(&buf, b"no-key slowdns");
+        b.write_all(&buf).await.unwrap();
+        b.flush().await.unwrap();
+        a.read_exact(&mut buf).await.unwrap();
+        assert_eq!(&buf, b"no-key slowdns");
+    })
+    .await
+    .unwrap();
 }

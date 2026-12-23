@@ -223,7 +223,6 @@ fn slowdns_directional_config_rejects_ambiguous_keys_and_transport_mix() {
         )
     };
     for invalid in [
-        json!({"domain":"t.example"}),
         json!({"domain":"t.example","privateKey":"xyz"}),
         json!({"domain":"t.example","privateKey":"2a".repeat(32),"privateKeyFile":"unused"}),
         json!({"domain":"t.example","privateKey":"2a".repeat(32),"publicKey":"2a".repeat(32)}),
@@ -237,6 +236,12 @@ fn slowdns_directional_config_rejects_ambiguous_keys_and_transport_mix() {
         );
     }
     assert!(inbound_config(valid.clone()).build().is_ok());
+    // No key is the default now (Noise NN).
+    assert!(
+        inbound_config(json!({"domain":"t.example"}))
+            .build()
+            .is_ok()
+    );
     let path = std::env::temp_dir().join(format!(
         "xray-slowdns-private-{}.key",
         rand::random::<u64>()

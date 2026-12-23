@@ -293,7 +293,7 @@ impl Client {
                         address,
                         mtu as u32,
                         HANDSHAKE_TIMEOUT,
-                        &self.settings.public_key,
+                        self.settings.public_key.as_ref(),
                     )
                     .await
                     {

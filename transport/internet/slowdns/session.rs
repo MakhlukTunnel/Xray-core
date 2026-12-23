@@ -23,7 +23,7 @@ impl Session {
         peer: T::Addr,
         mtu: u32,
         handshake_timeout: Duration,
-        server_public_key: &[u8; 32],
+        server_public_key: Option<&[u8; 32]>,
     ) -> io::Result<Self>
     where
         T: Transport + Send + Sync + 'static,
@@ -59,7 +59,7 @@ impl Session {
         peer: T::Addr,
         mtu: u32,
         handshake_timeout: Duration,
-        server_public_key: &[u8; 32],
+        server_public_key: Option<&[u8; 32]>,
     ) -> io::Result<Self>
     where
         T: Transport + Send + Sync + 'static,
@@ -80,7 +80,7 @@ impl Session {
     /// stream. The resulting stream still needs an explicit inbound adapter.
     pub async fn accept_server<S>(
         kcp: S,
-        server_private_key: &[u8; 32],
+        server_private_key: Option<&[u8; 32]>,
         handshake_timeout: Duration,
     ) -> io::Result<Self>
     where
@@ -175,11 +175,15 @@ mod tests {
         let (left, right) = duplex(256 * 1024);
         let (client, server) = tokio::join!(
             async {
-                let noise = super::super::noise::client(left, &public).await.unwrap();
+                let noise = super::super::noise::client(left, Some(&public))
+                    .await
+                    .unwrap();
                 smux::Session::client(noise, smux_config()).await.unwrap()
             },
             async {
-                let noise = super::super::noise::server(right, &PRIVATE).await.unwrap();
+                let noise = super::super::noise::server(right, Some(&PRIVATE))
+                    .await
+                    .unwrap();
                 smux::Session::server(noise, smux_config()).await.unwrap()
             }
         );

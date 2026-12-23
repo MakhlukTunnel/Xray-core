@@ -128,4 +128,39 @@ mod tests {
         res1.unwrap();
         res2.unwrap();
     }
+
+    #[tokio::test]
+    async fn header_alone_is_not_eof() {
+        // Regression (increment 252): when the response header
+        // arrives in its own read (one TLS record) with no
+        // payload behind it, poll_read must not return an
+        // empty Ready, which reads as EOF above (russh
+        // disconnected SSH-over-header-over-TLS).
+        let auth = new_authenticator(Config {
+            request: Some(RequestConfig {
+                uri: vec!["/ssh".into()],
+                ..Default::default()
+            }),
+            response: Some(ResponseConfig::default()),
+        });
+        let (client_raw, mut peer) = tokio::io::duplex(65536);
+        let mut client_stream = auth.client_stream(client_raw);
+        peer.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+        let mut buf = vec![0u8; 100];
+        let read = tokio::time::timeout(
+            std::time::Duration::from_millis(200),
+            client_stream.read(&mut buf),
+        )
+        .await;
+        assert!(read.is_err(), "header alone must wait, not EOF");
+        peer.write_all(b"SSH-2.0-banner\r\n").await.unwrap();
+        let n = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client_stream.read(&mut buf),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(&buf[..n], b"SSH-2.0-banner\r\n");
+    }
 }

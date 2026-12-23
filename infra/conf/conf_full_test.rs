@@ -703,7 +703,7 @@ mod tests {
 
         let unsupported = serde_json::json!({"inbounds":[{
             "protocol":"ssh", "listen":"127.0.0.1", "port":2222,
-            "settings": settings, "streamSettings":{"network":"ws"}
+            "settings": settings, "streamSettings":{"network":"grpc"}
         }]})
         .to_string();
         assert!(matches!(

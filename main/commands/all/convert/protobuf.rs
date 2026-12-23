@@ -802,11 +802,34 @@ fn sockopt_pb(value: &Value) -> Result<wire::transport::internet::SocketConfig> 
 fn stream_config_pb(
     settings: Option<&StreamSettingsConfig>,
     inbound: bool,
+    protocol: &str,
 ) -> Result<Option<wire::transport::internet::StreamConfig>> {
     let Some(settings) = settings else {
         return Ok(None);
     };
     let network = settings.effective_network().to_ascii_lowercase();
+    // SSH extension, same rule as the JSON runtime: the tcp
+    // http header only rides raw/tcp. Off raw/tcp the tcp
+    // settings would be dropped by this conversion, so reject
+    // instead of silently losing the header. Other protocols
+    // keep Go's ignore behavior; header type "none" is a noop.
+    if protocol.eq_ignore_ascii_case("ssh")
+        && !matches!(network.as_str(), "" | "tcp" | "raw")
+        && settings
+            .raw_settings
+            .as_ref()
+            .or(settings.tcp_settings.as_ref())
+            .and_then(|tcp| tcp.header.as_ref())
+            .and_then(|header| header.get("type"))
+            .and_then(Value::as_str)
+            .is_some_and(|typ| typ.eq_ignore_ascii_case("http"))
+    {
+        return Err(Error::Unsupported(format!(
+            "convert pb: tcp http header on SSH {} is only supported on raw/tcp, \
+             not with network={network} (httpcustom/slowdns cannot carry it)",
+            if inbound { "inbound" } else { "outbound" }
+        )));
+    }
     // Same pairing rules as the JSON runtime validate_stream.
     if settings.slowdns_settings.is_some() && network != "slowdns" {
         return Err(Error::Config(
@@ -1002,7 +1025,7 @@ fn stream_config_pb(
                                 "convert pb: invalid xhttp downloadSettings: {e}"
                             ))
                         })?;
-                    stream_config_pb(Some(&nested), false)?.map(Box::new)
+                    stream_config_pb(Some(&nested), false, "")?.map(Box::new)
                 }
             };
             stream.transport_settings.push(transport(
@@ -1929,7 +1952,11 @@ fn inbound_handler_pb(
     let receiver = wire::app::proxyman::ReceiverConfig {
         port_list: inbound.port.clone(),
         listen: inbound.listen.as_deref().map(ip_or_domain),
-        stream_settings: stream_config_pb(inbound.stream_settings.as_ref(), true)?,
+        stream_settings: stream_config_pb(
+            inbound.stream_settings.as_ref(),
+            true,
+            &inbound.protocol,
+        )?,
         receive_original_destination: follow_redirect,
         sniffing_settings: sniffing_pb(&inbound.sniffing)?,
     };
@@ -1958,7 +1985,7 @@ fn outbound_handler_pb(
     let stream_settings = if drop_stream {
         None
     } else {
-        stream_config_pb(outbound.stream_settings.as_ref(), false)?
+        stream_config_pb(outbound.stream_settings.as_ref(), false, &outbound.protocol)?
     };
     // Go migrates freedom targetStrategy into sockopt.domainStrategy.
     let mut stream_settings = stream_settings;

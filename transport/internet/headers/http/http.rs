@@ -203,8 +203,15 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for HttpStream<S> {
                             let n = rem.len().min(buf.remaining());
                             buf.put_slice(&rem[..n]);
                             self.prefix_pos += n;
+                            return Poll::Ready(Ok(()));
                         }
-                        return Poll::Ready(Ok(()));
+                        // The header arrived alone (e.g. one TLS
+                        // record) with no payload behind it yet.
+                        // Returning Ready with an empty buffer
+                        // reads as EOF to the layer above (russh
+                        // disconnects), so re-poll for payload.
+                        cx.waker().wake_by_ref();
+                        return Poll::Pending;
                     }
                     if self.header_buf.len() >= MAX_HEADER_LENGTH {
                         return self.fail_header(

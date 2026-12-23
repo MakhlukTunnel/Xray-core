@@ -121,7 +121,15 @@ impl Fixture {
         Self::start_with_dns(tls, None).await
     }
 
+    async fn start_with_header(tls: bool) -> Self {
+        Self::start_inner(tls, None, true).await
+    }
+
     async fn start_with_dns(tls: bool, dns_target: Option<u16>) -> Self {
+        Self::start_inner(tls, dns_target, false).await
+    }
+
+    async fn start_inner(tls: bool, dns_target: Option<u16>, header: bool) -> Self {
         let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let target = echo.local_addr().unwrap().into();
         let echo_task = Task(tokio::spawn(async move {
@@ -175,6 +183,16 @@ impl Fixture {
                     }
                 } else {
                     Box::pin(socket)
+                };
+                // Go tcp hub order: header authenticator inside
+                // TLS, below the SSH handshake.
+                let stream: BoxStream = if header {
+                    crate::transport::internet::headers::http::new_authenticator(
+                        tcp_header_config(),
+                    )
+                    .server_stream(stream)
+                } else {
+                    stream
                 };
                 tokio::spawn(async move {
                     if let Ok(session) = server::run_stream(config, stream, peer).await {
@@ -1137,4 +1155,351 @@ fn host_keys_generated_three_algorithms_and_reused_for_same_tag() {
     // Reload in-process: previous keys for the tag are reused.
     let second = InboundServer::new("ssh-hostkey-reuse-test", settings()).unwrap();
     assert_eq!(second.host_key_fingerprints(), fingerprints);
+}
+
+fn tcp_header_json() -> serde_json::Value {
+    serde_json::json!({
+        "type": "http",
+        "request": {"version": "1.1", "method": "GET", "path": ["/ssh"],
+                    "headers": {"Host": ["ssh.example"]}},
+        "response": {"version": "1.1", "status": "200", "reason": "OK",
+                     "headers": {"Content-Type": ["text/html"]}}
+    })
+}
+
+fn tcp_header_config() -> crate::transport::internet::headers::http::Config {
+    crate::infra::conf::transport_method::TcpConfig {
+        header: Some(tcp_header_json()),
+        accept_proxy_protocol: false,
+    }
+    .build()
+    .unwrap()
+    .header_config
+    .unwrap()
+}
+
+#[tokio::test]
+async fn tcp_http_header_inside_tls_before_russh_echoes() {
+    // Increment 252: header authenticator sits after TLS and
+    // before russh on the client, mirrored by the fixture
+    // server (TLS -> header -> russh). Both plain and TLS.
+    for tls in [false, true] {
+        let fixture = Fixture::start_with_header(tls).await;
+        let tls_client = tls.then(|| {
+            (
+                TlsClient::new("localhost", true, vec![]).unwrap(),
+                "localhost".to_string(),
+            )
+        });
+        let client = Client::new(
+            "ssh-header",
+            settings(fixture.port, Some(fixture.host_key.clone())),
+            tls_client,
+        )
+        .unwrap()
+        .with_tcp_header(tcp_header_config());
+        roundtrip(
+            client
+                .connect(&fixture.context())
+                .await
+                .unwrap_or_else(|e| panic!("tls={tls}: {e}")),
+            b"SSH behind tcp http header",
+        )
+        .await;
+        client.close().await.unwrap();
+        assert_eq!(fixture.channels.load(Ordering::SeqCst), 1);
+    }
+}
+
+#[tokio::test]
+async fn json_ssh_outbound_and_inbound_tcp_http_header_echo() {
+    // Full JSON wiring both sides: outbound ssh + tcpSettings
+    // header -> inbound ssh + tcpSettings header -> freedom
+    // -> TCP echo. Raw alias + rawSettings on the client.
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_address = echo.local_addr().unwrap();
+    let _echo = Task(tokio::spawn(async move {
+        while let Ok((mut stream, _)) = echo.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = stream.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    }));
+    let reserve = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let server_port = reserve.local_addr().unwrap().port();
+    drop(reserve);
+    let server_config =
+        crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+            "inbounds": [{
+                "tag": "ssh-in", "listen": "127.0.0.1", "port": server_port,
+                "protocol": "ssh",
+                "settings": {"clients": [{"username": "tester", "password": "test-password"}]},
+                "streamSettings": {"network": "tcp", "security": "none",
+                                   "tcpSettings": {"header": tcp_header_json()}}
+            }],
+            "outbounds": [{"tag": "direct", "protocol": "freedom"}]
+        }))
+        .unwrap();
+    let server = crate::core::Instance::from_config(server_config).unwrap();
+    server.start().await.unwrap();
+
+    let built = crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+        "outbounds": [{
+            "tag": "ssh-out", "protocol": "ssh",
+            "settings": {"address": "127.0.0.1", "port": server_port,
+                         "username": "tester", "password": "test-password",
+                         "connectTimeout": 5},
+            "streamSettings": {"network": "raw", "security": "none",
+                               "rawSettings": {"header": tcp_header_json()}}
+        }]
+    }))
+    .unwrap()
+    .build()
+    .unwrap();
+    let client = built.outbounds.get("ssh-out").unwrap();
+    let context = SessionContext::new("test", Destination::from(echo_address));
+    roundtrip(
+        client.connect(&context).await.unwrap(),
+        b"JSON SSH tcp header echo",
+    )
+    .await;
+    client.close().await.unwrap();
+
+    // Negative control: without the header the inbound must
+    // not let a plain SSH handshake through, proving the
+    // header layer is really wired on the server side.
+    let plain = Client::new("ssh-plain", settings(server_port, None), None).unwrap();
+    assert!(plain.connect(&context).await.is_err());
+    plain.close().await.unwrap();
+    server.close().unwrap();
+}
+
+#[test]
+fn json_ssh_tcp_http_header_rejected_off_raw_tcp() {
+    let outbound = |stream: serde_json::Value| {
+        crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+            "outbounds": [{
+                "tag": "ssh-out", "protocol": "ssh",
+                "settings": {"address": "127.0.0.1", "port": 22,
+                             "username": "tester", "password": "test-password"},
+                "streamSettings": stream
+            }]
+        }))
+        .unwrap()
+        .build()
+        .map(|_| ())
+        .unwrap_err()
+        .to_string()
+    };
+    let header = serde_json::json!({"header": tcp_header_json()});
+    // header + httpcustom: clear rejection, never a silent drop.
+    let error = outbound(serde_json::json!({
+        "network": "httpcustom", "security": "none",
+        "httpcustomSettings": http_custom_settings(true),
+        "tcpSettings": header
+    }));
+    assert!(error.contains("tcp http header"), "{error}");
+    assert!(error.contains("httpcustom"), "{error}");
+    // header + slowdns.
+    let error = outbound(serde_json::json!({
+        "network": "slowdns", "security": "none",
+        "slowdnsSettings": {"domain": "t.example.com",
+                            "publicKey": "00".repeat(32),
+                            "resolver": "127.0.0.1"},
+        "tcpSettings": {"header": tcp_header_json()}
+    }));
+    assert!(error.contains("tcp http header"), "{error}");
+    assert!(error.contains("slowdns"), "{error}");
+    // header on any other network (ws) is rejected too.
+    let error = outbound(serde_json::json!({
+        "network": "ws", "security": "none",
+        "tcpSettings": {"header": tcp_header_json()}
+    }));
+    assert!(error.contains("tcp http header"), "{error}");
+    assert!(error.contains("raw/tcp"), "{error}");
+
+    // Inbound side: header + httpcustom and header + slowdns.
+    for stream in [
+        serde_json::json!({
+            "network": "httpcustom", "security": "none",
+            "tcpSettings": {"header": tcp_header_json()}
+        }),
+        serde_json::json!({
+            "network": "slowdns", "security": "none",
+            "slowdnsSettings": {"domain": "t.example.com",
+                                "privateKey": "00".repeat(32)},
+            "tcpSettings": {"header": tcp_header_json()}
+        }),
+    ] {
+        let error =
+            crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                "inbounds": [{
+                    "tag": "ssh-in", "listen": "127.0.0.1", "port": 2222,
+                    "protocol": "ssh",
+                    "settings": {"clients": [{"username": "tester",
+                                              "password": "test-password"}]},
+                    "streamSettings": stream
+                }],
+                "outbounds": [{"tag": "direct", "protocol": "freedom"}]
+            }))
+            .unwrap()
+            .build()
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("tcp http header"), "{error}");
+        assert!(error.contains("inbound"), "{error}");
+    }
+
+    // Header type "none" is a noop: still allowed on httpcustom.
+    let built = crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+        "outbounds": [{
+            "tag": "ssh-out", "protocol": "ssh",
+            "settings": {"address": "127.0.0.1", "port": 22,
+                         "username": "tester", "password": "test-password"},
+            "streamSettings": {"network": "httpcustom", "security": "none",
+                               "httpcustomSettings": http_custom_settings(true),
+                               "tcpSettings": {"header": {"type": "none"}}}
+        }]
+    }))
+    .unwrap()
+    .build()
+    .unwrap();
+    assert!(built.outbounds.contains_key("ssh-out"));
+}
+
+#[tokio::test]
+async fn json_ssh_outbound_ws_wss_httpupgrade_echo() {
+    // Increment 253: SSH-WS / SSH-WSS / httpupgrade client
+    // against the httpcustom inbound prelude (WS framed /
+    // legacy upgrade), echo TCP through the session.
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_address = echo.local_addr().unwrap();
+    let _echo = Task(tokio::spawn(async move {
+        while let Ok((mut stream, _)) = echo.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = stream.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    }));
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let cert_lines: Vec<String> = cert.cert.pem().lines().map(str::to_owned).collect();
+    let key_lines: Vec<String> = cert
+        .signing_key
+        .serialize_pem()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    for (network, tls) in [
+        ("ws", false),
+        ("ws", true),
+        ("httpupgrade", false),
+        ("httpupgrade", true),
+    ] {
+        let reserve = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server_port = reserve.local_addr().unwrap().port();
+        drop(reserve);
+        let server_config =
+            crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                "inbounds": [{
+                    "tag": "ssh-in", "listen": "127.0.0.1", "port": server_port,
+                    "protocol": "ssh",
+                    "settings": {"clients": [{"username": "tester", "password": "test-password"}]},
+                    "streamSettings": {"network": if network == "ws" {"httpcustom"} else {"httpupgrade"},
+                                       "httpupgradeSettings": {"path": "/ssh", "host": "ssh.example"},
+                                       "security": if tls {"tls"} else {"none"},
+                                       "tlsSettings": {"certificates": [{
+                                           "certificate": cert_lines, "key": key_lines}]}}
+                }],
+                "outbounds": [{"tag": "direct", "protocol": "freedom"}]
+            }))
+            .unwrap();
+        let server = crate::core::Instance::from_config(server_config).unwrap();
+        server.start().await.unwrap();
+        let settings_key = if network == "ws" {
+            "wsSettings"
+        } else {
+            "httpupgradeSettings"
+        };
+        let mut stream = serde_json::json!({
+            "network": network, "security": if tls {"tls"} else {"none"},
+            "tlsSettings": {"serverName": "localhost", "allowInsecure": true}
+        });
+        stream[settings_key] = serde_json::json!({"path": "/ssh", "host": "ssh.example"});
+        let built =
+            crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                "outbounds": [{
+                    "tag": "ssh-out", "protocol": "ssh",
+                    "settings": {"address": "127.0.0.1", "port": server_port,
+                                 "username": "tester", "password": "test-password",
+                                 "connectTimeout": 5},
+                    "streamSettings": stream
+                }]
+            }))
+            .unwrap()
+            .build()
+            .unwrap();
+        let client = built.outbounds.get("ssh-out").unwrap();
+        let context = SessionContext::new("test", Destination::from(echo_address));
+        roundtrip(
+            client
+                .connect(&context)
+                .await
+                .unwrap_or_else(|e| panic!("{network} tls={tls}: {e}")),
+            b"SSH over upgrade echo",
+        )
+        .await;
+        client.close().await.unwrap();
+        server.close().unwrap();
+    }
+}
+
+#[test]
+fn json_ssh_upgrade_rejected_combinations() {
+    let outbound = |stream: serde_json::Value| {
+        crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+            "outbounds": [{
+                "tag": "ssh-out", "protocol": "ssh",
+                "settings": {"address": "127.0.0.1", "port": 22,
+                             "username": "tester", "password": "test-password"},
+                "streamSettings": stream
+            }]
+        }))
+        .unwrap()
+        .build()
+        .map(|_| ())
+        .unwrap_err()
+        .to_string()
+    };
+    // upgrade + tcp header
+    let error = outbound(serde_json::json!({
+        "network": "ws", "security": "none",
+        "wsSettings": {"path": "/ssh"},
+        "tcpSettings": {"header": tcp_header_json()}
+    }));
+    assert!(error.contains("tcp http header"), "{error}");
+    // upgrade + httpcustomSettings pairing
+    let error = outbound(serde_json::json!({
+        "network": "ws", "security": "none",
+        "wsSettings": {"path": "/ssh"},
+        "httpcustomSettings": http_custom_settings(true)
+    }));
+    assert!(error.contains("httpcustom"), "{error}");
+    // upgrade + slowdnsSettings pairing
+    let error = outbound(serde_json::json!({
+        "network": "httpupgrade", "security": "none",
+        "httpupgradeSettings": {"path": "/ssh"},
+        "slowdnsSettings": {"domain": "t.example.com",
+                            "publicKey": "00".repeat(32),
+                            "resolver": "127.0.0.1"}
+    }));
+    assert!(error.contains("slowdns"), "{error}");
+    // grpc stays unsupported for SSH
+    let error = outbound(serde_json::json!({
+        "network": "grpc", "security": "none",
+        "grpcSettings": {"serviceName": "ssh"}
+    }));
+    assert!(error.contains("SSH"), "{error}");
 }
