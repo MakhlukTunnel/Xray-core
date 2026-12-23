@@ -4,7 +4,7 @@
 //! padding, and at most one length-prefixed KCP datagram. The encoder keeps
 //! its buffers between calls so polling does not allocate per DNS packet.
 
-use data_encoding::BASE32_NOPAD;
+use super::base32;
 use rand::RngCore;
 use std::io;
 
@@ -23,7 +23,7 @@ pub fn max_datagram(domain: &[Vec<u8>], padding: u8) -> usize {
     let mut high = MAX_DATAGRAM + 1;
     while low + 1 < high {
         let mid = (low + high) / 2;
-        let encoded = BASE32_NOPAD.encode_len(fixed + mid);
+        let encoded = base32::encode_len(fixed + mid);
         let name_len = encoded + encoded.div_ceil(63) + suffix_len;
         if name_len <= 255 {
             low = mid;
@@ -83,7 +83,7 @@ impl QueryEncoder {
         if !datagram.is_empty() {
             length += 1 + datagram.len();
         }
-        let encoded_len = BASE32_NOPAD.encode_len(length);
+        let encoded_len = base32::encode_len(length);
         let name_len = encoded_len + encoded_len.div_ceil(63) + self.domain.len();
         if name_len > 255 {
             return Err(io::Error::new(
@@ -100,7 +100,7 @@ impl QueryEncoder {
             self.payload[after_padding + 1..length].copy_from_slice(datagram);
         }
         let encoded = &mut self.encoded[..encoded_len];
-        BASE32_NOPAD.encode_mut(&self.payload[..length], encoded);
+        base32::encode_mut(&self.payload[..length], encoded);
         encoded.make_ascii_lowercase();
 
         self.wire.clear();

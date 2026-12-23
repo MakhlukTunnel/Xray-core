@@ -115,7 +115,7 @@ impl WebSocketStream {
             .await;
             Ok(bridge_ws_stream(ws, heartbeat_period))
         };
-        pingora_timeout::timeout(std::time::Duration::from_secs(8), exchange)
+        tokio::time::timeout(std::time::Duration::from_secs(8), exchange)
             .await
             .map_err(|_| Error::Protocol("WebSocket client handshake timeout".into()))?
     }
@@ -181,7 +181,7 @@ async fn read_http_header(
     max_len: usize,
     ctx: &str,
 ) -> Result<(Vec<u8>, usize)> {
-    pingora_timeout::timeout(std::time::Duration::from_secs(8), async {
+    tokio::time::timeout(std::time::Duration::from_secs(8), async {
         let mut buf = Vec::with_capacity(1024);
         let mut tmp = [0u8; 1024];
         loop {

@@ -146,7 +146,8 @@ impl Domain {
             alpha.copy_from_slice(bytes);
         }
         // Go idna.ToASCII, then trim dots.
-        let ascii = idna::domain_to_ascii(domain).map_err(|e| Error::Message(e.to_string()))?;
+        let ascii = crate::common::url::domain_to_ascii(domain)
+            .map_err(|e| Error::Message(e.to_string()))?;
         let ascii = ascii.trim_matches('.');
         if ascii.is_empty() {
             return Err(err("empty domain"));

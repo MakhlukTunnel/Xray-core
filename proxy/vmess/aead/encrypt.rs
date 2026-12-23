@@ -12,15 +12,15 @@ impl VmessAeadEncryptor {
         Self { cipher }
     }
     pub fn seal(&self, nonce: &[u8; 12], plaintext: &[u8]) -> Result<Vec<u8>> {
-        let n = Nonce::from_slice(nonce);
+        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
         self.cipher
-            .encrypt(n, plaintext)
+            .encrypt(&n, plaintext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
     pub fn open(&self, nonce: &[u8; 12], ciphertext: &[u8]) -> Result<Vec<u8>> {
-        let n = Nonce::from_slice(nonce);
+        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
         self.cipher
-            .decrypt(n, ciphertext)
+            .decrypt(&n, ciphertext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
 }
@@ -95,7 +95,7 @@ pub fn seal_header_with_nonce(
         let nonce = header_nonce(key, iv_salt, auth_id, connection_nonce);
         let encrypted = cipher
             .encrypt(
-                Nonce::from_slice(&nonce),
+                &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
                 Payload {
                     msg: plain,
                     aad: auth_id,
@@ -127,7 +127,7 @@ pub async fn open_header<R: tokio::io::AsyncRead + Unpin>(
         let nonce = header_nonce(key, iv_salt, auth_id, &connection_nonce);
         cipher
             .decrypt(
-                Nonce::from_slice(&nonce),
+                &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
                 Payload {
                     msg: encrypted,
                     aad: auth_id,

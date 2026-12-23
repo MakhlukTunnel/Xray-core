@@ -45,7 +45,7 @@ impl DispatcherBuilder {
         outbound: Arc<dyn OutboundHandler>,
     ) -> Self {
         let tag = tag.into();
-        let pooled = Arc::new(crate::app::pingora_bridge::PingoraPooledOutbound::new(
+        let pooled = Arc::new(crate::app::bridge::PooledOutbound::new(
             tag.clone(),
             vec![outbound],
             None,

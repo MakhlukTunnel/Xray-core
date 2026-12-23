@@ -12,10 +12,6 @@ use crate::{
     },
 };
 use async_trait::async_trait;
-use hickory_proto::{
-    op::{Message, MessageType, OpCode, Query, ResponseCode},
-    rr::{Name, RecordType},
-};
 use std::{
     net::IpAddr,
     sync::{
@@ -97,13 +93,74 @@ impl DnsClient for Resolver {
         ))
     }
 }
-fn query(id: u16, name: &str, qtype: RecordType) -> Vec<u8> {
-    let mut message = Message::new(id, MessageType::Query, OpCode::Query);
-    message
-        .queries
-        .push(Query::query(Name::from_ascii(name).unwrap(), qtype));
-    message.to_vec().unwrap()
+fn query(id: u16, name: &str, qtype: u16) -> Vec<u8> {
+    crate::app::dns::dnscommon::build_query(name, qtype, id, None, 0).unwrap()
 }
+// Minimal DNS wire helper (own codec, no external resolver crate).
+#[allow(dead_code)]
+pub(super) struct Answer {
+    pub ttl: u32,
+    pub rtype: u16,
+}
+#[allow(dead_code)]
+pub(super) struct Message {
+    pub id: u16,
+    pub response_code: u16,
+    pub answers: Vec<Answer>,
+    pub additionals: Vec<Answer>,
+}
+impl Message {
+    pub(super) fn from_vec(wire: &[u8]) -> std::result::Result<Self, ()> {
+        if wire.len() < 12 {
+            return Err(());
+        }
+        let read16 = |p: usize| u16::from_be_bytes([wire[p], wire[p + 1]]);
+        let mut cursor = 12;
+        let skip_name = |wire: &[u8], mut cursor: usize| -> std::result::Result<usize, ()> {
+            loop {
+                let len = *wire.get(cursor).ok_or(())? as usize;
+                cursor += 1;
+                if len == 0 {
+                    return Ok(cursor);
+                }
+                if len & 0xc0 == 0xc0 {
+                    return Ok(cursor + 1);
+                }
+                cursor += len;
+            }
+        };
+        for _ in 0..read16(4) {
+            cursor = skip_name(wire, cursor)? + 4;
+        }
+        let mut sections = Vec::new();
+        for count in [read16(6), read16(8), read16(10)] {
+            let mut records = Vec::new();
+            for _ in 0..count {
+                cursor = skip_name(wire, cursor)?;
+                if cursor + 10 > wire.len() {
+                    return Err(());
+                }
+                let rtype = read16(cursor);
+                let ttl = u32::from_be_bytes(wire[cursor + 4..cursor + 8].try_into().unwrap());
+                let len = usize::from(read16(cursor + 8));
+                cursor += 10 + len;
+                records.push(Answer { ttl, rtype });
+            }
+            sections.push(records);
+        }
+        let mut sections = sections.into_iter();
+        Ok(Self {
+            id: read16(0),
+            response_code: u16::from(wire[3] & 15),
+            answers: sections.next().unwrap(),
+            additionals: {
+                sections.next();
+                sections.next().unwrap()
+            },
+        })
+    }
+}
+
 fn session(network: Network) -> SessionContext {
     let mut destination = Destination::new(Address::ip("127.0.0.1".parse().unwrap()), 53);
     destination.network = network;
@@ -134,46 +191,11 @@ async fn udp_connector_resolves_both_families_and_preserves_errors_and_zero_ttl(
         .await
         .unwrap();
     for (id, name, qtype, code, answers, ttl) in [
-        (
-            1,
-            "cold.example.",
-            RecordType::AAAA,
-            ResponseCode::NoError,
-            1,
-            37,
-        ),
-        (
-            2,
-            "zero.example.",
-            RecordType::A,
-            ResponseCode::NoError,
-            1,
-            0,
-        ),
-        (
-            3,
-            "negative.example.",
-            RecordType::AAAA,
-            ResponseCode::NXDomain,
-            0,
-            0,
-        ),
-        (
-            4,
-            "empty.example.",
-            RecordType::A,
-            ResponseCode::NoError,
-            0,
-            0,
-        ),
-        (
-            5,
-            "example.",
-            RecordType::HTTPS,
-            ResponseCode::NoError,
-            0,
-            0,
-        ),
+        (1, "cold.example.", 28, 0, 1, 37),
+        (2, "zero.example.", 1, 0, 1, 0),
+        (3, "negative.example.", 28, 3, 0, 0),
+        (4, "empty.example.", 1, 0, 0, 0),
+        (5, "example.", 65, 0, 0, 0),
     ] {
         connection.send(&query(id, name, qtype)).await.unwrap();
         let reply = tokio::time::timeout(Duration::from_secs(2), connection.recv())
@@ -181,8 +203,8 @@ async fn udp_connector_resolves_both_families_and_preserves_errors_and_zero_ttl(
             .unwrap()
             .unwrap();
         let reply = Message::from_vec(&reply).unwrap();
-        assert_eq!(reply.metadata.id, id);
-        assert_eq!(reply.metadata.response_code, code);
+        assert_eq!(reply.id, id);
+        assert_eq!(reply.response_code, code);
         assert_eq!(reply.answers.len(), answers);
         for answer in reply.answers {
             assert_eq!(answer.ttl, ttl);
@@ -229,13 +251,10 @@ async fn ignored_messages_have_no_synthetic_servfail_and_do_not_close_udp_flow()
     connection.send(&[]).await.unwrap();
     connection.send(b"invalid").await.unwrap();
     for (id, name) in [(1, "timeout.example."), (2, "nil.example.")] {
-        connection
-            .send(&query(id, name, RecordType::A))
-            .await
-            .unwrap();
+        connection.send(&query(id, name, 1)).await.unwrap();
     }
     connection
-        .send(&query(3, "success.example.", RecordType::A))
+        .send(&query(3, "success.example.", 1))
         .await
         .unwrap();
     let reply = Message::from_vec(
@@ -245,7 +264,7 @@ async fn ignored_messages_have_no_synthetic_servfail_and_do_not_close_udp_flow()
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(reply.metadata.id, 3);
+    assert_eq!(reply.id, 3);
     assert!(
         tokio::time::timeout(Duration::from_millis(20), connection.recv())
             .await
@@ -259,33 +278,33 @@ async fn tcp_pipelines_queries_and_never_loses_partial_next_frame() {
     let resolver = Resolver::new();
     let handler = DnsOutbound::with_client("dns".into(), resolver.clone());
     let mut connection = handler.connect(&session(Network::Tcp)).await.unwrap();
-    let slow = query(1, "slow.example.", RecordType::A);
+    let slow = query(1, "slow.example.", 1);
     connection.write_u16(slow.len() as u16).await.unwrap();
     for fragment in slow.chunks(3) {
         connection.write_all(fragment).await.unwrap();
     }
     // Empty frames must be ignored rather than end the request loop.
     connection.write_all(&[0, 0]).await.unwrap();
-    let fast = query(2, "fast.example.", RecordType::AAAA);
+    let fast = query(2, "fast.example.", 28);
     connection.write_u16(fast.len() as u16).await.unwrap();
     connection.write_all(&fast).await.unwrap();
-    let tail = query(3, "tail.example.", RecordType::A);
+    let tail = query(3, "tail.example.", 1);
     let length = (tail.len() as u16).to_be_bytes();
     connection.write_all(&length[..1]).await.unwrap();
-    assert_eq!(read_tcp(&mut connection).await.metadata.id, 2);
+    assert_eq!(read_tcp(&mut connection).await.id, 2);
     connection.write_all(&length[1..]).await.unwrap();
     connection.write_all(&tail).await.unwrap();
-    assert_eq!(read_tcp(&mut connection).await.metadata.id, 3);
+    assert_eq!(read_tcp(&mut connection).await.id, 3);
     resolver.slow.add_permits(1);
-    assert_eq!(read_tcp(&mut connection).await.metadata.id, 1);
+    assert_eq!(read_tcp(&mut connection).await.id, 1);
     for id in 10..42 {
-        let wire = query(id, "pipeline.example.", RecordType::A);
+        let wire = query(id, "pipeline.example.", 1);
         connection.write_u16(wire.len() as u16).await.unwrap();
         connection.write_all(&wire).await.unwrap();
     }
     let mut ids = std::collections::BTreeSet::new();
     for _ in 10..42 {
-        ids.insert(read_tcp(&mut connection).await.metadata.id);
+        ids.insert(read_tcp(&mut connection).await.id);
     }
     assert_eq!(ids, (10..42).collect());
     drop(connection);
@@ -322,7 +341,7 @@ async fn closing_or_shutdown_cancels_outstanding_lookups_and_wakes_receivers() {
         .await
         .unwrap();
     connection
-        .send(&query(1, "slow.example.", RecordType::A))
+        .send(&query(1, "slow.example.", 1))
         .await
         .unwrap();
     settle().await;
@@ -335,11 +354,8 @@ async fn closing_or_shutdown_cancels_outstanding_lookups_and_wakes_receivers() {
         .await
         .unwrap();
     let mut tcp = handler.connect(&session(Network::Tcp)).await.unwrap();
-    packet
-        .send(&query(2, "slow.example.", RecordType::A))
-        .await
-        .unwrap();
-    let wire = query(3, "slow.example.", RecordType::AAAA);
+    packet.send(&query(2, "slow.example.", 1)).await.unwrap();
+    let wire = query(3, "slow.example.", 28);
     tcp.write_u16(wire.len() as u16).await.unwrap();
     tcp.write_all(&wire).await.unwrap();
     settle().await;
@@ -363,22 +379,14 @@ async fn oversized_response_closes_udp_session() {
         .connect_packet(&session(Network::Udp))
         .await
         .unwrap();
-    packet
-        .send(&query(1, "large.example.", RecordType::AAAA))
-        .await
-        .unwrap();
+    packet.send(&query(1, "large.example.", 28)).await.unwrap();
     assert!(
         tokio::time::timeout(Duration::from_secs(2), packet.recv())
             .await
             .unwrap()
             .is_err()
     );
-    assert!(
-        packet
-            .send(&query(2, "valid.example.", RecordType::A))
-            .await
-            .is_err()
-    );
+    assert!(packet.send(&query(2, "valid.example.", 1)).await.is_err());
 }
 
 #[tokio::test(start_paused = true)]
@@ -391,10 +399,7 @@ async fn idle_timer_uses_periodic_activity_checks() {
         .unwrap();
     settle().await;
     tokio::time::advance(Duration::from_secs(2)).await;
-    packet
-        .send(&query(1, "valid.example.", RecordType::A))
-        .await
-        .unwrap();
+    packet.send(&query(1, "valid.example.", 1)).await.unwrap();
     packet.recv().await.unwrap();
     tokio::time::advance(Duration::from_secs(1)).await;
     settle().await;
@@ -639,7 +644,7 @@ fn rule_order_and_matching_agree_with_actual_go_handler() {
     .unwrap();
     for (index, row) in rows.iter().enumerate() {
         let config = super::config_pb::Config::decode(
-            hex::decode(row["wire"].as_str().unwrap())
+            crate::common::hex::decode(row["wire"].as_str().unwrap())
                 .unwrap()
                 .as_slice(),
         )
@@ -781,31 +786,29 @@ async fn direct_rewrite_preserves_wire_and_one_lazy_connection_for_all_four_netw
                 TestLink::Udp(handler.connect_packet(&session(source)).await.unwrap())
             };
             link.send(b"malformed DNS").await;
-            link.send(&query(1, "drop.example.", RecordType::A)).await;
-            link.send(&query(2, "return.example.", RecordType::AAAA))
-                .await;
+            link.send(&query(1, "drop.example.", 1)).await;
+            link.send(&query(2, "return.example.", 28)).await;
             let returned = Message::from_vec(&link.recv().await).unwrap();
             assert_eq!(returned.id, 2);
-            assert_eq!(returned.response_code, ResponseCode::Refused);
-            link.send(&query(3, "resolve.example.", RecordType::AAAA))
-                .await;
+            assert_eq!(returned.response_code, 5);
+            link.send(&query(3, "resolve.example.", 28)).await;
             let hijacked = Message::from_vec(&link.recv().await).unwrap();
             assert_eq!(hijacked.id, 3);
             assert_eq!(hijacked.answers.len(), 1);
-            assert_eq!(hijacked.response_code, ResponseCode::NoError);
-            link.send(&query(4, "nonip.example.", RecordType::MX)).await;
+            assert_eq!(hijacked.response_code, 0);
+            link.send(&query(4, "nonip.example.", 15)).await;
             assert_eq!(
                 Message::from_vec(&link.recv().await).unwrap().response_code,
-                ResponseCode::NXDomain
+                3
             );
             assert_eq!(
                 received.load(Ordering::SeqCst),
                 0,
                 "upstream opened before Direct"
             );
-            let mut first = query(5, "first.direct.", RecordType::HTTPS);
+            let mut first = query(5, "first.direct.", 65);
             first.extend_from_slice(b"opaque extra bytes");
-            let second = query(6, "second.direct.", RecordType::A);
+            let second = query(6, "second.direct.", 1);
             link.send(&first).await;
             link.send(&second).await;
             assert_eq!(link.recv().await, second);
@@ -836,15 +839,12 @@ async fn json_builder_applies_dns_settings_and_selected_user_level_idle_policy()
         .await
         .unwrap();
     settle().await;
-    packet
-        .send(&query(1, "return.example.", RecordType::A))
-        .await
-        .unwrap();
+    packet.send(&query(1, "return.example.", 1)).await.unwrap();
     assert_eq!(
         Message::from_vec(&packet.recv().await.unwrap())
             .unwrap()
             .response_code,
-        ResponseCode::Refused
+        5
     );
     tokio::time::advance(Duration::from_secs(2)).await;
     settle().await;
@@ -868,10 +868,10 @@ async fn udp_return_obeys_incoming_zero_buffer_policy_and_close_unblocks_write()
         .await
         .unwrap();
     connection
-        .send(&query(1, "first.example.", RecordType::A))
+        .send(&query(1, "first.example.", 1))
         .await
         .unwrap();
-    let wire = query(2, "second.example.", RecordType::AAAA);
+    let wire = query(2, "second.example.", 28);
     let second = connection.send(&wire);
     tokio::pin!(second);
     assert!(
@@ -885,7 +885,7 @@ async fn udp_return_obeys_incoming_zero_buffer_policy_and_close_unblocks_write()
         1
     );
     second.await.unwrap();
-    let wire = query(3, "third.example.", RecordType::A);
+    let wire = query(3, "third.example.", 1);
     let third = connection.send(&wire);
     tokio::pin!(third);
     assert!(third.as_mut().now_or_never().is_none());
@@ -905,7 +905,7 @@ async fn udp_hijack_backpressured_responses_are_released_by_shutdown() {
         .unwrap();
     for id in 0..32 {
         connection
-            .send(&query(id, "hijack.example.", RecordType::A))
+            .send(&query(id, "hijack.example.", 1))
             .await
             .unwrap();
     }
@@ -936,7 +936,7 @@ async fn udp_response_batch_cache_preserves_each_datagram_after_pipe_drain() {
         .unwrap();
     for id in 0..16 {
         connection
-            .send(&query(id, "batch.example.", RecordType::HTTPS))
+            .send(&query(id, "batch.example.", 65))
             .await
             .unwrap();
     }
@@ -962,11 +962,7 @@ async fn tcp_zero_buffer_return_backpressure_prevents_later_query_dispatch_witho
         .await
         .unwrap();
     let mut batch = vec![];
-    for (id, qtype) in [
-        (1, RecordType::HTTPS),
-        (2, RecordType::HTTPS),
-        (3, RecordType::A),
-    ] {
+    for (id, qtype) in [(1, 65), (2, 65), (3, 1)] {
         let wire = query(id, "backpressure.example.", qtype);
         batch.extend_from_slice(&(wire.len() as u16).to_be_bytes());
         batch.extend_from_slice(&wire);
@@ -1024,10 +1020,7 @@ async fn upstream_tcp_eof_stops_request_loop_and_pending_hijack_without_client_c
         .unwrap();
     let mut connection = handler.connect(&session(Network::Tcp)).await.unwrap();
     let mut wire = vec![];
-    for (id, name, kind) in [
-        (1, "slow.example.", RecordType::A),
-        (2, "direct.example.", RecordType::HTTPS),
-    ] {
+    for (id, name, kind) in [(1, "slow.example.", 1), (2, "direct.example.", 65)] {
         let message = query(id, name, kind);
         wire.extend_from_slice(&(message.len() as u16).to_be_bytes());
         wire.extend_from_slice(&message);
@@ -1079,10 +1072,7 @@ async fn upstream_tcp_frame_error_stops_request_loop_and_interrupts_client_outpu
             .with_config(settings.build().unwrap())
             .unwrap();
         let mut connection = handler.connect(&session(Network::Tcp)).await.unwrap();
-        for (id, name, kind) in [
-            (1, "slow.example.", RecordType::A),
-            (2, "direct.example.", RecordType::HTTPS),
-        ] {
+        for (id, name, kind) in [(1, "slow.example.", 1), (2, "direct.example.", 65)] {
             let message = query(id, name, kind);
             connection.write_u16(message.len() as u16).await.unwrap();
             connection.write_all(&message).await.unwrap();

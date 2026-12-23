@@ -144,7 +144,7 @@ fn decompress_gzip(mut data: &[u8]) -> Result<Vec<u8>> {
             }
         }
         if flags & 2 != 0 {
-            let digest = crc32fast::hash(&member[..member.len() - data.len()]) as u16;
+            let digest = crate::common::hex::crc32(&member[..member.len() - data.len()]) as u16;
             let expected = u16::from_le_bytes(take(&mut data, 2)?.try_into().unwrap());
             if expected != digest {
                 return Err(gzip_error("gzip: invalid header"));
@@ -178,7 +178,9 @@ fn decompress_gzip(mut data: &[u8]) -> Result<Vec<u8>> {
         let footer = take(&mut data, 8)?;
         let crc = u32::from_le_bytes(footer[..4].try_into().unwrap());
         let size = u32::from_le_bytes(footer[4..].try_into().unwrap());
-        if crc32fast::hash(&output[start..]) != crc || (output.len() - start) as u32 != size {
+        if crate::common::hex::crc32(&output[start..]) != crc
+            || (output.len() - start) as u32 != size
+        {
             return Err(gzip_error("gzip: invalid checksum"));
         }
     }

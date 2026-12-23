@@ -48,7 +48,7 @@ pub(crate) fn bridge_ws_stream(
                 res = r_client.read(&mut buf) => match res {
                     Ok(0) => {
                         let cf = CloseFrame { code: CloseCode::Normal, reason: "".into() };
-                        let _ = pingora_timeout::timeout(Duration::from_secs(5), ws_sink.send(Message::Close(Some(cf)))).await;
+                        let _ = tokio::time::timeout(Duration::from_secs(5), ws_sink.send(Message::Close(Some(cf)))).await;
                         let _ = ws_sink.close().await;
                         break;
                     }

@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn response_flags_and_error_priority_follow_supplied_go_server() {
-        let valid = data_encoding::BASE32_NOPAD.encode(&[1; 8]);
+        let valid = super::base32::encode(&[1; 8]);
         // Expected flags are derived from dnstt-mod's complete server path,
         // not from an upstream DNSTT implementation or RFC defaults.
         let cases = [
@@ -333,7 +333,7 @@ mod tests {
         // Provider resolvers mix EDNS 512 and 1232; the configured MTU is
         // a ceiling, so a valid poll must be admitted at either size and
         // without EDNS, with the response capped per query.
-        let valid = data_encoding::BASE32_NOPAD.encode(&[1; 8]);
+        let valid = super::base32::encode(&[1; 8]);
         for (opts, expected_limit) in [
             (vec![(512, 0)], 512),
             (vec![(1232, 0)], 1232),
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn all_six_carriers_accept_the_same_client_identity() {
-        let prefix = data_encoding::BASE32_NOPAD.encode(&[7; 8]);
+        let prefix = super::base32::encode(&[7; 8]);
         for qtype in [16, 10, 2, 5, 15, 33] {
             let (response, decoded) = response_for(
                 query(prefix.as_bytes(), b"t", qtype, 0, &[(1232, 0)], 1),

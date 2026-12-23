@@ -1,3 +1,4 @@
+pub mod base32;
 pub mod codec;
 pub mod policy;
 pub mod query;

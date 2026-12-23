@@ -65,7 +65,7 @@ mod tests {
         let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
         let cert_pin = {
             use sha2::Digest;
-            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+            crate::common::hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
         };
         let cert_pem_lines: Vec<String> =
             cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
@@ -197,7 +197,7 @@ mod tests {
         let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
         let cert_pin = {
             use sha2::Digest;
-            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+            crate::common::hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
         };
         let cert_pem_lines: Vec<String> =
             cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
@@ -329,7 +329,7 @@ mod tests {
         let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
         let cert_pin = {
             use sha2::Digest;
-            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+            crate::common::hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
         };
         let cert_pem_lines: Vec<String> =
             cert_key.cert.pem().lines().map(|s| s.to_string()).collect();
@@ -448,7 +448,7 @@ mod tests {
         let cert_key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
         let cert_pin = {
             use sha2::Digest;
-            hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
+            crate::common::hex::encode(sha2::Sha256::digest(cert_key.cert.der()))
         };
         let cert_pem_lines: Vec<String> =
             cert_key.cert.pem().lines().map(|s| s.to_string()).collect();

@@ -26,7 +26,7 @@ fn parse_response_matches_actual_go_private_function_fixtures() {
     ))
     .unwrap();
     for row in fixtures["responses"].as_array().unwrap() {
-        let message = hex::decode(row["wire"].as_str().unwrap()).unwrap();
+        let message = crate::common::hex::decode(row["wire"].as_str().unwrap()).unwrap();
         let result = super::dnscommon::parse_response(&message);
         assert_eq!(result.is_err(), row["error"].as_bool().unwrap(), "{row}");
         if let Ok(record) = result {
@@ -86,7 +86,7 @@ fn queries_match_actual_go_build_req_msgs_and_edns_fixtures() {
                 (!client.is_empty()).then(|| client.parse().unwrap()),
                 row["padding"].as_u64().unwrap() as usize,
             ) {
-                Ok(message) => actual.push(hex::encode(message)),
+                Ok(message) => actual.push(crate::common::hex::encode(message)),
                 Err(_) => error = true,
             }
         }

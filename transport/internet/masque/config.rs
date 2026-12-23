@@ -262,7 +262,7 @@ fn strip_config_prefix(err: &Error) -> String {
 
 /// Go: `url.Parse("https://"+host)` must round-trip `u.Host == host`.
 fn valid_host(host: &str) -> bool {
-    let Ok(parsed) = url::Url::parse(&format!("https://{host}")) else {
+    let Ok(parsed) = crate::common::url::Url::parse(&format!("https://{host}")) else {
         return false;
     };
     if parsed.username() != ""

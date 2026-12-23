@@ -36,7 +36,7 @@ fn firewall_json_wire_and_selection_match_primary_go() {
             ..Default::default()
         };
         assert_eq!(
-            hex::encode(config.encode_to_vec()),
+            crate::common::hex::encode(config.encode_to_vec()),
             row["wire"].as_str().unwrap(),
             "wire config {i}"
         );
@@ -45,7 +45,10 @@ fn firewall_json_wire_and_selection_match_primary_go() {
             .iter()
             .map(|r| Firewall::build(r, Some(&assets)).unwrap())
             .collect();
-        let replies: Vec<_> = engine.iter().map(|r| hex::encode(&r.reply)).collect();
+        let replies: Vec<_> = engine
+            .iter()
+            .map(|r| crate::common::hex::encode(&r.reply))
+            .collect();
         let expected_replies = row["replies"].as_array().cloned().unwrap_or_default();
         assert_eq!(
             serde_json::json!(replies),

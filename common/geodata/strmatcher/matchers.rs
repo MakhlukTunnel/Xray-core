@@ -621,7 +621,7 @@ pub fn to_domain(input: &str) -> crate::common::errors::Result<std::borrow::Cow<
             } else {
                 ascii.push_str("xn--");
                 ascii.push_str(
-                    &idna::punycode::encode_str(label)
+                    &crate::common::url::punycode_encode(label)
                         .ok_or_else(|| Error::Config("invalid international domain".into()))?,
                 );
             }

@@ -176,7 +176,8 @@ fn json_builders_match_independent_go_protobuf_fixtures() {
             if expected_error {
                 assert!(actual.is_err(), "{}", row["input"]);
             } else {
-                let wire = hex::decode(row["wire"].as_str().unwrap_or_default()).unwrap();
+                let wire =
+                    crate::common::hex::decode(row["wire"].as_str().unwrap_or_default()).unwrap();
                 assert_eq!(
                     actual.unwrap(),
                     config_pb::ServerConfig::decode(wire.as_slice()).unwrap(),
@@ -191,7 +192,8 @@ fn json_builders_match_independent_go_protobuf_fixtures() {
             if expected_error {
                 assert!(actual.is_err(), "{}", row["input"]);
             } else {
-                let wire = hex::decode(row["wire"].as_str().unwrap_or_default()).unwrap();
+                let wire =
+                    crate::common::hex::decode(row["wire"].as_str().unwrap_or_default()).unwrap();
                 assert_eq!(
                     actual.unwrap(),
                     config_pb::ClientConfig::decode(wire.as_slice()).unwrap(),

@@ -620,7 +620,7 @@ mod tests {
         let settings = proto.build_server().unwrap();
         assert_eq!(
             settings.private_key.unwrap().as_slice(),
-            hex::decode(KEY).unwrap().as_slice()
+            crate::common::hex::decode(KEY).unwrap().as_slice()
         );
         assert_eq!(settings.max_sessions, 8);
         assert_eq!(settings.max_streams, 16);

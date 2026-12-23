@@ -7,7 +7,7 @@ fn encode_formats_preserve_bytes_and_highest_compression_header() {
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("../../testing/interop/base64/fixture.json")).unwrap();
     for case in fixture["encodes"].as_array().unwrap() {
-        let data = hex::decode(case["input_hex"].as_str().unwrap()).unwrap();
+        let data = crate::common::hex::decode(case["input_hex"].as_str().unwrap()).unwrap();
         assert_eq!(encode(&data, false).unwrap(), case["plain"]);
         let compressed = encode(&data, true).unwrap();
         let compressed = STANDARD

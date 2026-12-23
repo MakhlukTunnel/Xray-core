@@ -485,7 +485,7 @@ impl SystemDialerTrait for DefaultSystemDialer {
             .await?;
             return Ok(Box::pin(PacketConnWrapper::new(socket, target_addr)));
         }
-        crate::app::pingora_bridge::PingoraCoreConnector::dial_tcp(target_addr).await
+        crate::app::bridge::TcpConnector::dial_tcp(target_addr).await
     }
     fn dest_ip_address(&self) -> Option<IpAddr> {
         None

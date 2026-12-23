@@ -402,12 +402,12 @@ fn reality_pb(
     let mut short_ids: Vec<Vec<u8>> = Vec::new();
     for id in &settings.short_ids {
         short_ids.push(
-            hex::decode(id)
+            crate::common::hex::decode(id)
                 .map_err(|e| Error::Config(format!("convert pb: invalid REALITY shortId: {e}")))?,
         );
     }
     let short_id = match &settings.short_id {
-        Some(id) if !id.is_empty() => hex::decode(id)
+        Some(id) if !id.is_empty() => crate::common::hex::decode(id)
             .map_err(|e| Error::Config(format!("convert pb: invalid REALITY shortId: {e}")))?,
         _ => Vec::new(),
     };

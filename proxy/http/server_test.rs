@@ -12,8 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 #[tokio::test]
 async fn http_connect_replays_body_buffered_with_request_headers() {
     use crate::{
-        app::pingora_bridge::PingoraHttpInbound, common::net::BoxStream,
-        features::inbound::InboundHandler,
+        app::bridge::HttpInbound, common::net::BoxStream, features::inbound::InboundHandler,
     };
 
     let (mut client, server) = tokio::io::duplex(8192);
@@ -26,7 +25,7 @@ async fn http_connect_replays_body_buffered_with_request_headers() {
     request.extend_from_slice(&payload);
     client.write_all(&request).await.unwrap();
 
-    let handler = PingoraHttpInbound::new("http-in");
+    let handler = HttpInbound::new("http-in");
     let result = handler
         .handle_connection(
             Box::pin(server) as BoxStream,
@@ -156,8 +155,8 @@ async fn http_basic_auth_returns_407_and_accepts_configured_credentials() {
 #[tokio::test]
 async fn http_basic_auth_records_authenticated_user_and_level() {
     use crate::{
-        app::pingora_bridge::PingoraHttpInbound, common::net::BoxStream,
-        features::inbound::InboundHandler, proxy::http::config::ServerConfig,
+        app::bridge::HttpInbound, common::net::BoxStream, features::inbound::InboundHandler,
+        proxy::http::config::ServerConfig,
     };
     use std::collections::HashMap;
 
@@ -168,7 +167,7 @@ async fn http_basic_auth_records_authenticated_user_and_level() {
         )
         .await
         .unwrap();
-    let handler = PingoraHttpInbound::with_settings(
+    let handler = HttpInbound::with_settings(
         "http-in",
         ServerConfig {
             accounts: HashMap::from([("alice".to_owned(), "secret".to_owned())]),
@@ -191,8 +190,8 @@ async fn http_basic_auth_records_authenticated_user_and_level() {
 #[tokio::test]
 async fn http_basic_auth_header_is_not_forwarded_to_origin() {
     use crate::{
-        app::pingora_bridge::PingoraHttpInbound, common::net::BoxStream,
-        features::inbound::InboundHandler, proxy::http::config::ServerConfig,
+        app::bridge::HttpInbound, common::net::BoxStream, features::inbound::InboundHandler,
+        proxy::http::config::ServerConfig,
     };
     use std::collections::HashMap;
 
@@ -204,7 +203,7 @@ async fn http_basic_auth_header_is_not_forwarded_to_origin() {
         .await
         .unwrap();
     client.shutdown().await.unwrap();
-    let handler = PingoraHttpInbound::with_settings(
+    let handler = HttpInbound::with_settings(
         "http-in",
         ServerConfig {
             accounts: HashMap::from([("alice".to_owned(), "secret".to_owned())]),
@@ -231,8 +230,8 @@ async fn http_basic_auth_header_is_not_forwarded_to_origin() {
 #[tokio::test]
 async fn http_allow_transparent_controls_origin_form_requests() {
     use crate::{
-        app::pingora_bridge::PingoraHttpInbound, common::net::BoxStream,
-        features::inbound::InboundHandler, proxy::http::config::ServerConfig,
+        app::bridge::HttpInbound, common::net::BoxStream, features::inbound::InboundHandler,
+        proxy::http::config::ServerConfig,
     };
 
     let (mut client, server) = tokio::io::duplex(4096);
@@ -240,7 +239,7 @@ async fn http_allow_transparent_controls_origin_form_requests() {
         .write_all(b"GET /private?q=1 HTTP/1.1\r\nHost: example.com\r\n\r\n")
         .await
         .unwrap();
-    let handler = PingoraHttpInbound::new("http-in");
+    let handler = HttpInbound::new("http-in");
     let rejected = handler
         .handle_connection(
             Box::pin(server) as BoxStream,
@@ -258,7 +257,7 @@ async fn http_allow_transparent_controls_origin_form_requests() {
         .await
         .unwrap();
     client.shutdown().await.unwrap();
-    let handler = PingoraHttpInbound::with_settings(
+    let handler = HttpInbound::with_settings(
         "http-in",
         ServerConfig {
             allow_transparent: true,
@@ -281,8 +280,7 @@ async fn http_allow_transparent_controls_origin_form_requests() {
 #[tokio::test]
 async fn http_absolute_form_routes_without_host_header_and_rewrites_origin_form() {
     use crate::{
-        app::pingora_bridge::PingoraHttpInbound, common::net::BoxStream,
-        features::inbound::InboundHandler,
+        app::bridge::HttpInbound, common::net::BoxStream, features::inbound::InboundHandler,
     };
 
     let (mut client, server) = tokio::io::duplex(4096);
@@ -291,7 +289,7 @@ async fn http_absolute_form_routes_without_host_header_and_rewrites_origin_form(
         .await
         .unwrap();
     client.shutdown().await.unwrap();
-    let handler = PingoraHttpInbound::new("http-in");
+    let handler = HttpInbound::new("http-in");
     let mut routed = handler
         .handle_connection(
             Box::pin(server) as BoxStream,

@@ -1149,7 +1149,7 @@ fn parse_client_uuids(clients: &[UserConfig]) -> Result<Vec<Uuid>> {
         .collect()
 }
 
-fn wrap_pingora_multi_outbound(
+fn wrap_pooled_multi_outbound(
     tag: &str,
     handlers: Vec<Arc<dyn OutboundHandler>>,
     labels: Vec<String>,
@@ -1157,17 +1157,16 @@ fn wrap_pingora_multi_outbound(
     if handlers.len() == 1 {
         return Ok(handlers.into_iter().next().unwrap());
     }
-    let lb =
-        Arc::new(crate::app::pingora_bridge::PingoraUpstreamBalancer::from_labels_ketama(labels)?);
-    Ok(Arc::new(
-        crate::app::pingora_bridge::PingoraPooledOutbound::new(
-            tag,
-            handlers,
-            Some(lb),
-            32,
-            std::time::Duration::from_secs(60),
-        ),
-    ))
+    let lb = Arc::new(crate::app::bridge::UpstreamBalancer::from_labels_ketama(
+        labels,
+    )?);
+    Ok(Arc::new(crate::app::bridge::PooledOutbound::new(
+        tag,
+        handlers,
+        Some(lb),
+        32,
+        std::time::Duration::from_secs(60),
+    )))
 }
 
 pub struct BuiltConfig {
@@ -1985,7 +1984,7 @@ impl Config {
                         hs.push(Arc::new(client.with_dialer_proxy(dialer_proxy.clone()))
                             as Arc<dyn OutboundHandler>);
                     }
-                    wrap_pingora_multi_outbound(&tag, hs, lbs)?
+                    wrap_pooled_multi_outbound(&tag, hs, lbs)?
                 }
                 "socks" | "socks5" => {
                     let settings: super::socks::SocksClientConfig = serde_json::from_value(
@@ -3361,7 +3360,7 @@ fn build_vless_outbound(
         }
         handlers.push(Arc::new(client) as Arc<dyn OutboundHandler>);
     }
-    wrap_pingora_multi_outbound(tag, handlers, lbs)
+    wrap_pooled_multi_outbound(tag, handlers, lbs)
 }
 
 fn build_stream_carrier(

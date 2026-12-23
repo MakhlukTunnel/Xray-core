@@ -3,12 +3,10 @@ pub mod inbound;
 pub mod outbound;
 pub mod pool;
 
-#[cfg(not(target_os = "android"))]
-pub use core_gateway::PingoraInboundApp;
-pub use core_gateway::{PingoraCoreConnector, spawn_pingora_inbound};
-pub use inbound::PingoraHttpInbound;
-pub use outbound::PingoraPooledOutbound;
-pub use pool::{PingoraStreamPool, PingoraUpstreamBalancer, pool_key};
+pub use core_gateway::{TcpConnector, spawn_inbound};
+pub use inbound::HttpInbound;
+pub use outbound::PooledOutbound;
+pub use pool::{StreamPool, UpstreamBalancer, pool_key};
 
 #[cfg(test)]
 mod tests {
@@ -20,8 +18,8 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     #[tokio::test]
-    async fn test_pingora_pool_put_and_get() {
-        let pool = PingoraStreamPool::new(16, Duration::from_secs(30));
+    async fn test_bridge_pool_put_and_get() {
+        let pool = StreamPool::new(16, Duration::from_secs(30));
         let (a, _b) = tokio::io::duplex(4096);
         let key = pool_key("worker-a3:443");
         pool.put(key, Box::pin(a));
@@ -33,7 +31,7 @@ mod tests {
             pool.get(key).is_none(),
             "Expected pool to be empty after get"
         );
-        let short_pool = PingoraStreamPool::new(4, Duration::from_millis(60));
+        let short_pool = StreamPool::new(4, Duration::from_millis(60));
         let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(1));
         let permit = sem.clone().acquire_owned().await.unwrap();
         let (c, _d) = tokio::io::duplex(1024);
@@ -42,7 +40,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(140)).await;
         assert!(
             short_pool.get(key).is_none(),
-            "Expired stream should be actively removed by pingora-pool::idle_timeout"
+            "Expired stream should be actively removed by idle timeout"
         );
         assert_eq!(
             sem.available_permits(),
@@ -50,17 +48,37 @@ mod tests {
             "Semaphore permit must be released automatically on idle expiration"
         );
     }
+
     #[tokio::test]
-    async fn test_pingora_load_balancer_round_robin() {
+    async fn test_bridge_pool_capacity_evicts_oldest_and_get_releases_permit() {
+        let pool = StreamPool::new(2, Duration::from_secs(30));
+        let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(1));
+        let permit = sem.clone().acquire_owned().await.unwrap();
+        let (a, _b) = tokio::io::duplex(64);
+        pool.put_with_permit(pool_key("a"), Box::pin(a), permit);
+        let (c, _d) = tokio::io::duplex(64);
+        pool.put(pool_key("b"), Box::pin(c));
+        let (e, _f) = tokio::io::duplex(64);
+        pool.put(pool_key("c"), Box::pin(e));
+        assert!(
+            pool.get(pool_key("a")).is_none(),
+            "oldest evicted at capacity"
+        );
+        assert_eq!(sem.available_permits(), 1, "eviction releases permit");
+        assert!(pool.get(pool_key("b")).is_some());
+        assert!(pool.get(pool_key("c")).is_some());
+    }
+    #[tokio::test]
+    async fn test_bridge_load_balancer_round_robin() {
         let addrs: Vec<SocketAddr> = vec![
             "127.0.0.1:10001".parse().unwrap(),
             "127.0.0.1:10002".parse().unwrap(),
         ];
-        let lb = PingoraUpstreamBalancer::from_addrs(&addrs).expect("LB init");
+        let lb = UpstreamBalancer::from_addrs(&addrs).expect("LB init");
         let b1 = lb.select().expect("first backend");
         let b2 = lb.select().expect("second backend");
-        assert_ne!(b1.addr, b2.addr, "RoundRobin should alternate backends");
-        let ketama = PingoraUpstreamBalancer::from_labels_ketama(vec![
+        assert_ne!(b1, b2, "RoundRobin should alternate backends");
+        let ketama = UpstreamBalancer::from_labels_ketama(vec![
             "worker-a1.dev:443".into(),
             "worker-a2.dev:443".into(),
             "worker-a3.dev:443".into(),
@@ -69,10 +87,20 @@ mod tests {
         let k1 = ketama.select_index_for_key(b"www.google.com").unwrap();
         let k2 = ketama.select_index_for_key(b"www.google.com").unwrap();
         assert_eq!(k1, k2, "Ketama consistent hashing should stick same domain");
+        let mut hits = [0usize; 3];
+        for i in 0..300 {
+            hits[ketama
+                .select_index_for_key(format!("host-{i}.example.com").as_bytes())
+                .unwrap()] += 1;
+        }
+        assert!(
+            hits.iter().all(|&n| n > 30),
+            "Ketama should spread keys across backends: {hits:?}"
+        );
     }
     #[tokio::test]
-    async fn test_pingora_http_inbound_connect_and_plain_http() {
-        let handler = PingoraHttpInbound::new("pg-http");
+    async fn test_bridge_http_inbound_connect_and_plain_http() {
+        let handler = HttpInbound::new("pg-http");
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let client_task = tokio::spawn(async move {
@@ -128,13 +156,10 @@ mod tests {
             res.stream.flush().await.unwrap();
             client_task.await.unwrap();
         }
-        println!(
-            "[BENCH] pingora-http x50 CONNECT roundtrips: {:?}",
-            start.elapsed()
-        );
+        println!("[BENCH] http x50 CONNECT roundtrips: {:?}", start.elapsed());
     }
     #[tokio::test]
-    async fn test_pingora_core_inbound_to_outbound_e2e() {
+    async fn test_bridge_core_inbound_to_outbound_e2e() {
         use crate::app::dispatcher::DefaultDispatcher;
         use crate::app::router::Router;
         use crate::features::outbound::OutboundHandler;
@@ -165,13 +190,13 @@ mod tests {
             )
             .with_default_outbound("direct"),
         );
-        let inbound_handler = Arc::new(PingoraHttpInbound::new("pg-core-in"));
-        let inbound_task = spawn_pingora_inbound(inbound_addr, inbound_handler, dispatcher)
-            .expect("Pingora-core inbound should spawn");
+        let inbound_handler = Arc::new(HttpInbound::new("pg-core-in"));
+        let inbound_task =
+            spawn_inbound(inbound_addr, inbound_handler, dispatcher).expect("inbound should spawn");
         tokio::time::sleep(Duration::from_millis(80)).await;
-        let mut client = PingoraCoreConnector::dial_tcp(inbound_addr)
+        let mut client = TcpConnector::dial_tcp(inbound_addr)
             .await
-            .expect("PingoraCoreConnector dial to inbound");
+            .expect("TcpConnector dial to inbound");
         let req = format!(
             "CONNECT {} HTTP/1.1\r\nHost: {}\r\n\r\n",
             echo_addr, echo_addr
@@ -180,11 +205,11 @@ mod tests {
         let mut hdr = [0u8; 128];
         let hn = client.read(&mut hdr).await.unwrap();
         assert!(String::from_utf8_lossy(&hdr[..hn]).contains("200"));
-        client.write_all(b"hello-pingora-core").await.unwrap();
+        client.write_all(b"hello-bridge-core").await.unwrap();
         client.flush().await.unwrap();
         let mut reply = [0u8; 64];
         let rn = client.read(&mut reply).await.unwrap();
-        assert_eq!(&reply[..rn], b"hello-pingora-core");
+        assert_eq!(&reply[..rn], b"hello-bridge-core");
         inbound_task.abort();
         echo_task.await.unwrap();
     }

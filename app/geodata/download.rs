@@ -376,8 +376,8 @@ impl IdleReader {
 }
 
 fn resolve_redirect(base: &str, location: &str) -> Result<String> {
-    let base =
-        url::Url::parse(base).map_err(|err| Error::Message(format!("parse \"{base}\": {err}")))?;
+    let base = crate::common::url::Url::parse(base)
+        .map_err(|err| Error::Message(format!("parse \"{base}\": {err}")))?;
     base.join(location)
         .map(|joined| joined.to_string())
         .map_err(|err| Error::Message(format!("parse \"{location}\": {err}")))
@@ -567,7 +567,7 @@ impl H2Client {
 #[async_trait::async_trait]
 impl HttpClient for H2Client {
     async fn get(&self, raw_url: &str) -> Result<HttpResponse> {
-        let parsed = url::Url::parse(raw_url)
+        let parsed = crate::common::url::Url::parse(raw_url)
             .map_err(|err| Error::Message(format!("parse \"{raw_url}\": {err}")))?;
         if parsed.scheme() != "https" {
             return Err(Error::Message(format!(

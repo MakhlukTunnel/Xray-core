@@ -1,3 +1,4 @@
+pub mod bridge;
 pub mod commander;
 pub mod dispatcher;
 pub mod dns;
@@ -5,7 +6,6 @@ pub mod geodata;
 pub mod log;
 pub mod metrics;
 pub mod observatory;
-pub mod pingora_bridge;
 pub mod policy;
 pub mod proxyman;
 pub mod reverse;

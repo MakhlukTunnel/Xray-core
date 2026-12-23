@@ -11,11 +11,11 @@ use crate::features::policy::PolicyManager;
 use crate::features::routing::{Dispatcher, DispatcherFeature, RouterFeature};
 use crate::features::stats::StatsManagerTrait;
 use async_trait::async_trait;
-use pingora_timeout::timeout;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
+use tokio::time::timeout;
 
 #[derive(Clone)]
 pub struct DefaultDispatcher {

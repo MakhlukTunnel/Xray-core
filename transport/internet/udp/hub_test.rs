@@ -112,7 +112,7 @@ async fn observe(address: &str, scenario: &str, capacity: usize) -> serde_json::
                     .unwrap();
                 packets.push(json!({
                     "size":p.payload.len(),
-                    "sha256":hex::encode(Sha256::digest(p.payload.as_slice())),
+                    "sha256":crate::common::hex::encode(Sha256::digest(p.payload.as_slice())),
                     "source":p.source.to_socket_addr()==Some(sender.local_addr().unwrap()),
                     "target":p.target.to_socket_addr()==Some(local),
                 }));

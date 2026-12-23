@@ -60,8 +60,8 @@ mod tests {
     fn test_reality_client_server_full_auth_flow() {
         let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
         let server_pub = PublicKey::from(&server_secret);
-        let server_pub_hex = hex::encode(server_pub.as_bytes());
-        let server_priv_hex = hex::encode(server_secret.to_bytes());
+        let server_pub_hex = crate::common::hex::encode(server_pub.as_bytes());
+        let server_priv_hex = crate::common::hex::encode(server_secret.to_bytes());
 
         let short_id = "0102030405060708";
         let config = RealityConfig {
@@ -110,7 +110,7 @@ mod tests {
 
         let client = RealityClient::new(
             "www.apple.com",
-            &hex::encode(server_pub.as_bytes()),
+            &crate::common::hex::encode(server_pub.as_bytes()),
             "0102030405060708",
         )
         .unwrap();
@@ -124,7 +124,7 @@ mod tests {
             .unwrap();
 
         let server = RealityServer::new(&RealityConfig {
-            private_key: Some(hex::encode(server_secret.to_bytes())),
+            private_key: Some(crate::common::hex::encode(server_secret.to_bytes())),
             short_ids: vec!["0102030405060708".into()],
             ..Default::default()
         })
@@ -153,7 +153,7 @@ mod tests {
         let server_pub = PublicKey::from(&server_secret);
         let server = Arc::new(
             RealityServer::new(&RealityConfig {
-                private_key: Some(hex::encode(server_secret.to_bytes())),
+                private_key: Some(crate::common::hex::encode(server_secret.to_bytes())),
                 server_names: vec!["www.example.com".into()],
                 short_ids: vec!["0102030405060708".into()],
                 ..Default::default()
@@ -176,7 +176,7 @@ mod tests {
         });
         let client = RealityClient::new(
             "www.example.com",
-            &hex::encode(server_pub.as_bytes()),
+            &crate::common::hex::encode(server_pub.as_bytes()),
             "0102030405060708",
         )
         .unwrap();
@@ -226,7 +226,7 @@ mod tests {
             let server_pub = PublicKey::from(&server_secret);
             let server = Arc::new(
                 RealityServer::new(&RealityConfig {
-                    private_key: Some(hex::encode(server_secret.to_bytes())),
+                    private_key: Some(crate::common::hex::encode(server_secret.to_bytes())),
                     server_names: vec!["www.example.com".into()],
                     short_ids: vec!["0102030405060708".into()],
                     mldsa65_seed: Some(seed.clone()),
@@ -248,7 +248,7 @@ mod tests {
             });
             let client = RealityClient::new(
                 "www.example.com",
-                &hex::encode(server_pub.as_bytes()),
+                &crate::common::hex::encode(server_pub.as_bytes()),
                 "0102030405060708",
             )
             .unwrap()
@@ -291,9 +291,19 @@ mod tests {
             })
             .is_err()
         );
-        let client = RealityClient::new("www.example.com", &hex::encode([7u8; 32]), "").unwrap();
+        let client = RealityClient::new(
+            "www.example.com",
+            &crate::common::hex::encode([7u8; 32]),
+            "",
+        )
+        .unwrap();
         assert!(client.with_mldsa65_verify(Some("AAEC")).is_err());
-        let client = RealityClient::new("www.example.com", &hex::encode([7u8; 32]), "").unwrap();
+        let client = RealityClient::new(
+            "www.example.com",
+            &crate::common::hex::encode([7u8; 32]),
+            "",
+        )
+        .unwrap();
         assert!(client.with_mldsa65_verify(Some(&verify)).is_ok());
     }
 
@@ -503,7 +513,7 @@ mod tests {
         let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
         let server_pub = PublicKey::from(&server_secret);
         let mut server = RealityServer::new(&RealityConfig {
-            private_key: Some(hex::encode(server_secret.to_bytes())),
+            private_key: Some(crate::common::hex::encode(server_secret.to_bytes())),
             server_names: vec!["www.example.com".into()],
             short_ids: vec!["0102030405060708".into()],
             mldsa65_seed: Some(seed),
@@ -567,7 +577,7 @@ mod tests {
         });
         let client = RealityClient::new(
             "www.example.com",
-            &hex::encode(server_pub.as_bytes()),
+            &crate::common::hex::encode(server_pub.as_bytes()),
             "0102030405060708",
         )
         .unwrap()
@@ -587,9 +597,10 @@ mod tests {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         let wire = captured.lock().unwrap().clone();
         // HelloRetryRequest magic must be on the wire.
-        let hrr_magic =
-            hex::decode("cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c")
-                .unwrap();
+        let hrr_magic = crate::common::hex::decode(
+            "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c",
+        )
+        .unwrap();
         assert!(
             wire.windows(32).any(|w| w == hrr_magic.as_slice()),
             "server must send HelloRetryRequest"
@@ -649,8 +660,8 @@ mod tests {
                 rcgen::CertificateParams::new(vec!["www.example.com".to_string()]).unwrap();
             let cert = params.self_signed(&key_a).unwrap();
             let mut cert_der = cert.der().to_vec();
-            use hkdf::hmac::{Hmac, Mac};
-            let mut mac = <Hmac<sha2::Sha512> as Mac>::new_from_slice(&auth_key).unwrap();
+            use hkdf::hmac::{Hmac, KeyInit, Mac};
+            let mut mac = <Hmac<sha2::Sha512> as KeyInit>::new_from_slice(&auth_key).unwrap();
             mac.update(key_a.public_key_raw());
             let signature = mac.finalize().into_bytes();
             let len = cert_der.len();
@@ -674,7 +685,7 @@ mod tests {
         });
         let client = RealityClient::new(
             "www.example.com",
-            &hex::encode(server_pub.as_bytes()),
+            &crate::common::hex::encode(server_pub.as_bytes()),
             "0102030405060708",
         )
         .unwrap();

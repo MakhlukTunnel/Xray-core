@@ -62,7 +62,7 @@ async fn official_go_handler_api_adds_ssh_shadowsocks_trojan_over_slowdns() {
             let api=instance.start_handler_api("127.0.0.1:0".parse().unwrap()).await.unwrap();
             let reserved=std::net::UdpSocket::bind("127.0.0.1:0").unwrap();let address=reserved.local_addr().unwrap();drop(reserved);
             let mut child=tokio::process::Command::new(&binary).arg(api.local_addr().to_string()).arg(&descriptor)
-                .arg(address.port().to_string()).arg(hex::encode(private)).arg(hex::encode(public.as_bytes()))
+                .arg(address.port().to_string()).arg(crate::common::hex::encode(private)).arg(crate::common::hex::encode(public.as_bytes()))
                 .arg(protocol).arg(&keyfile).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
                 .kill_on_drop(true).spawn().unwrap();
             let mut stdout=BufReader::new(child.stdout.take().unwrap());let mut line=String::new();

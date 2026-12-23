@@ -128,7 +128,7 @@ pub fn http_unix_to_canonical(target: &str) -> String {
 pub fn fetch_http_content(target: &str) -> Result<Vec<u8>> {
     let (http_url, socket_path) = split_http_unix_url(target);
     // Go parses the URL before dialing anything.
-    let mut url = url::Url::parse(&http_url)
+    let mut url = crate::common::url::Url::parse(&http_url)
         .map_err(|e| Error::Message(format!("invalid URL: {target} > {e}")))?;
     let deadline = Instant::now() + Duration::from_secs(30);
     for redirect in 0..=10 {
@@ -186,7 +186,11 @@ fn remaining(deadline: Instant) -> std::io::Result<Duration> {
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::TimedOut, "client timeout exceeded"))
 }
 
-fn fetch_once(url: &url::Url, socket_path: &str, deadline: Instant) -> std::io::Result<Response> {
+fn fetch_once(
+    url: &crate::common::url::Url,
+    socket_path: &str,
+    deadline: Instant,
+) -> std::io::Result<Response> {
     let mut stream: Box<dyn ReadWrite> = if !socket_path.is_empty() {
         Box::new(connect_unix(&resolve_socket_path(socket_path), deadline)?)
     } else {

@@ -24,7 +24,7 @@ mod tests {
         assert!(server.validate_server_name("www.apple.com"));
         assert!(!server.validate_server_name("www.google.com"));
 
-        let short_id_bytes = hex::decode("0123456789abcdef").unwrap();
+        let short_id_bytes = crate::common::hex::decode("0123456789abcdef").unwrap();
         assert!(server.validate_short_id(&short_id_bytes));
         assert!(!server.validate_short_id(&[0u8; 8]));
 

@@ -6,7 +6,6 @@ use aes_gcm::{
 };
 use chacha20poly1305::{
     ChaCha20Poly1305, Key as ChaChaKey, Nonce as ChaChaNonce, XChaCha20Poly1305, XNonce,
-    aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit},
 };
 use hkdf::Hkdf;
 use md5::{Digest, Md5};
@@ -109,10 +108,16 @@ impl Account {
         let encrypted = match self.cipher {
             CipherType::Aes128Gcm => Aes128Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
-                .encrypt(AesNonce::from_slice(&nonce[..12]), plain),
+                .encrypt(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    plain,
+                ),
             CipherType::Aes256Gcm => Aes256Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
-                .encrypt(AesNonce::from_slice(&nonce[..12]), plain),
+                .encrypt(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    plain,
+                ),
             CipherType::ChaCha20Poly1305 => {
                 ChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
                     .encrypt(
@@ -136,10 +141,16 @@ impl Account {
         let decrypted = match self.cipher {
             CipherType::Aes128Gcm => Aes128Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
-                .decrypt(AesNonce::from_slice(&nonce[..12]), cipher),
+                .decrypt(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    cipher,
+                ),
             CipherType::Aes256Gcm => Aes256Gcm::new_from_slice(key)
                 .map_err(crypto_error)?
-                .decrypt(AesNonce::from_slice(&nonce[..12]), cipher),
+                .decrypt(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    cipher,
+                ),
             CipherType::ChaCha20Poly1305 => {
                 ChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
                     .decrypt(

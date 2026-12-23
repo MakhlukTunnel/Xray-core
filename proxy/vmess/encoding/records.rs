@@ -1,10 +1,7 @@
 //! VMess body records (Xray's chunk masking, global padding and AEAD).
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes128Gcm, Nonce};
-use chacha20poly1305::{
-    ChaCha20Poly1305, Nonce as ChaChaNonce,
-    aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit},
-};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
 use rand::RngCore;
 use sha3::digest::{ExtendableOutput, Update, XofReader};
 use sha3::{Shake128, Shake128Reader};
@@ -47,10 +44,10 @@ impl AeadCipher {
         }
     }
     fn seal(&self, nonce: &[u8; 12], plain: &[u8]) -> std::io::Result<Vec<u8>> {
-        let n = Nonce::from_slice(nonce);
+        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
         match self {
             Self::Aes(c) => c
-                .encrypt(n, plain)
+                .encrypt(&n, plain)
                 .map_err(|_| invalid("VMess body encryption failed")),
             Self::ChaCha(c) => c
                 .encrypt(
@@ -61,10 +58,10 @@ impl AeadCipher {
         }
     }
     fn open(&self, nonce: &[u8; 12], cipher: &[u8]) -> std::io::Result<Vec<u8>> {
-        let n = Nonce::from_slice(nonce);
+        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
         match self {
             Self::Aes(c) => c
-                .decrypt(n, cipher)
+                .decrypt(&n, cipher)
                 .map_err(|_| invalid("VMess body authentication failed")),
             Self::ChaCha(c) => c
                 .decrypt(

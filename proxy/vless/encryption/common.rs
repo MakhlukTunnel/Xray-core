@@ -4,10 +4,7 @@ use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce as AesNonce};
-use chacha20poly1305::{
-    ChaCha20Poly1305, Nonce as ChaChaNonce,
-    aead::{Aead as ChaChaAead, KeyInit as ChaChaKeyInit, Payload as ChaChaPayload},
-};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce, aead::Payload as ChaChaPayload};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -125,7 +122,10 @@ impl AeadConn {
         };
         match &self.cipher {
             Cipher::Aes(c) => c
-                .encrypt(AesNonce::from_slice(&nonce), payload)
+                .encrypt(
+                    &AesNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    payload,
+                )
                 .expect("AEAD seal cannot fail for in-memory buffers"),
             Cipher::ChaCha(c) => c
                 .encrypt(
@@ -152,7 +152,10 @@ impl AeadConn {
             aad,
         };
         let result = match &self.cipher {
-            Cipher::Aes(c) => c.decrypt(AesNonce::from_slice(&nonce), payload),
+            Cipher::Aes(c) => c.decrypt(
+                &AesNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                payload,
+            ),
             Cipher::ChaCha(c) => c
                 .decrypt(
                     &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),

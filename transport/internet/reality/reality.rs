@@ -18,7 +18,8 @@ use x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};
 pub fn decode_reality_key32(raw: &str) -> Result<[u8; 32]> {
     let t = raw.trim();
     let bytes = if t.len() == 64 && t.chars().all(|c| c.is_ascii_hexdigit()) {
-        hex::decode(t).map_err(|e| Error::Config(format!("Invalid REALITY hex key: {}", e)))?
+        crate::common::hex::decode(t)
+            .map_err(|e| Error::Config(format!("Invalid REALITY hex key: {}", e)))?
     } else {
         base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(t.trim_end_matches('='))
@@ -63,7 +64,7 @@ pub fn seal_session_id(
         .map_err(|e| Error::Protocol(format!("Invalid AES-GCM key: {:?}", e)))?;
     let ct = cipher
         .encrypt(
-            Nonce::from_slice(nonce_12),
+            &Nonce::try_from(nonce_12).expect("12-byte nonce"),
             Payload {
                 msg: &pt,
                 aad: client_hello_raw,
@@ -84,7 +85,7 @@ pub fn open_session_id(
         .map_err(|e| Error::Protocol(format!("Invalid AES-GCM key: {:?}", e)))?;
     let pt = cipher
         .decrypt(
-            Nonce::from_slice(nonce_12),
+            &Nonce::try_from(nonce_12).expect("12-byte nonce"),
             Payload {
                 msg: sealed_session_id,
                 aad: client_hello_raw,
@@ -1136,7 +1137,7 @@ impl RealityServer {
         let short_ids = config
             .short_ids
             .iter()
-            .filter_map(|s| hex::decode(s).ok())
+            .filter_map(|s| crate::common::hex::decode(s).ok())
             .collect();
         let private_key = config
             .private_key
@@ -2045,7 +2046,7 @@ impl RealityClient {
     pub fn new(server_name: &str, public_key_str: &str, short_id_hex: &str) -> Result<Self> {
         let arr = decode_reality_key32(public_key_str)?;
         let public_key = PublicKey::from(arr);
-        let short_id = hex::decode(short_id_hex).unwrap_or_default();
+        let short_id = crate::common::hex::decode(short_id_hex).unwrap_or_default();
         Ok(Self {
             public_key,
             short_id,

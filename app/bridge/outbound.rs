@@ -1,4 +1,4 @@
-use super::pool::{PingoraStreamPool, PingoraUpstreamBalancer, pool_key};
+use super::pool::{StreamPool, UpstreamBalancer, pool_key};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use crate::common::protocol::SessionContext;
@@ -8,29 +8,29 @@ use async_trait::async_trait;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub struct PingoraPooledOutbound {
+pub struct PooledOutbound {
     tag: String,
-    pool: Arc<PingoraStreamPool>,
+    pool: Arc<StreamPool>,
     upstreams: Vec<Arc<dyn OutboundHandler>>,
-    balancer: Option<Arc<PingoraUpstreamBalancer>>,
+    balancer: Option<Arc<UpstreamBalancer>>,
 }
 
-impl PingoraPooledOutbound {
+impl PooledOutbound {
     pub fn new(
         tag: impl Into<String>,
         upstreams: Vec<Arc<dyn OutboundHandler>>,
-        balancer: Option<Arc<PingoraUpstreamBalancer>>,
+        balancer: Option<Arc<UpstreamBalancer>>,
         pool_capacity: usize,
         idle_timeout: Duration,
     ) -> Self {
         Self {
             tag: tag.into(),
-            pool: Arc::new(PingoraStreamPool::new(pool_capacity, idle_timeout)),
+            pool: Arc::new(StreamPool::new(pool_capacity, idle_timeout)),
             upstreams,
             balancer,
         }
     }
-    pub fn pool(&self) -> &Arc<PingoraStreamPool> {
+    pub fn pool(&self) -> &Arc<StreamPool> {
         &self.pool
     }
     fn pick_upstream_index(&self, key: &[u8]) -> usize {
@@ -48,7 +48,7 @@ impl PingoraPooledOutbound {
 }
 
 #[async_trait]
-impl OutboundHandler for PingoraPooledOutbound {
+impl OutboundHandler for PooledOutbound {
     fn attach_outbound_manager(
         &self,
         manager: std::sync::Weak<dyn crate::features::outbound::OutboundManager>,
@@ -128,7 +128,7 @@ impl OutboundHandler for PingoraPooledOutbound {
     }
 }
 
-impl PingoraPooledOutbound {
+impl PooledOutbound {
     async fn open_stream(
         &self,
         session: &SessionContext,
@@ -143,7 +143,7 @@ impl PingoraPooledOutbound {
         }
         if self.upstreams.is_empty() {
             return Err(Error::NotFound(format!(
-                "PingoraPooledOutbound '{}' has no upstreams",
+                "PooledOutbound '{}' has no upstreams",
                 self.tag
             )));
         }

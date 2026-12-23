@@ -84,7 +84,7 @@ async fn user_rpc_matches_actual_go_service_responses_and_rejections() {
     ))
     .unwrap();
     for (index, row) in rows.into_iter().enumerate() {
-        let bytes = hex::decode(row["request"].as_str().unwrap()).unwrap();
+        let bytes = crate::common::hex::decode(row["request"].as_str().unwrap()).unwrap();
         let result = match row["method"].as_str().unwrap() {
             "AlterInbound" => service
                 .alter_inbound_rpc(AlterInboundRequest::decode(bytes.as_slice()).unwrap())
@@ -104,7 +104,7 @@ async fn user_rpc_matches_actual_go_service_responses_and_rejections() {
         };
         if row["error"].as_str().unwrap().is_empty() {
             assert_eq!(
-                hex::encode(result.unwrap()),
+                crate::common::hex::encode(result.unwrap()),
                 row["response"].as_str().unwrap(),
                 "case {index}"
             );

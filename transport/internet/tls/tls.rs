@@ -717,8 +717,8 @@ impl rustls::KeyLog for MasterKeyLog {
                 file,
                 "{} {} {}",
                 label,
-                hex::encode(client_random),
-                hex::encode(secret)
+                crate::common::hex::encode(client_random),
+                crate::common::hex::encode(secret)
             );
         }
     }

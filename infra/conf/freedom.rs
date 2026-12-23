@@ -324,7 +324,8 @@ fn parse_noise(
         }
         "str" => built.packet = packet.as_bytes().to_vec(),
         "hex" => {
-            built.packet = hex::decode(packet).map_err(|_| firewall_error("Invalid hex string"))?;
+            built.packet = crate::common::hex::decode(packet)
+                .map_err(|_| firewall_error("Invalid hex string"))?;
         }
         "base64" => {
             let normalized = packet.replace('+', "-").replace('/', "_").replace('=', "");

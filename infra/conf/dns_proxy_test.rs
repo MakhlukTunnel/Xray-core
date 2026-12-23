@@ -29,7 +29,7 @@ fn config_builder_matches_actual_go_protobuf_fixtures() {
             .and_then(|config| config.build().map_err(|error| error.to_string()));
         if row["error"].as_str().unwrap().is_empty() {
             assert_eq!(
-                hex::encode(
+                crate::common::hex::encode(
                     result
                         .unwrap_or_else(|error| panic!("case {index}: {}: {error}", row["input"]))
                         .encode_to_vec()

@@ -151,8 +151,8 @@ pub(super) fn destination(address: &str) -> Result<(String, u16)> {
     } else {
         address.to_owned()
     };
-    let url =
-        url::Url::parse(&normalized).map_err(|e| Error::Config(format!("invalid DoQ URL: {e}")))?;
+    let url = crate::common::url::Url::parse(&normalized)
+        .map_err(|e| Error::Config(format!("invalid DoQ URL: {e}")))?;
     let host = if empty {
         ""
     } else {

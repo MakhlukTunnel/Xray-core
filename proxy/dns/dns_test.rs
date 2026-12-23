@@ -5,11 +5,8 @@ mod tests {
     use crate::common::net::{Address, Destination, Network};
     use crate::common::protocol::SessionContext;
     use crate::features::outbound::OutboundHandler;
-    use hickory_proto::op::{Message, MessageType, OpCode, Query, ResponseCode};
-    use hickory_proto::rr::{Name, RData, RecordType};
     use std::collections::HashMap;
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-    use std::str::FromStr;
     use std::sync::Arc;
 
     #[test]
@@ -18,12 +15,72 @@ mod tests {
         assert_eq!(h.tag, "dns-out");
     }
 
-    fn build_query(id: u16, domain: &str, rtype: RecordType) -> Vec<u8> {
-        let mut msg = Message::new(id, MessageType::Query, OpCode::Query);
-        msg.metadata.recursion_desired = true;
-        msg.queries
-            .push(Query::query(Name::from_str(domain).unwrap(), rtype));
-        msg.to_vec().unwrap()
+    fn build_query(id: u16, domain: &str, rtype: u16) -> Vec<u8> {
+        crate::app::dns::dnscommon::build_query(domain, rtype, id, None, 0).unwrap()
+    }
+    // Minimal DNS wire helper (own codec, no external resolver crate).
+    #[allow(dead_code)]
+    pub(super) struct Answer {
+        pub ttl: u32,
+        pub rtype: u16,
+    }
+    #[allow(dead_code)]
+    pub(super) struct Message {
+        pub id: u16,
+        pub response_code: u16,
+        pub answers: Vec<Answer>,
+        pub additionals: Vec<Answer>,
+    }
+    impl Message {
+        pub(super) fn from_vec(wire: &[u8]) -> std::result::Result<Self, ()> {
+            if wire.len() < 12 {
+                return Err(());
+            }
+            let read16 = |p: usize| u16::from_be_bytes([wire[p], wire[p + 1]]);
+            let mut cursor = 12;
+            let skip_name = |wire: &[u8], mut cursor: usize| -> std::result::Result<usize, ()> {
+                loop {
+                    let len = *wire.get(cursor).ok_or(())? as usize;
+                    cursor += 1;
+                    if len == 0 {
+                        return Ok(cursor);
+                    }
+                    if len & 0xc0 == 0xc0 {
+                        return Ok(cursor + 1);
+                    }
+                    cursor += len;
+                }
+            };
+            for _ in 0..read16(4) {
+                cursor = skip_name(wire, cursor)? + 4;
+            }
+            let mut sections = Vec::new();
+            for count in [read16(6), read16(8), read16(10)] {
+                let mut records = Vec::new();
+                for _ in 0..count {
+                    cursor = skip_name(wire, cursor)?;
+                    if cursor + 10 > wire.len() {
+                        return Err(());
+                    }
+                    let rtype = read16(cursor);
+                    let ttl = u32::from_be_bytes(wire[cursor + 4..cursor + 8].try_into().unwrap());
+                    let len = usize::from(read16(cursor + 8));
+                    cursor += 10 + len;
+                    records.push(Answer { ttl, rtype });
+                }
+                sections.push(records);
+            }
+            let mut sections = sections.into_iter();
+            Ok(Self {
+                id: read16(0),
+                response_code: u16::from(wire[3] & 15),
+                answers: sections.next().unwrap(),
+                additionals: {
+                    sections.next();
+                    sections.next().unwrap()
+                },
+            })
+        }
     }
 
     #[tokio::test]
@@ -49,28 +106,28 @@ mod tests {
             .await
             .unwrap();
 
-        let q_a = build_query(0x1111, "example.test.", RecordType::A);
+        let q_a = build_query(0x1111, "example.test.", 1);
         connection.send(&q_a).await.unwrap();
         let resp_a = Message::from_vec(&connection.recv().await.unwrap()).unwrap();
-        assert_eq!(resp_a.metadata.id, 0x1111);
-        assert_eq!(resp_a.metadata.response_code, ResponseCode::NoError);
+        assert_eq!(resp_a.id, 0x1111);
+        assert_eq!(resp_a.response_code, 0);
         assert_eq!(resp_a.additionals.len(), 0);
         assert_eq!(resp_a.answers.len(), 1);
-        assert!(matches!(resp_a.answers[0].data, RData::A(_)));
+        assert_eq!(resp_a.answers[0].rtype, 1);
 
-        let q_aaaa = build_query(0x2222, "example.test.", RecordType::AAAA);
+        let q_aaaa = build_query(0x2222, "example.test.", 28);
         connection.send(&q_aaaa).await.unwrap();
         let resp_aaaa = Message::from_vec(&connection.recv().await.unwrap()).unwrap();
-        assert_eq!(resp_aaaa.metadata.id, 0x2222);
-        assert_eq!(resp_aaaa.metadata.response_code, ResponseCode::NoError);
+        assert_eq!(resp_aaaa.id, 0x2222);
+        assert_eq!(resp_aaaa.response_code, 0);
         assert_eq!(resp_aaaa.answers.len(), 1);
-        assert!(matches!(resp_aaaa.answers[0].data, RData::AAAA(_)));
+        assert_eq!(resp_aaaa.answers[0].rtype, 28);
 
-        let q_https = build_query(0x3333, "example.test.", RecordType::HTTPS);
+        let q_https = build_query(0x3333, "example.test.", 65);
         connection.send(&q_https).await.unwrap();
         let resp_https = Message::from_vec(&connection.recv().await.unwrap()).unwrap();
-        assert_eq!(resp_https.metadata.id, 0x3333);
-        assert_eq!(resp_https.metadata.response_code, ResponseCode::NoError);
+        assert_eq!(resp_https.id, 0x3333);
+        assert_eq!(resp_https.response_code, 0);
         assert_eq!(resp_https.answers.len(), 0);
 
         connection.close();
@@ -109,7 +166,7 @@ mod differential {
     #[test]
     fn first_question_parser_matches_actual_go_parser() {
         for row in fixtures()["queries"].as_array().unwrap() {
-            let wire = hex::decode(row["wire"].as_str().unwrap()).unwrap();
+            let wire = crate::common::hex::decode(row["wire"].as_str().unwrap()).unwrap();
             let query = parse_query(&wire);
             assert_eq!(query.is_some(), row["ok"].as_bool().unwrap(), "{row}");
             if let Some(query) = query {
@@ -126,7 +183,9 @@ mod differential {
     #[test]
     fn response_wire_matches_290_actual_go_handle_ip_query_cases() {
         for row in fixtures()["responses"].as_array().unwrap() {
-            let query = parse_query(&hex::decode(row["query"].as_str().unwrap()).unwrap()).unwrap();
+            let query =
+                parse_query(&crate::common::hex::decode(row["query"].as_str().unwrap()).unwrap())
+                    .unwrap();
             let ips: Vec<_> = row["ips"]
                 .as_array()
                 .unwrap()
@@ -145,17 +204,23 @@ mod differential {
                 Reply::Message(wire) => (wire, false),
                 Reply::Close => (vec![], true),
             };
-            assert_eq!(hex::encode(wire), row["wire"].as_str().unwrap(), "{row}");
+            assert_eq!(
+                crate::common::hex::encode(wire),
+                row["wire"].as_str().unwrap(),
+                "{row}"
+            );
             assert_eq!(closed, row["closed"].as_bool().unwrap(), "{row}");
         }
     }
     #[test]
     fn rejected_response_matches_60_actual_go_cases() {
         for row in fixtures()["rejects"].as_array().unwrap() {
-            let query = parse_query(&hex::decode(row["query"].as_str().unwrap()).unwrap()).unwrap();
+            let query =
+                parse_query(&crate::common::hex::decode(row["query"].as_str().unwrap()).unwrap())
+                    .unwrap();
             let result = reject_response(&query, row["rcode"].as_u64().unwrap() as u16);
             let (wire, error) = match result {
-                Ok(wire) => (hex::encode(wire), String::new()),
+                Ok(wire) => (crate::common::hex::encode(wire), String::new()),
                 Err(error) => (String::new(), error.to_string()),
             };
             assert_eq!(wire, row["wire"].as_str().unwrap(), "{row}");
@@ -165,7 +230,7 @@ mod differential {
     #[tokio::test]
     async fn tcp_frames_match_actual_go_reader_and_writer() {
         for row in fixtures()["frames"].as_array().unwrap() {
-            let wire = hex::decode(row["wire"].as_str().unwrap()).unwrap();
+            let wire = crate::common::hex::decode(row["wire"].as_str().unwrap()).unwrap();
             let mut source = wire.as_slice();
             let mut sizes = Vec::new();
             let error = loop {
@@ -187,6 +252,9 @@ mod differential {
                 .await
                 .unwrap();
         }
-        assert_eq!(hex::encode(writer), fixtures()["writer"].as_str().unwrap());
+        assert_eq!(
+            crate::common::hex::encode(writer),
+            fixtures()["writer"].as_str().unwrap()
+        );
     }
 }

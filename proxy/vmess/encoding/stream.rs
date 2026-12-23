@@ -43,7 +43,7 @@ async fn write_response_header<W: AsyncWrite + Unpin>(
     );
     let length = cipher_len
         .encrypt(
-            Nonce::from_slice(&nonce_len),
+            &Nonce::try_from(nonce_len.as_slice()).expect("12-byte nonce"),
             (plain.len() as u16).to_be_bytes().as_slice(),
         )
         .map_err(|_| {
@@ -55,7 +55,10 @@ async fn write_response_header<W: AsyncWrite + Unpin>(
     let (cipher_payload, nonce_payload) =
         header_aead(&key, &iv, b"AEAD Resp Header Key", b"AEAD Resp Header IV");
     let payload = cipher_payload
-        .encrypt(Nonce::from_slice(&nonce_payload), &plain[..])
+        .encrypt(
+            &Nonce::try_from(nonce_payload.as_slice()).expect("12-byte nonce"),
+            &plain[..],
+        )
         .map_err(|_| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -80,7 +83,10 @@ async fn read_response_header<R: AsyncRead + Unpin>(
         b"AEAD Resp Header Len IV",
     );
     let plain_len = cipher_len
-        .decrypt(Nonce::from_slice(&nonce_len), &length[..])
+        .decrypt(
+            &Nonce::try_from(nonce_len.as_slice()).expect("12-byte nonce"),
+            &length[..],
+        )
         .map_err(|_| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -103,7 +109,10 @@ async fn read_response_header<R: AsyncRead + Unpin>(
     reader.read_exact(&mut encrypted).await?;
     let (cipher, nonce) = header_aead(&key, &iv, b"AEAD Resp Header Key", b"AEAD Resp Header IV");
     let plain = cipher
-        .decrypt(Nonce::from_slice(&nonce), &encrypted[..])
+        .decrypt(
+            &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+            &encrypted[..],
+        )
         .map_err(|_| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidData,

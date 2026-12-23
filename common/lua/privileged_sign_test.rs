@@ -17,14 +17,17 @@ const HEADER: &str = "-- @xray:privileged-signature=";
 const BODY: &str = "-- Ordinary comments participate in the signed digest.\nvalue = 1\n\nfunction HasPrivilegedLibraries()\n    return io ~= nil and os ~= nil and debug ~= nil and channel ~= nil\nend";
 
 fn seed() -> String {
-    URL_SAFE_NO_PAD.encode(hex::decode(SEED_HEX).unwrap())
+    URL_SAFE_NO_PAD.encode(crate::common::hex::decode(SEED_HEX).unwrap())
 }
 
 fn signature_for(body: &str) -> String {
     // Independently recompute with ed25519-dalek over the trimmed digest,
     // mirroring the upstream test helper.
     use ed25519_dalek::{Signer, SigningKey};
-    let seed_bytes: [u8; 32] = hex::decode(SEED_HEX).unwrap().try_into().unwrap();
+    let seed_bytes: [u8; 32] = crate::common::hex::decode(SEED_HEX)
+        .unwrap()
+        .try_into()
+        .unwrap();
     let digest = Sha256::digest(body.trim());
     URL_SAFE_NO_PAD.encode(SigningKey::from_bytes(&seed_bytes).sign(&digest).to_bytes())
 }

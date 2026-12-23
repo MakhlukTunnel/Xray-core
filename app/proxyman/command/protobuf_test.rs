@@ -8,7 +8,7 @@ use prost::Message;
 fn check<M: Message + Default + PartialEq + std::fmt::Debug>(name: &str, expected: M) {
     let fixtures: serde_json::Value =
         serde_json::from_str(include_str!("testdata/xray_wire.json")).unwrap();
-    let bytes = hex::decode(fixtures[name]["hex"].as_str().unwrap()).unwrap();
+    let bytes = crate::common::hex::decode(fixtures[name]["hex"].as_str().unwrap()).unwrap();
     assert_eq!(M::decode(bytes.as_slice()).unwrap(), expected, "{name}");
     assert_eq!(expected.encode_to_vec(), bytes, "{name}");
 }

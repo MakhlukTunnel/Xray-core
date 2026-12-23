@@ -100,7 +100,8 @@ struct TestClient;
 #[async_trait::async_trait]
 impl HttpClient for TestClient {
     async fn get(&self, url: &str) -> Result<HttpResponse> {
-        let parsed = url::Url::parse(url).map_err(|err| Error::Message(err.to_string()))?;
+        let parsed =
+            crate::common::url::Url::parse(url).map_err(|err| Error::Message(err.to_string()))?;
         let host = parsed.host_str().unwrap_or_default().to_string();
         let port = parsed.port().unwrap_or(80);
         let stream = tokio::net::TcpStream::connect((host.as_str(), port)).await?;

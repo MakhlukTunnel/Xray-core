@@ -2,7 +2,6 @@ use super::client::{ControlledResolver, LocalDnsClient};
 use crate::common::errors::Error;
 use crate::features::dns::{DEFAULT_TTL, DnsClient, IPOption};
 use crate::transport::internet::dns_skip::{TEST_LOCK, skip_dns_servers};
-use hickory_resolver::net::runtime::RuntimeProvider;
 use std::{
     net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex},
@@ -202,7 +201,7 @@ async fn localdns_matches_official() {
 #[tokio::test]
 #[ignore = "requires XRAY_LOCALDNS_GO with independent UDP and TCP servers"]
 async fn controlled_dns_over_loopback() {
-    use hickory_resolver::config::{NameServerConfig, ResolverConfig};
+    use super::client::{NameServerConfig, ResolverConfig};
     use std::process::Stdio;
     use tokio::io::{AsyncBufReadExt, BufReader};
     let binary = std::env::var_os("XRAY_LOCALDNS_GO").unwrap();
@@ -221,11 +220,10 @@ async fn controlled_dns_over_loopback() {
             .unwrap();
         let addr: SocketAddr = line.trim().parse().unwrap();
         assert_eq!(addr.ip().to_string(), host);
-        let mut ns = NameServerConfig::udp_and_tcp(addr.ip());
-        for conn in &mut ns.connections {
-            conn.port = addr.port();
-        }
-        let config = ResolverConfig::from_name_servers(vec![ns]);
+        let config = ResolverConfig::from_name_servers(NameServerConfig::udp_and_tcp(
+            addr.ip(),
+            addr.port(),
+        ));
         let events = Arc::new(Mutex::new(Vec::new()));
         let copy = events.clone();
         let resolver = ControlledResolver::new(vec![Arc::new(move |network, address, _| {

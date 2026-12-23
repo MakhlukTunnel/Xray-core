@@ -47,7 +47,7 @@ pub fn new_request(raw_url: &str) -> Result<Request> {
             "connect-ip: invalid proxy URL {raw_url:?}: expected an absolute https URL with a host and a path"
         )));
     }
-    let parsed = url::Url::parse(raw_url)
+    let parsed = crate::common::url::Url::parse(raw_url)
         .map_err(|e| Error::Message(format!("connect-ip: failed to create request: {e}")))?;
     let host = parsed.host_str().unwrap_or_default();
     if parsed.scheme() != "https" || host.is_empty() || !parsed.path().starts_with('/') {

@@ -10,7 +10,6 @@ use rustls::{
 };
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-use subtle::ConstantTimeEq;
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 #[derive(Debug)]
@@ -197,7 +196,13 @@ fn matches_pin(cert: &[u8], pins: &[[u8; 32]]) -> bool {
         return false;
     }
     let digest = generate_cert_hash(cert);
-    pins.iter().any(|pin| bool::from(digest.ct_eq(pin)))
+    pins.iter().any(|pin| {
+        digest
+            .iter()
+            .zip(pin.iter())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            == 0
+    })
 }
 
 pub fn generate_cert_hash(raw_der: &[u8]) -> [u8; 32] {
@@ -211,7 +216,7 @@ pub fn generate_cert_hash(raw_der: &[u8]) -> [u8; 32] {
 
 pub fn generate_cert_hash_hex(raw_der: &[u8]) -> String {
     let hash = generate_cert_hash(raw_der);
-    hex::encode(hash)
+    crate::common::hex::encode(hash)
 }
 
 /// Digest membership only. TLS authentication also requires PeerVerifier.

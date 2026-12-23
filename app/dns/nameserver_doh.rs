@@ -303,7 +303,7 @@ impl DohNameServer {
         }
         let mut last_err = None;
         for addr in addrs {
-            match crate::app::pingora_bridge::PingoraCoreConnector::dial_tcp(addr).await {
+            match crate::app::bridge::TcpConnector::dial_tcp(addr).await {
                 Ok(s) => return Ok(s),
                 Err(e) => last_err = Some(e),
             }
@@ -641,7 +641,7 @@ impl DohNameServer {
             host_hdr,
             query.len()
         );
-        pingora_timeout::timeout(self.timeout, async {
+        tokio::time::timeout(self.timeout, async {
             stream.write_all(req.as_bytes()).await?;
             stream.write_all(query).await?;
             stream.flush().await
@@ -654,7 +654,7 @@ impl DohNameServer {
         let (mut header_len, mut content_len, mut is_chunked, mut decoded_chunked) =
             (0, None, false, None);
         while buf.len() < 65536 {
-            let n = pingora_timeout::timeout(self.timeout, stream.read(&mut chunk))
+            let n = tokio::time::timeout(self.timeout, stream.read(&mut chunk))
                 .await
                 .map_err(|_| {
                     Error::Protocol(format!(

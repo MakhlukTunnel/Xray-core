@@ -1,5 +1,5 @@
-use ahash::AHashMap;
 use packet::{NetworkPacket, NetworkTuple, TransportHeader};
+use std::collections::HashMap;
 use std::{sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
@@ -10,7 +10,7 @@ use tokio::{
 
 pub(crate) type PacketSender = UnboundedSender<NetworkPacket>;
 pub(crate) type PacketReceiver = UnboundedReceiver<NetworkPacket>;
-pub(crate) type SessionCollection = AHashMap<NetworkTuple, PacketSender>;
+pub(crate) type SessionCollection = HashMap<NetworkTuple, PacketSender>;
 
 mod error;
 mod packet;
@@ -293,7 +293,7 @@ fn run<Device: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
     accept_sender: UnboundedSender<IpStackStream>,
     mut cmd_receiver: UnboundedReceiver<DialCommand>,
 ) -> JoinHandle<Result<()>> {
-    let mut sessions: SessionCollection = AHashMap::new();
+    let mut sessions: SessionCollection = HashMap::new();
     let (session_remove_tx, mut session_remove_rx) = mpsc::unbounded_channel::<NetworkTuple>();
     let pi = config.packet_information;
     let offset = if pi && cfg!(unix) { 4 } else { 0 };

@@ -1,5 +1,5 @@
 use crate::common::crypto::blake3;
-use aes::cipher::{BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherEncrypt, KeyInit};
 
 use super::common::decode_header_len;
 
@@ -29,10 +29,9 @@ impl CtrStream {
     pub fn xor_key_stream(&mut self, data: &mut [u8]) {
         for byte in data.iter_mut() {
             if self.offset == 16 {
-                let mut block =
-                    aes::cipher::generic_array::GenericArray::clone_from_slice(&self.counter);
-                self.cipher.encrypt_block(&mut block);
-                self.keystream.copy_from_slice(&block);
+                let mut block = self.counter;
+                self.cipher.encrypt_block((&mut block).into());
+                self.keystream = block;
                 // Go cipher.NewCTR: big-endian 128-bit increment.
                 for i in (0..16).rev() {
                     self.counter[i] = self.counter[i].wrapping_add(1);

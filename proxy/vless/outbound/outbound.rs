@@ -1,4 +1,4 @@
-use crate::app::pingora_bridge::{PingoraStreamPool, pool_key};
+use crate::app::bridge::{StreamPool, pool_key};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxPacketConn, BoxStream, Destination, Network, PacketConn};
 use crate::common::protocol::{RequestCommand, SessionContext};
@@ -22,8 +22,8 @@ use uuid::Uuid;
 
 const DEFAULT_TESTPRE_IDLE_SECS: u32 = 45;
 
-struct PingoraPrePool {
-    pool: Arc<PingoraStreamPool>,
+struct PrePool {
+    pool: Arc<StreamPool>,
     key: u64,
     wake_refill: Arc<Notify>,
     refill_slots: Arc<Semaphore>,
@@ -32,7 +32,7 @@ struct PingoraPrePool {
     last_activity_ms: Arc<AtomicU64>,
 }
 
-impl PingoraPrePool {
+impl PrePool {
     fn touch_activity(&self) {
         let now_ms = self.epoch.elapsed().as_millis() as u64;
         self.last_activity_ms.store(now_ms, Ordering::Relaxed);
@@ -40,7 +40,7 @@ impl PingoraPrePool {
     }
 }
 
-impl Drop for PingoraPrePool {
+impl Drop for PrePool {
     fn drop(&mut self) {
         self.closed.store(true, Ordering::SeqCst);
         self.refill_slots.close();
@@ -112,7 +112,7 @@ impl DialParams {
         self.dial_and_handshake_with_ed(None).await
     }
     async fn dial_and_handshake_with_ed(&self, early_data: Option<&[u8]>) -> Result<BoxStream> {
-        pingora_timeout::timeout(
+        tokio::time::timeout(
             Duration::from_secs(15),
             self.dial_and_handshake_inner(early_data, None),
         )
@@ -315,7 +315,7 @@ pub struct Client {
     multiplex_xudp_pool: OnceLock<Arc<ClientPool>>,
     testpre: u32,
     testpre_idle_secs: u32,
-    pre_conns: OnceLock<PingoraPrePool>,
+    pre_conns: OnceLock<PrePool>,
 }
 
 /// Outcome of Go `Client.Dispatch` UDP pool selection.
@@ -644,7 +644,7 @@ impl Client {
         }
         self
     }
-    fn init_pre_conns(&self) -> &PingoraPrePool {
+    fn init_pre_conns(&self) -> &PrePool {
         self.pre_conns.get_or_init(|| {
             let cap = (self.testpre as usize).max(1);
             let ttl_secs = if self.testpre_idle_secs == 0 {
@@ -653,7 +653,7 @@ impl Client {
                 self.testpre_idle_secs as u64
             };
             let idle_sleep_ms = (self.testpre_idle_secs as u64) * 1000;
-            let pool = Arc::new(PingoraStreamPool::new(cap, Duration::from_secs(ttl_secs)));
+            let pool = Arc::new(StreamPool::new(cap, Duration::from_secs(ttl_secs)));
             let key = pool_key(&format!("{}:{}", self.tag, self.dial_params.server_addr));
             let wake_refill = Arc::new(Notify::new());
             let refill_slots = Arc::new(Semaphore::new(cap));
@@ -666,7 +666,7 @@ impl Client {
                 "auto-sleep"
             };
             crate::common::errors::log_info(format!(
-                "VLESS outbound '{}': starting Pingora testpre pool ({} workers, {}s TTL, {})",
+                "VLESS outbound '{}': starting testpre pool ({} workers, {}s TTL, {})",
                 self.tag, self.testpre, ttl_secs, mode
             ));
             for _ in 0..self.testpre {
@@ -705,19 +705,19 @@ impl Client {
                         match params.dial_and_handshake().await {
                             Ok(conn) if !closed.load(Ordering::Relaxed) => {
                                 pool.put_with_permit(key, conn, permit);
-                                pingora_timeout::sleep(Duration::from_millis(200)).await;
+                                tokio::time::sleep(Duration::from_millis(200)).await;
                             }
                             Ok(_) => break,
                             Err(e) => {
                                 drop(permit);
                                 crate::common::errors::log_warning_inner(e, "pre-connect failed");
-                                pingora_timeout::sleep(Duration::from_millis(500)).await;
+                                tokio::time::sleep(Duration::from_millis(500)).await;
                             }
                         }
                     }
                 });
             }
-            PingoraPrePool {
+            PrePool {
                 pool,
                 key,
                 wake_refill,
@@ -761,7 +761,7 @@ impl Client {
                                     ed.clone(),
                                 );
                                 async move {
-                                    pingora_timeout::timeout(Duration::from_secs(15), async {
+                                    tokio::time::timeout(Duration::from_secs(15), async {
                                         let stream =
                                             proxy.dial(&tag, &session, &params.server_addr).await?;
                                         params
@@ -785,7 +785,7 @@ impl Client {
                 )));
             }
             return retry_dial(|| async {
-                pingora_timeout::timeout(Duration::from_secs(15), async {
+                tokio::time::timeout(Duration::from_secs(15), async {
                     let stream = self
                         .dialer_proxy
                         .dial(&self.tag, session, &self.dial_params.server_addr)
@@ -850,7 +850,7 @@ impl ReverseOpener {
             let session = session.clone();
             async move {
                 if this.dialer_proxy.enabled() {
-                    pingora_timeout::timeout(Duration::from_secs(15), async {
+                    tokio::time::timeout(Duration::from_secs(15), async {
                         let stream = this
                             .dialer_proxy
                             .dial(&this.tag, &session, &this.dial_params.server_addr)

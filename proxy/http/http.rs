@@ -1,6 +1,6 @@
 pub const PROTOCOL_NAME: &str = "http";
 
-use crate::app::pingora_bridge::PingoraHttpInbound;
+use crate::app::bridge::HttpInbound;
 use crate::common::errors::Result;
 use crate::common::net::BoxStream;
 use crate::features::inbound::{InboundHandler, InboundResult};
@@ -11,19 +11,19 @@ use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 pub struct Server {
-    inner: PingoraHttpInbound,
+    inner: HttpInbound,
 }
 
 impl Server {
     pub fn new(tag: impl Into<String>) -> Self {
         Self {
-            inner: PingoraHttpInbound::new(tag),
+            inner: HttpInbound::new(tag),
         }
     }
 
     pub fn with_settings(tag: impl Into<String>, settings: super::config::ServerConfig) -> Self {
         Self {
-            inner: PingoraHttpInbound::with_settings(tag, settings),
+            inner: HttpInbound::with_settings(tag, settings),
         }
     }
 }

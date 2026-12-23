@@ -28,12 +28,11 @@ fn cookie(headers: &mut HeaderMap, key: &str, value: &str) -> Result<()> {
     };
     set(headers, "cookie", &value)
 }
-fn add_query(url: &mut url::Url, key: &str, value: &str) {
+fn add_query(url: &mut crate::common::url::Url, key: &str, value: &str) {
     let mut pairs: std::collections::BTreeMap<String, String> =
-        url.query_pairs().into_owned().collect();
+        url.query_pairs().into_iter().collect();
     pairs.insert(key.into(), value.into());
-    url.set_query(None);
-    url.query_pairs_mut().extend_pairs(pairs);
+    url.set_query_pairs(pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())));
 }
 pub(super) fn build(
     cfg: &SplitHttpConfig,
@@ -44,7 +43,7 @@ pub(super) fn build(
     streaming: bool,
     body: Body,
 ) -> Result<Request<Body>> {
-    let mut url = url::Url::parse(raw_url).map_err(error)?;
+    let mut url = crate::common::url::Url::parse(raw_url).map_err(error)?;
     let mut headers = HeaderMap::new();
     for (key, value) in &cfg.headers {
         set(&mut headers, key, value)?;
@@ -111,7 +110,7 @@ pub(super) fn build(
         _ => {
             let mut referer = url.clone();
             referer.set_query(Some(&format!("{key}={padding}")));
-            set(&mut headers, header, referer.as_str())?;
+            set(&mut headers, header, &referer.as_str())?;
         }
     }
     for (value, placement, key) in [
@@ -166,13 +165,12 @@ pub(super) fn maps(
         head.entry(key.to_string())
             .or_insert_with(|| value.to_str().unwrap_or("").to_string());
     }
-    let query = url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()).fold(
-        HashMap::new(),
-        |mut map, (key, value)| {
-            map.entry(key.into_owned()).or_insert(value.into_owned());
+    let query = crate::common::url::form_urlencoded_parse(uri.query().unwrap_or(""))
+        .into_iter()
+        .fold(HashMap::new(), |mut map, (key, value)| {
+            map.entry(key).or_insert(value);
             map
-        },
-    );
+        });
     let mut cookies = HashMap::new();
     for raw in headers.get_all("cookie") {
         for item in raw.to_str().unwrap_or("").split(';') {
@@ -200,12 +198,13 @@ pub(super) fn extract_padding(
             .unwrap_or("")
     };
     let from_url = |raw: &str, key: &str| {
-        url::Url::parse(raw)
+        crate::common::url::Url::parse(raw)
             .ok()
             .and_then(|u| {
                 u.query_pairs()
+                    .into_iter()
                     .find(|(k, _)| k == key)
-                    .map(|(_, v)| v.into_owned())
+                    .map(|(_, v)| v)
             })
             .unwrap_or_default()
     };

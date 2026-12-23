@@ -1,0 +1,19 @@
+[package]
+name = "xray-rs-windows-dns"
+version = "0.1.0"
+edition = "2024"
+description = "Safe GetAdaptersAddresses DNS-server wrapper for xray-rs localdns on Windows (isolates the FFI the main crate forbids)."
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Separate crate, like darwin_libproc: the main crate forbids unsafe
+# code, so the IpHelper FFI lives here behind a safe API. Excluded
+# from the root workspace members; consumed as a Windows-only path
+# dependency.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+] }

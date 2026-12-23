@@ -41,7 +41,10 @@ impl Aes128GcmPacketConn {
         rand::thread_rng().fill_bytes(&mut nonce);
         let ct = self
             .cipher
-            .encrypt(Nonce::from_slice(&nonce), plaintext)
+            .encrypt(
+                &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                plaintext,
+            )
             .map_err(|e| Error::Protocol(format!("aes128gcm seal error: {:?}", e)))?;
         let mut out = Vec::with_capacity(GCM_NONCE_SIZE + ct.len());
         out.extend_from_slice(&nonce);
@@ -53,9 +56,9 @@ impl Aes128GcmPacketConn {
             return Err(Error::Protocol("aead short length".into()));
         }
         let (nonce_bytes, ciphertext) = packet.split_at(GCM_NONCE_SIZE);
-        let nonce = Nonce::from_slice(nonce_bytes);
+        let nonce = Nonce::try_from(nonce_bytes).expect("12-byte nonce");
         self.cipher
-            .decrypt(nonce, ciphertext)
+            .decrypt(&nonce, ciphertext)
             .map_err(|e| Error::Protocol(format!("aead open: {:?}", e)))
     }
 }

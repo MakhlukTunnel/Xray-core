@@ -104,7 +104,7 @@ pub fn new_punch_metadata() -> Result<PunchMetadata> {
 fn rand_hex(size: usize) -> String {
     let mut b = vec![0u8; size];
     rand::thread_rng().fill_bytes(&mut b);
-    hex::encode(b)
+    crate::common::hex::encode(b)
 }
 
 #[derive(Clone)]

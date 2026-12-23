@@ -402,7 +402,7 @@ mod differential {
                     Err(_) => (0, "closed"),
                 };
                 assert_eq!(
-                    hex::encode(&data[..count]),
+                    crate::common::hex::encode(&data[..count]),
                     expected["data"].as_str().unwrap(),
                     "case {index} step {step}"
                 );

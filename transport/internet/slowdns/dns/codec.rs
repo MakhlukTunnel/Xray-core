@@ -1,5 +1,5 @@
+use super::base32;
 use bytes::Bytes;
-use data_encoding::BASE32_NOPAD;
 use std::io;
 
 pub const QTYPE_NS: u16 = 2;
@@ -73,9 +73,8 @@ pub(super) fn decode_payload(
     for label in &labels[..split] {
         encoded.extend(label.iter().map(u8::to_ascii_uppercase));
     }
-    let payload = BASE32_NOPAD
-        .decode(encoded)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("Base32 decode: {e}")))?;
+    let payload = base32::decode(encoded)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Base32 decode"))?;
     Ok(payload)
 }
 
@@ -220,8 +219,8 @@ pub fn encode_downstream_into(qtype: u16, payload: &[u8], out: &mut Vec<u8>) -> 
             }
             // A DNS name is at most 255 bytes; its Base32 text fits this scratch.
             let mut encoded = [0u8; 250];
-            let len = BASE32_NOPAD.encode_len(payload.len());
-            BASE32_NOPAD.encode_mut(payload, &mut encoded[..len]);
+            let len = base32::encode_len(payload.len());
+            base32::encode_mut(payload, &mut encoded[..len]);
             for label in encoded[..len].chunks(63) {
                 out.push(label.len() as u8);
                 out.extend_from_slice(label);
@@ -400,7 +399,7 @@ fn decode_rdata<'a>(
             for label in labels {
                 encoded.extend(label.into_iter().map(|b| b.to_ascii_uppercase()));
             }
-            BASE32_NOPAD.decode(&encoded).ok()?
+            base32::decode(&encoded).ok()?
         }
         _ => return None,
     };
@@ -550,7 +549,7 @@ mod tests {
     #[test]
     fn upload_decoder_extracts_client_id_and_kcp_packet() {
         let raw = vec![1, 2, 3, 4, 5, 6, 7, 8, 3, 9, 10, 11];
-        let encoded = BASE32_NOPAD.encode(&raw);
+        let encoded = base32::encode(&raw);
         let mut labels: Vec<Vec<u8>> = encoded.as_bytes().chunks(10).map(|v| v.to_vec()).collect();
         labels.extend([b"t".to_vec(), b"example".to_vec(), b"com".to_vec()]);
         let decoded = decode_upload(
@@ -668,7 +667,7 @@ mod scratch_tests {
                         true
                     }
                     _ => {
-                        let text = BASE32_NOPAD.encode(&payload);
+                        let text = base32::encode(&payload);
                         let mut name = Vec::new();
                         for label in text.as_bytes().chunks(63) {
                             name.push(label.len() as u8);

@@ -1,5 +1,5 @@
 use super::{consts::AUTH_ID_SIZE, kdf::vmess_kdf_1};
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use rand::RngCore;
 pub const AUTH_TIME_TOLERANCE: u64 = 120;
 
@@ -22,7 +22,7 @@ impl AuthIdGenerator {
         let mut id = [0; AUTH_ID_SIZE];
         id[..8].copy_from_slice(&timestamp.to_be_bytes());
         id[8..12].copy_from_slice(&random);
-        let crc = crc32fast::hash(&id[..12]);
+        let crc = crate::common::hex::crc32(&id[..12]);
         id[12..].copy_from_slice(&crc.to_be_bytes());
         self.cipher.encrypt_block((&mut id).into());
         id
@@ -37,6 +37,7 @@ impl AuthIdGenerator {
         let timestamp = u64::from_be_bytes(id[..8].try_into().unwrap());
         timestamp <= i64::MAX as u64
             && timestamp.abs_diff(current_ts) <= window
-            && crc32fast::hash(&id[..12]) == u32::from_be_bytes(id[12..].try_into().unwrap())
+            && crate::common::hex::crc32(&id[..12])
+                == u32::from_be_bytes(id[12..].try_into().unwrap())
     }
 }

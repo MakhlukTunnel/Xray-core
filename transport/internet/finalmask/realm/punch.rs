@@ -87,7 +87,7 @@ fn decode_punch_metadata(meta: &PunchMetadata) -> Result<(Vec<u8>, Vec<u8>)> {
 }
 
 fn decode_hex_size(name: &str, value: &str, size: usize) -> Result<Vec<u8>> {
-    let b = hex::decode(value).map_err(|_| invalid(&format!("invalid {name}")))?;
+    let b = crate::common::hex::decode(value).map_err(|_| invalid(&format!("invalid {name}")))?;
     if b.len() != size {
         return Err(invalid(&format!("invalid {name} length")));
     }

@@ -22,14 +22,14 @@ use uuid::Uuid;
 /// CONNECT tunnel or plain-HTTP handling with the keep-alive
 /// loop (`errWaitAnother` + `Proxy-Connection: keep-alive`
 /// re-reads and re-routes the next request on the same conn).
-pub struct PingoraHttpInbound {
+pub struct HttpInbound {
     tag: String,
     settings: ServerConfig,
 }
 
 type ClientReader = plain::BufferedReader<tokio::io::ReadHalf<BoxStream>>;
 
-impl PingoraHttpInbound {
+impl HttpInbound {
     pub fn new(tag: impl Into<String>) -> Self {
         Self::with_settings(tag, ServerConfig::default())
     }
@@ -484,7 +484,7 @@ impl PingoraHttpInbound {
 }
 
 #[async_trait]
-impl InboundHandler for PingoraHttpInbound {
+impl InboundHandler for HttpInbound {
     fn tag(&self) -> &str {
         &self.tag
     }

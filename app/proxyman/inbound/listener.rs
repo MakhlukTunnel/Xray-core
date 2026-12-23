@@ -18,8 +18,6 @@ fn accepted_tcp(stream: tokio::net::TcpStream) -> BoxStream {
         // Keep a typed socket for downlink splice after protocol negotiation.
         return Box::pin(stream);
     }
-    #[cfg(not(target_os = "android"))]
-    let stream = pingora_core::protocols::l4::stream::Stream::from(stream);
     Box::pin(stream)
 }
 

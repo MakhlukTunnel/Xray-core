@@ -121,9 +121,9 @@ impl TcpNameServer {
                 session.skip_dns_resolve = true;
                 Ok(dispatcher.dispatch_link(session))
             } else {
-                pingora_timeout::timeout(
+                tokio::time::timeout(
                     self.timeout,
-                    crate::app::pingora_bridge::PingoraCoreConnector::dial_tcp(self.server_addr),
+                    crate::app::bridge::TcpConnector::dial_tcp(self.server_addr),
                 )
                 .await
                 .map_err(|_| Error::Timeout)?
@@ -133,7 +133,7 @@ impl TcpNameServer {
         let mut stream: BoxStream = dial.inspect_err(|error| {
             log_error_inner(error, "failed to dial namesever");
         })?;
-        pingora_timeout::timeout(self.timeout, async {
+        tokio::time::timeout(self.timeout, async {
             stream
                 .write_all(&(query.len() as u16).to_be_bytes())
                 .await?;
@@ -145,14 +145,14 @@ impl TcpNameServer {
             log_error_inner(error, "failed to send query");
         })?;
         let mut resp_len_buf = [0u8; 2];
-        pingora_timeout::timeout(self.timeout, stream.read_exact(&mut resp_len_buf))
+        tokio::time::timeout(self.timeout, stream.read_exact(&mut resp_len_buf))
             .await
             .map_err(|_| Error::Timeout)?
             .inspect_err(|error| {
                 log_error_inner(error, "failed to read response length");
             })?;
         let mut resp = vec![0u8; u16::from_be_bytes(resp_len_buf) as usize];
-        pingora_timeout::timeout(self.timeout, stream.read_exact(&mut resp))
+        tokio::time::timeout(self.timeout, stream.read_exact(&mut resp))
             .await
             .map_err(|_| Error::Timeout)?
             .inspect_err(|error| {

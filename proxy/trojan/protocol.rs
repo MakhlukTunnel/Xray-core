@@ -12,7 +12,7 @@ pub fn hash_password(password: &str) -> [u8; 56] {
     let mut hasher = Sha224::new();
     hasher.update(password.as_bytes());
     let hash = hasher.finalize();
-    let hex_str = hex::encode(hash);
+    let hex_str = crate::common::hex::encode(hash);
     let mut out = [0u8; 56];
     out.copy_from_slice(hex_str.as_bytes());
     out

@@ -273,8 +273,8 @@ fn request_url(
     } else {
         cfg.host.clone()
     };
-    let mut url =
-        url::Url::parse(&format!("{}://{host}", client.scheme())).map_err(super::http::error)?;
+    let mut url = crate::common::url::Url::parse(&format!("{}://{host}", client.scheme()))
+        .map_err(super::http::error)?;
     url.set_path(&cfg.get_normalized_path());
     url.set_query(Some(&cfg.get_normalized_query()));
     Ok(url.to_string())

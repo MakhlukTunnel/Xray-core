@@ -233,7 +233,11 @@ async fn independent_go_noise_client_and_server() {
             let mut peer =
                 tokio::process::Command::new(root.join("target/interop/slowdns-noise-peer"))
                     .arg(if initiator { "server" } else { "client" })
-                    .arg(hex::encode(if initiator { SECRET } else { public_key() }))
+                    .arg(crate::common::hex::encode(if initiator {
+                        SECRET
+                    } else {
+                        public_key()
+                    }))
                     .stdin(std::process::Stdio::piped())
                     .stdout(std::process::Stdio::piped())
                     .stderr(std::process::Stdio::piped())

@@ -30,6 +30,7 @@ pub mod strmatcher;
 pub mod task;
 pub mod r#type;
 pub mod units;
+pub mod url;
 pub mod utils;
 pub mod uuid;
 pub mod xudp;
@@ -68,3 +69,4 @@ pub use utils::{TypedSyncMap, h2_base62_pad};
 pub use xudp::{XudpPacket, generate_global_id};
 
 pub mod geodata;
+pub mod hex;

@@ -138,7 +138,7 @@ pub(super) struct Accepted {
 
 pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accepted> {
     let mut stream = BufReader::new(stream);
-    let result = pingora_timeout::timeout(Duration::from_secs(4), async {
+    let result = tokio::time::timeout(Duration::from_secs(4), async {
         for _ in 0..4 {
             let head = read_head(&mut stream).await?;
             if head == MARKER {
@@ -161,7 +161,7 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
             if matches!(error, Error::Protocol(_)) {
                 // Go net/http emits this response for a prelude parse error,
                 // oversized head or exhausted attempts; EOF/timeouts are quiet.
-                let _ = pingora_timeout::timeout(Duration::from_secs(4), async {
+                let _ = tokio::time::timeout(Duration::from_secs(4), async {
                     stream.write_all(BAD_REQUEST).await?;
                     stream.flush().await?;
                     // Lingering close like Go net/http: half-close and
@@ -169,7 +169,7 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
                     // response away before the client reads it.
                     let _ = stream.shutdown().await;
                     let mut sink = [0u8; 4096];
-                    let _ = pingora_timeout::timeout(Duration::from_millis(250), async {
+                    let _ = tokio::time::timeout(Duration::from_millis(250), async {
                         loop {
                             match stream.read(&mut sink).await {
                                 Ok(0) | Err(_) => break,
@@ -200,7 +200,7 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
         response.push_str(&format!("Sec-WebSocket-Protocol: {raw}\r\n"));
     }
     response.push_str("\r\n");
-    pingora_timeout::timeout(Duration::from_secs(4), async {
+    tokio::time::timeout(Duration::from_secs(4), async {
         stream.write_all(response.as_bytes()).await?;
         stream.flush().await
     })

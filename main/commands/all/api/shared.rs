@@ -67,7 +67,7 @@ async fn fetch(target: &str) -> Result<Vec<u8>, String> {
     use bytes::Bytes;
     use http_body_util::{BodyExt, Empty};
     use hyper_util::rt::TokioIo;
-    let mut url = url::Url::parse(target).map_err(|error| error.to_string())?;
+    let mut url = crate::common::url::Url::parse(target).map_err(|error| error.to_string())?;
     // Go's http.Client follows at most ten redirects by default.
     for redirect in 0..=10 {
         if !matches!(url.scheme(), "http" | "https") {
@@ -106,10 +106,10 @@ async fn fetch(target: &str) -> Result<Vec<u8>, String> {
             path.push('?');
             path.push_str(query);
         }
-        let authority = &url[url::Position::BeforeHost..url::Position::AfterPort];
+        let authority = url.authority();
         let request = http::Request::builder()
             .uri(path)
-            .header("host", authority)
+            .header("host", &authority)
             .header("connection", "close")
             .header("user-agent", "Go-http-client/1.1")
             .header("accept-encoding", "gzip")

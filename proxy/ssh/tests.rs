@@ -531,7 +531,7 @@ async fn http_custom_bridge(
         let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         {
             use sha2::Digest;
-            cert_pin = hex::encode(sha2::Sha256::digest(cert.cert.der()));
+            cert_pin = crate::common::hex::encode(sha2::Sha256::digest(cert.cert.der()));
         }
         Some(Arc::new(
             crate::transport::internet::TlsServer::new(

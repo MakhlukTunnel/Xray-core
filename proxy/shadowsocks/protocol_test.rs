@@ -15,7 +15,7 @@ fn vectors() -> Vec<serde_json::Value> {
     serde_json::from_str(include_str!("testdata/xray_aead.json")).unwrap()
 }
 fn bytes(vector: &serde_json::Value, key: &str) -> Vec<u8> {
-    hex::decode(vector[key].as_str().unwrap()).unwrap()
+    crate::common::hex::decode(vector[key].as_str().unwrap()).unwrap()
 }
 fn account(vector: &serde_json::Value) -> Account {
     Account::new(
@@ -32,7 +32,7 @@ async fn upstream_tcp_request_and_large_chunk_fixtures_decrypt() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| hex::decode(v.as_str().unwrap()).unwrap())
+            .map(|v| crate::common::hex::decode(v.as_str().unwrap()).unwrap())
             .collect();
         let wire = bytes(&vector, "tcp");
         let stream: BoxStream = transport(wire);

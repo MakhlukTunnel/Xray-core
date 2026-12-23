@@ -8,16 +8,17 @@ exclude = [
     "vendor/kcp-core", "vendor/kcp-tokio", "vendor/smux", "vendor/h2", "vendor/socket2", "vendor/mio",
     "vendor/h3", "vendor/h3-quinn", "vendor/quinn-proto",
     "common/net/darwin_libproc",
+    "common/net/windows_dns",
     "ffi/android",
     "testing/parity/protobuf",
 ]
 resolver = "2"
 
 [package]
-name = "xray-rs"
+name = "Xray-core"
 version = "26.11.9"
 edition = "2024"
-authors = ["abc15018045126", "Xray Rust Team", "MakhlukTunnel"]
+authors = ["MakhlukTunnel"]
 description = "Xray-core 26.11.9 ported 1:1 to Rust: no GC, REALITY/Vision/ECH/uTLS fingerprints, plus SSH/SlowDNS/HTTP-custom extensions"
 repository = "https://github.com/MakhlukTunnel/Xray-core"
 license = "MIT OR Apache-2.0"
@@ -41,9 +42,6 @@ client-only = []
 name = "xray"
 path = "main/main.rs"
 
-[[bin]]
-name = "benchmark"
-path = "main/benchmark.rs"
 
 [profile.release]
 opt-level = 3
@@ -52,89 +50,74 @@ codegen-units = 1
 strip = "symbols"
 
 [dependencies]
-tokio = { version = "1.40", default-features = false, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-util = { version = "0.7", default-features = false, features = ["codec", "io", "rt"] }
-bytes = "1.7"
-h2 = { version = "=0.4.20", default-features = false, features = ["unstable"] }
-hyper = { version = "1.10", default-features = false, features = ["client", "server", "http1", "http2"] }
-hyper-util = { version = "0.1.20", default-features = false, features = ["tokio"] }
-http-body-util = { version = "0.1.3", default-features = false }
-idna = { version = "1.1", default-features = false, features = ["alloc", "compiled_data"] }
-url = { version = "2.5", default-features = false, features = ["std"] }
-http = "1"
-futures = "0.3"
-flume = { version = "=0.11.1", default-features = false, features = ["async"] }
+aes = { version = "0.9", default-features = false }
+aes-gcm = "0.11"
 async-trait = "0.1"
-thiserror = "1.0"
-anyhow = "1.0"
-serde = { version = "1.0", default-features = false, features = ["derive"] }
-serde_json = "1.0"
-serde_yaml = { version = "0.9.34", default-features = false }
-prost = "0.14"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
-uuid = { version = "1.10", default-features = false, features = ["v4", "v5", "serde"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
-quinn-proto = { version = "=0.11.19", default-features = false }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+brotli = { version = "3.5", default-features = false, features = ["std"] }
+bytes = "1.7"
+chacha20poly1305 = "0.11"
+clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
+ed25519-dalek = { version = "=3.0.0-pre.7", default-features = false, features = ["alloc", "fast"] }
+etherparse = "0.20"
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+# Certificate compression (RFC 8879) for Firefox uTLS profiles;
+# already in the lockfile transitively.
+futures = { version = "0.3", default-features = false, features = ["std", "async-await", "executor"] }
+h2 = { version = "=0.4.20", default-features = false, features = ["unstable"] }
 h3 = { version = "=0.0.9", default-features = false, features = ["i-implement-a-third-party-backend-and-opt-into-breaking-changes"] }
 h3-quinn = { version = "=0.0.12", default-features = false }
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
-webpki-roots = "0.26"
-brotli = { version = "3.5", default-features = false, features = ["std"] }
-rustls-pki-types = "1.8"
-x509-parser = { version = "0.16", default-features = false }
-subtle = { version = "2.6", default-features = false }
-rcgen = "0.14"
-time = { version = "0.3", default-features = false, features = ["std"] }
-clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
-rand = "0.8"
+hkdf = "0.13"
+http = "1"
+http-body-util = { version = "0.1.3", default-features = false }
 httparse = "1.9"
-socket2 = { version = "=0.5.10", default-features = false, features = ["all"] }
-sha2 = "0.10"
-hex = "0.4"
-ml-kem = { version = "0.3", features = ["getrandom"] }
+hyper = { version = "1.10", default-features = false, features = ["client", "server", "http1", "http2"] }
+hyper-util = { version = "0.1.20", default-features = false, features = ["tokio"] }
+ipnet = { version = "2", default-features = false, features = ["std"] }
+kcp-tokio = { version = "=0.7.0", path = "vendor/kcp-tokio", default-features = false, features = ["tokio"] }
+log = "0.4"
+md-5 = "0.10"
 ml-dsa = { version = "0.1", default-features = false }
-aes-gcm = "0.10"
-aes = { version = "0.8", default-features = false }
-sha3 = { version = "0.10", default-features = false }
-crc32fast = { version = "1.5", default-features = false }
-chacha20poly1305 = "0.11"
-x25519-dalek = { version = "2.0", default-features = false, features = ["static_secrets", "alloc", "zeroize"] }
-ed25519-dalek = { version = "=3.0.0-pre.7", default-features = false, features = ["alloc", "fast"] }
+ml-kem = { version = "0.3", features = ["getrandom"] }
+mlua = { version = "0.12.3", default-features = false, features = ["lua51", "send", "vendored"] }
+network-interface = "2"
 p256 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic", "pkcs8"] }
 # ECH HPKE DHKEM P-384/P-521 (already in the lockfile transitively).
 p384 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 p521 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
-hkdf = "0.12"
-tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
-md-5 = "0.10"
-regex = "1.10"
+primefield = { version = "=0.14.0-rc.9", default-features = false }
+prost = "0.14"
+quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+quinn-proto = { version = "=0.11.19", default-features = false }
+rand = { version = "0.8", default-features = false, features = ["std", "std_rng"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+regex = { version = "1.10", default-features = false, features = ["std", "perf", "unicode"] }
 regex-syntax = "0.8"
-mlua = { version = "0.12.3", default-features = false, features = ["lua51", "send", "vendored"] }
 russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
 # russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
-primefield = { version = "=0.14.0-rc.9", default-features = false }
-sha-1 = "0.10"
-base64 = { version = "0.23", default-features = false, features = ["alloc"] }
-flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
-# Certificate compression (RFC 8879) for Firefox uTLS profiles;
-# already in the lockfile transitively.
-zstd = "=0.14.4"
-data-encoding = { version = "2.9", default-features = false, features = ["alloc"] }
-kcp-tokio = { version = "=0.7.0", path = "vendor/kcp-tokio", default-features = false, features = ["tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1.8"
+serde = { version = "1.0", default-features = false, features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = { version = "0.9.34", default-features = false }
+sha1 = "0.11"
+sha2 = "0.11"
+sha3 = { version = "0.11", default-features = false }
 smux = { version = "=0.2.0", path = "vendor/smux" }
 snow = { version = "=0.10.0", default-features = false, features = ["use-chacha20poly1305", "use-blake2", "use-curve25519", "use-getrandom"] }
-network-interface = "2"
-ipnet = "2"
-ahash = "0.8"
-etherparse = "0.20"
-log = "0.4"
-pingora-pool = "0.9.1"
-pingora-http = "0.9.1"
-pingora-timeout = "0.9.1"
-hickory-resolver = { version = "0.26", default-features = false, features = ["system-config", "tokio", "https-ring", "tls-ring", "webpki-roots"] }
-hickory-proto = "0.26"
+socket2 = { version = "=0.5.10", default-features = false, features = ["all"] }
+thiserror = "2"
+time = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1.40", default-features = false, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+tokio-util = { version = "0.7", default-features = false, features = ["codec", "io", "rt"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+uuid = { version = "1.10", default-features = false, features = ["v4", "v5", "serde"] }
+webpki-roots = "1"
+x25519-dalek = { version = "2.0", default-features = false, features = ["static_secrets", "alloc", "zeroize"] }
+x509-parser = { version = "0.18", default-features = false }
+zstd = { version = "=0.14.4", default-features = false }
 # Keep reviewed transport and SSH patches in-tree.
 [patch.crates-io]
 mio = { path = "vendor/mio", version = "=1.2.5" }
@@ -148,11 +131,7 @@ quinn-proto = { path = "vendor/quinn-proto", version = "=0.11.19" }
 rustls = { path = "vendor/rustls", version = "=0.23.46" }
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
-nix = { version = "=0.31.4", default-features = false, features = ["zerocopy", "uio", "socket", "net"] }
-
-[target.'cfg(not(target_os = "android"))'.dependencies]
-pingora-core = { version = "0.9.1", default-features = false, features = ["rustls"] }
-pingora-load-balancing = { version = "0.9.1", default-features = false, features = ["rustls"] }
+nix = { version = "=0.32.0", default-features = false, features = ["zerocopy", "uio", "socket", "net"] }
 
 [target.'cfg(all(not(windows), not(target_os = "android")))'.dependencies]
 tun = { version = "0.8.14", default-features = false, features = ["async"] }
@@ -165,6 +144,7 @@ xray-rs-darwin-libproc = { path = "common/net/darwin_libproc", version = "0.1.0"
 
 [target.'cfg(windows)'.dependencies]
 xray-rs-window = "0.1.0"
+xray-rs-windows-dns = { path = "common/net/windows_dns", version = "0.1.0" }
 wintun = { package = "wintun-rs", version = "0.0.6" }
 windows = { version = "0.62", default-features = false, features = [
     "Win32_Networking_WinSock",

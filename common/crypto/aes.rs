@@ -14,7 +14,7 @@ impl AesGcmCipher {
         }
         let cipher = Aes128Gcm::new_from_slice(key).map_err(|e| Error::Crypto(e.to_string()))?;
         cipher
-            .encrypt(Nonce::from_slice(nonce), plaintext)
+            .encrypt(&Nonce::try_from(nonce).expect("12-byte nonce"), plaintext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
     pub fn decrypt_128(key: &[u8], nonce: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>> {
@@ -26,7 +26,7 @@ impl AesGcmCipher {
         }
         let cipher = Aes128Gcm::new_from_slice(key).map_err(|e| Error::Crypto(e.to_string()))?;
         cipher
-            .decrypt(Nonce::from_slice(nonce), ciphertext)
+            .decrypt(&Nonce::try_from(nonce).expect("12-byte nonce"), ciphertext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
     pub fn encrypt_256(key: &[u8], nonce: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
@@ -38,7 +38,7 @@ impl AesGcmCipher {
         }
         let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| Error::Crypto(e.to_string()))?;
         cipher
-            .encrypt(Nonce::from_slice(nonce), plaintext)
+            .encrypt(&Nonce::try_from(nonce).expect("12-byte nonce"), plaintext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
     pub fn decrypt_256(key: &[u8], nonce: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>> {
@@ -50,7 +50,7 @@ impl AesGcmCipher {
         }
         let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| Error::Crypto(e.to_string()))?;
         cipher
-            .decrypt(Nonce::from_slice(nonce), ciphertext)
+            .decrypt(&Nonce::try_from(nonce).expect("12-byte nonce"), ciphertext)
             .map_err(|e| Error::Crypto(e.to_string()))
     }
 }

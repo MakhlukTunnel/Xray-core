@@ -141,7 +141,7 @@ impl TlsSettingsConfig {
         let pins = entries(&self.pinned_peer_cert_sha256)
             .map(|s| {
                 let mut pin = [0; 32];
-                hex::decode_to_slice(s.replace(':', ""), &mut pin)
+                crate::common::hex::decode_to_slice(s.replace(':', ""), &mut pin)
                     .map_err(|e| Error::Config(format!("invalid pinnedPeerCertSha256: {e}")))?;
                 Ok(pin)
             })

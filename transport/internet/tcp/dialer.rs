@@ -1,4 +1,4 @@
-use crate::app::pingora_bridge::PingoraCoreConnector;
+use crate::app::bridge::TcpConnector;
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxStream, Destination};
 pub use crate::transport::internet::dialer::init_system_dialer_dns;
@@ -39,7 +39,7 @@ impl TcpDialer {
                 .context("transport/internet/tcp: failed to dial to dest")
             };
             // Go DialSystem binds the outbound gateway (sendThrough);
-            // the pingora pool cannot, so dial raw when it is set.
+            // the stream pool cannot, so dial raw when it is set.
             if raw || crate::transport::internet::system_dialer::outbound_gateway().is_some() {
                 let tcp = crate::transport::internet::system_dialer::SystemDialer::dial_addr(addr)
                     .await
@@ -47,9 +47,7 @@ impl TcpDialer {
                 let local = tcp.local_addr().ok();
                 Ok((Box::pin(tcp) as BoxStream, local))
             } else {
-                let stream = PingoraCoreConnector::dial_tcp(addr)
-                    .await
-                    .map_err(dial_err)?;
+                let stream = TcpConnector::dial_tcp(addr).await.map_err(dial_err)?;
                 Ok((stream, None))
             }
         };

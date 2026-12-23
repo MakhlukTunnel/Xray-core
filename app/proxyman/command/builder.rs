@@ -899,9 +899,13 @@ fn inbound_api_security_alpn(
                 dest_type: (!reality.r#type.is_empty()).then(|| reality.r#type.clone()),
                 xver: reality.xver,
                 server_names: reality.server_names.clone(),
-                private_key: Some(hex::encode(&reality.private_key)),
+                private_key: Some(crate::common::hex::encode(&reality.private_key)),
                 max_time_diff: (reality.max_time_diff != 0).then_some(reality.max_time_diff),
-                short_ids: reality.short_ids.iter().map(hex::encode).collect(),
+                short_ids: reality
+                    .short_ids
+                    .iter()
+                    .map(crate::common::hex::encode)
+                    .collect(),
                 mldsa65_seed: (!reality.mldsa65_seed.is_empty()).then(|| {
                     use base64::Engine;
                     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&reality.mldsa65_seed)
@@ -968,8 +972,8 @@ fn outbound_api_tls(
             };
             let client = crate::transport::internet::reality::RealityClient::new(
                 &server_name,
-                &hex::encode(&reality.public_key),
-                &hex::encode(&reality.short_id),
+                &crate::common::hex::encode(&reality.public_key),
+                &crate::common::hex::encode(&reality.short_id),
             )?
             .with_mldsa65_verify_bytes(&reality.mldsa65_verify)?
             .with_spider_y(&reality.spider_x, &reality.spider_y)

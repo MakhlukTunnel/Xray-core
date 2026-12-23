@@ -100,13 +100,14 @@ fn rejects_length_overflow_family_mismatch_and_truncated_addresses() {
 #[test]
 fn matches_independent_little_endian_wire_fixtures() {
     // length=12 LE, flags DNS|REBIND, id=0x1234 LE, address octets, port=53 BE.
-    let bytes = hex::decode("0c00063412080804040035646e73").unwrap();
+    let bytes = crate::common::hex::decode("0c00063412080804040035646e73").unwrap();
     let frame = Frame::decode(&bytes[2..]).unwrap();
     assert_eq!(frame.id, 0x1234);
     assert_eq!(frame.remote, "8.8.4.4:53".parse::<SocketAddr>().unwrap());
     assert_eq!(frame.payload, b"dns");
     assert_eq!(frame.encode().unwrap(), bytes);
-    let bytes = hex::decode("15000802000000000000000000000000000000000101bb").unwrap();
+    let bytes =
+        crate::common::hex::decode("15000802000000000000000000000000000000000101bb").unwrap();
     let frame = Frame::decode(&bytes[2..]).unwrap();
     assert_eq!(frame.remote, "[::1]:443".parse::<SocketAddr>().unwrap());
     assert_eq!(frame.encode().unwrap(), bytes);
