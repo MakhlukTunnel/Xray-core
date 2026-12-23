@@ -1,0 +1,47 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "0.0.0.0",
+      "port": 5353,
+      "protocol": "ssh",
+      "settings": {
+        "clients": [
+          {
+            "username": "alice",
+            "password": "example-password-change-me"
+          }
+        ],
+        "maxChannels": 256,
+        "authenticationTimeout": 60,
+        "idleTimeout": 600
+      },
+      "streamSettings": {
+        "network": "slowdns",
+        "security": "none",
+        "slowdnsSettings": {
+          "domain": "t.example.com",
+          "mtu": 1232,
+          "maxSessions": 64,
+          "maxStreams": 256
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

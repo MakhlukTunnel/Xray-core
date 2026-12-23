@@ -1,6 +1,6 @@
 # Configuration matrix examples
 
-282 client+server JSON pairs (564 files) covering the
+290 client+server JSON pairs (580 files) covering the
 supported protocol x transport x security matrix, carriers
 (SOCKS/HTTP/SSH/SlowDNS/HTTP Custom), other protocols,
 finalmask layers, top-level features, and settings variants.
@@ -91,7 +91,7 @@ firewall allow rule.
 | shadowsocks / kcp / tls | [`shadowsocks-kcp-tls/client.json`](shadowsocks-kcp-tls/client.json) | [`shadowsocks-kcp-tls/server.json`](shadowsocks-kcp-tls/server.json) |
 | VMess security none | [`vmess-security-none/client.json`](vmess-security-none/client.json) | [`vmess-security-none/server.json`](vmess-security-none/server.json) |
 
-## SOCKS/HTTP/SSH carriers and SlowDNS (20 pairs)
+## SOCKS/HTTP/SSH carriers and SlowDNS (28 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -113,6 +113,14 @@ firewall allow rule.
 | vless over SlowDNS (needs DNS delegation for t.example.com) | [`vless-slowdns/client.json`](vless-slowdns/client.json) | [`vless-slowdns/server.json`](vless-slowdns/server.json) |
 | trojan over SlowDNS (needs DNS delegation for t.example.com) | [`trojan-slowdns/client.json`](trojan-slowdns/client.json) | [`trojan-slowdns/server.json`](trojan-slowdns/server.json) |
 | shadowsocks over SlowDNS (needs DNS delegation for t.example.com) | [`shadowsocks-slowdns/client.json`](shadowsocks-slowdns/client.json) | [`shadowsocks-slowdns/server.json`](shadowsocks-slowdns/server.json) |
+| SSH / tcp header type http | [`ssh-tcp-header-http/client.json`](ssh-tcp-header-http/client.json) | [`ssh-tcp-header-http/server.json`](ssh-tcp-header-http/server.json) |
+| SSH / tcp / tls + header type http (inside TLS) | [`ssh-tcp-tls-header-http/client.json`](ssh-tcp-tls-header-http/client.json) | [`ssh-tcp-tls-header-http/server.json`](ssh-tcp-tls-header-http/server.json) |
+| SSH / ws / none | [`ssh-ws-none/client.json`](ssh-ws-none/client.json) | [`ssh-ws-none/server.json`](ssh-ws-none/server.json) |
+| SSH / ws / tls (SSH-WSS) | [`ssh-ws-tls/client.json`](ssh-ws-tls/client.json) | [`ssh-ws-tls/server.json`](ssh-ws-tls/server.json) |
+| SSH / httpupgrade / none | [`ssh-httpupgrade-none/client.json`](ssh-httpupgrade-none/client.json) | [`ssh-httpupgrade-none/server.json`](ssh-httpupgrade-none/server.json) |
+| SSH / httpupgrade / tls | [`ssh-httpupgrade-tls/client.json`](ssh-httpupgrade-tls/client.json) | [`ssh-httpupgrade-tls/server.json`](ssh-httpupgrade-tls/server.json) |
+| ssh over SlowDNS without keys (default Noise NN, no server authentication) | [`ssh-slowdns-nokey/client.json`](ssh-slowdns-nokey/client.json) | [`ssh-slowdns-nokey/server.json`](ssh-slowdns-nokey/server.json) |
+| vless over SlowDNS without keys (default Noise NN, no server authentication) | [`vless-slowdns-nokey/client.json`](vless-slowdns-nokey/client.json) | [`vless-slowdns-nokey/server.json`](vless-slowdns-nokey/server.json) |
 | SSH HTTP Custom prelude inbound with custom response (xray-rs extension) | [`ssh-httpcustom-response/client.json`](ssh-httpcustom-response/client.json) | [`ssh-httpcustom-response/server.json`](ssh-httpcustom-response/server.json) |
 | SSH client private key auth + hostKey pinning (xray-rs extension) | [`ssh-key-auth/client.json`](ssh-key-auth/client.json) | [`ssh-key-auth/server.json`](ssh-key-auth/server.json) |
 
@@ -353,6 +361,8 @@ firewall allow rule.
 | shadowsocks / ws / reality | REALITY only supports tcp/xhttp/grpc transports |
 | shadowsocks / httpupgrade / reality | REALITY only supports tcp/xhttp/grpc transports |
 | shadowsocks / kcp / reality | REALITY only supports tcp/xhttp/grpc transports |
+| ssh ws/httpupgrade + tcp header http / httpcustom / slowdns | two HTTP preludes / carriers at once; rejected clearly |
+| ssh grpc/xhttp/kcp outbound | SSH outbound supports tcp/ws/httpupgrade/httpcustom/slowdns only |
 | httpcustom on non-SSH protocols | HTTP Custom is SSH-outbound only; other protocols reject it as Unsupported |
 | slowdns + tls/reality/ws/grpc/finalmask | SlowDNS includes Noise security and cannot combine with another transport/security layer |
 | shadowsocks method none/plain | unknown cipher method in infra/conf (only AEAD methods build) |

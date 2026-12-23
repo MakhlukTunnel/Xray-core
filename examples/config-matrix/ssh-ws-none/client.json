@@ -1,0 +1,48 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "ssh",
+      "settings": {
+        "address": "203.0.113.10",
+        "port": 2222,
+        "username": "alice",
+        "password": "example-password-change-me",
+        "connectTimeout": 15,
+        "keepAlive": 30,
+        "udpEnabled": true,
+        "dnsOverTcp": true,
+        "udpGatewayHost": "127.0.0.1",
+        "udpGatewayPorts": [
+          7300,
+          7200
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "wsSettings": {
+          "path": "/ws",
+          "host": "example.com"
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ]
+}

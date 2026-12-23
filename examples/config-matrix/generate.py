@@ -251,7 +251,47 @@ for proto in ["ssh", "socks", "http", "vmess", "vless", "trojan", "shadowsocks"]
     inbound = {"tag": "in", "listen": "0.0.0.0", "port": 5353, "protocol": proto, "settings": sset, "streamSettings": SLOWDNS_SERVER}
     pair("carriers", f"{proto}-slowdns", f"{proto} over SlowDNS (needs DNS delegation for t.example.com)",
          client([out, freedom()]), server([inbound]))
+# SSH tcp header http + WS/httpupgrade outbound (increments 252-253)
+SSH_HEADER = {"tcpSettings": {"header": {"type": "http",
+                                         "request": {"version": "1.1", "method": "GET", "path": ["/"],
+                                                     "headers": {"Host": ["example.com"]}},
+                                         "response": {"version": "1.1", "status": "200", "reason": "OK"}}}}
+for name, desc, css, sss in [
+    ("ssh-tcp-header-http", "SSH / tcp header type http",
+     dict({"network": "tcp", "security": "none"}, **SSH_HEADER),
+     dict({"network": "tcp", "security": "none"}, **SSH_HEADER)),
+    ("ssh-tcp-tls-header-http", "SSH / tcp / tls + header type http (inside TLS)",
+     stream("tcp", "tls", "client", SSH_HEADER), stream("tcp", "tls", "server", SSH_HEADER)),
+    ("ssh-ws-none", "SSH / ws / none", stream("ws", "none", "client"), stream("ws", "none", "server")),
+    ("ssh-ws-tls", "SSH / ws / tls (SSH-WSS)", stream("ws", "tls", "client"), stream("ws", "tls", "server")),
+    ("ssh-httpupgrade-none", "SSH / httpupgrade / none",
+     stream("httpupgrade", "none", "client"), stream("httpupgrade", "none", "server")),
+    ("ssh-httpupgrade-tls", "SSH / httpupgrade / tls",
+     stream("httpupgrade", "tls", "client"), stream("httpupgrade", "tls", "server")),
+]:
+    out = {"tag": "proxy", "protocol": "ssh", "settings": SSH_CLIENT, "streamSettings": css}
+    inbound = {"tag": "in", "listen": "0.0.0.0", "port": 2222, "protocol": "ssh", "settings": SSH_SERVER, "streamSettings": sss}
+    pair("carriers", name, desc, client([out, freedom()]), server([inbound]))
+INVALID.append(("ssh ws/httpupgrade + tcp header http / httpcustom / slowdns", "two HTTP preludes / carriers at once; rejected clearly"))
+INVALID.append(("ssh grpc/xhttp/kcp outbound", "SSH outbound supports tcp/ws/httpupgrade/httpcustom/slowdns only"))
 INVALID.append(("httpcustom on non-SSH protocols", "HTTP Custom is SSH-outbound only; other protocols reject it as Unsupported"))
+# SlowDNS without keys (default, Noise NN; keyed pairs above are Noise NK)
+SLOWDNS_CLIENT_NOKEY = {"network": "slowdns", "security": "none",
+                        "slowdnsSettings": {"domain": "t.example.com",
+                                            "resolver": "udp://203.0.113.10:5353", "qtype": "TXT", "udpLimit": 1232}}
+SLOWDNS_SERVER_NOKEY = {"network": "slowdns", "security": "none",
+                        "slowdnsSettings": {"domain": "t.example.com",
+                                            "mtu": 1232, "maxSessions": 64, "maxStreams": 256}}
+for proto in ["ssh", "vless"]:
+    if proto == "ssh":
+        cset, sset = SSH_CLIENT, SSH_SERVER
+    else:
+        cset, sset = proto_settings(proto, "client", 443), proto_settings(proto, "server", 443)
+    out = {"tag": "proxy", "protocol": proto, "settings": cset, "streamSettings": SLOWDNS_CLIENT_NOKEY}
+    inbound = {"tag": "in", "listen": "0.0.0.0", "port": 5353, "protocol": proto, "settings": sset, "streamSettings": SLOWDNS_SERVER_NOKEY}
+    pair("carriers", f"{proto}-slowdns-nokey",
+         f"{proto} over SlowDNS without keys (default Noise NN, no server authentication)",
+         client([out, freedom()]), server([inbound]))
 INVALID.append(("slowdns + tls/reality/ws/grpc/finalmask", "SlowDNS includes Noise security and cannot combine with another transport/security layer"))
 
 # --- 3. other protocols -------------------------------------------------
