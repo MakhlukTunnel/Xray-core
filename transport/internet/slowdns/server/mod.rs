@@ -186,7 +186,6 @@ async fn run(
         records_rx,
         queues,
         notify,
-        Arc::new(capacities),
         settings.udp_limit,
     ));
     let session_clients = clients.clone();

@@ -2,7 +2,7 @@
 //! DNS response scheduling and bounded output routing.
 use super::state::ClientRegistry;
 use crate::transport::internet::slowdns::{
-    dns::{DnsResponse, RCODE_NOERROR, encode_downstream_into},
+    dns::{DnsResponse, RCODE_NOERROR, compute_capacity, encode_downstream_into},
     server::packet::{ClientId, OutboundPacket, PacketBytes},
 };
 use std::{
@@ -64,7 +64,6 @@ pub(super) async fn dns_send_loop(
     mut records: mpsc::Receiver<DnsRecord>,
     queues: Arc<Mutex<HashMap<ClientId, VecDeque<PacketBytes>>>>,
     notify: Arc<Notify>,
-    capacity_by_qtype: Arc<HashMap<u16, usize>>,
     udp_limit: usize,
 ) -> io::Result<()> {
     let mut next_record: Option<DnsRecord> = None;
@@ -86,10 +85,11 @@ pub(super) async fn dns_send_loop(
             && record.response.extended_rcode == 0
             && let Some(client_id) = record.client_id
         {
-            let capacity = capacity_by_qtype
-                .get(&record.response.query.qtype())
-                .copied()
-                .unwrap_or(0);
+            // Cap bundling to this query's advertised EDNS size (512
+            // without EDNS), bounded by the configured ceiling. Packets
+            // that do not fit stay queued for a later, larger poll.
+            let limit = record.response.query.effective_response_limit(udp_limit);
+            let capacity = compute_capacity(record.response.query.qtype(), limit);
             let deadline = tokio::time::Instant::now() + RESPONSE_DELAY;
             loop {
                 // Register the notification before checking the queue to avoid
@@ -170,7 +170,10 @@ pub(super) async fn dns_send_loop(
             };
         let mut response = record.response;
         response.answer = answer;
-        match response.to_wire_into(udp_limit, &mut wire) {
+        match response.to_wire_into(
+            response.query.effective_response_limit(udp_limit),
+            &mut wire,
+        ) {
             Ok(()) => {
                 // A resolver-specific send error must not permanently stop
                 // all downstream traffic. This matches Go sendLoop's policy.

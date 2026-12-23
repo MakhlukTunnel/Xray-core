@@ -25,6 +25,14 @@ pub struct DnsQuery {
 }
 
 impl DnsQuery {
+    /// Adaptive EDNS: the configured MTU is a ceiling, not a minimum.
+    /// A resolver advertising less (provider resolvers mix 512 and 1232)
+    /// caps this response to its advertised size; no EDNS means the
+    /// classic 512-byte DNS limit. Never FORMERR for a small EDNS size.
+    pub fn effective_response_limit(&self, ceiling: usize) -> usize {
+        ceiling.min(self.edns_payload.max(512))
+    }
+
     pub fn opcode(&self) -> u8 {
         ((self.flags >> 11) & 0x0f) as u8
     }
