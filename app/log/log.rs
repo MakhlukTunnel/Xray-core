@@ -66,33 +66,6 @@ impl MaskedMsgWrapper {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn test_parse_mask_address_presets() {
-        assert_eq!(parse_mask_address("half").unwrap(), (16, 32));
-        assert_eq!(parse_mask_address("quarter").unwrap(), (8, 16));
-        assert_eq!(parse_mask_address("full").unwrap(), (0, 0));
-        assert_eq!(parse_mask_address("").unwrap(), (0, 0));
-    }
-    #[test]
-    fn test_parse_mask_address_custom() {
-        assert_eq!(parse_mask_address("/16+/64").unwrap(), (16, 64));
-        assert_eq!(parse_mask_address("/24").unwrap(), (24, 0));
-        assert!(parse_mask_address("/15").is_err());
-    }
-    #[test]
-    fn test_masked_msg_wrapper() {
-        let wrapper = MaskedMsgWrapper::new(16, 32);
-        assert_eq!(wrapper.mask_ipv4_string("192.168.1.100"), "192.168.*.*");
-        let full_mask = MaskedMsgWrapper::new(0, 0);
-        assert_eq!(full_mask.mask_ipv4_string("1.2.3.4"), "[Masked IPv4]");
-        let no_mask = MaskedMsgWrapper::new(32, 128);
-        assert_eq!(no_mask.mask_ipv4_string("1.2.3.4"), "1.2.3.4");
-    }
-}
-
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -469,4 +442,31 @@ pub fn mask_addresses(text: &str, mask4: u8, mask6: u8) -> String {
         i += ch_len;
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn test_parse_mask_address_presets() {
+        assert_eq!(parse_mask_address("half").unwrap(), (16, 32));
+        assert_eq!(parse_mask_address("quarter").unwrap(), (8, 16));
+        assert_eq!(parse_mask_address("full").unwrap(), (0, 0));
+        assert_eq!(parse_mask_address("").unwrap(), (0, 0));
+    }
+    #[test]
+    fn test_parse_mask_address_custom() {
+        assert_eq!(parse_mask_address("/16+/64").unwrap(), (16, 64));
+        assert_eq!(parse_mask_address("/24").unwrap(), (24, 0));
+        assert!(parse_mask_address("/15").is_err());
+    }
+    #[test]
+    fn test_masked_msg_wrapper() {
+        let wrapper = MaskedMsgWrapper::new(16, 32);
+        assert_eq!(wrapper.mask_ipv4_string("192.168.1.100"), "192.168.*.*");
+        let full_mask = MaskedMsgWrapper::new(0, 0);
+        assert_eq!(full_mask.mask_ipv4_string("1.2.3.4"), "[Masked IPv4]");
+        let no_mask = MaskedMsgWrapper::new(32, 128);
+        assert_eq!(no_mask.mask_ipv4_string("1.2.3.4"), "1.2.3.4");
+    }
 }

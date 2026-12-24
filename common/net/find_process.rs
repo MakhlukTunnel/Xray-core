@@ -105,7 +105,10 @@ impl ProcessFinder {
         dst: Option<SocketAddr>,
     ) -> Result<Option<ProcessInfo>> {
         #[cfg(target_os = "windows")]
-        let res = Ok(windows_impl::find_process(is_tcp, src));
+        let res = {
+            let _ = dst;
+            Ok(windows_impl::find_process(is_tcp, src))
+        };
         #[cfg(any(
             all(target_os = "linux", not(target_os = "android")),
             target_os = "macos"

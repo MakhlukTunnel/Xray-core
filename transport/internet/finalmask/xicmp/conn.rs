@@ -83,6 +83,7 @@ fn recv_from_socket(
     buf: &mut [u8],
     ipv4: bool,
 ) -> std::io::Result<(usize, SocketAddr)> {
+    #[cfg(unix)]
     use std::os::fd::AsRawFd;
     #[cfg(unix)]
     {

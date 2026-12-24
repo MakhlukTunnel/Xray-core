@@ -403,13 +403,11 @@ impl Server {
         let mut session =
             SessionContext::new(&self.tag, request.destination.clone()).with_inbound_name("socks");
         session.local = Some(local);
-        session.user = request.user.or_else(|| {
-            Some(User::with_email(
-                crate::common::uuid::Uuid::nil(),
-                "",
-                self.settings.user_level,
-            ))
-        });
+        session.user = request.user.or(Some(User::with_email(
+            crate::common::uuid::Uuid::nil(),
+            "",
+            self.settings.user_level,
+        )));
         session.sniffing_request = sniffing;
         let idle = dispatcher.packet_timeouts(&session).connection_idle;
         let mut socket = TempUdpConn::new(
@@ -674,13 +672,11 @@ impl Server {
         let mut session =
             SessionContext::new(&self.tag, request.destination).with_inbound_name(PROTOCOL_NAME);
         session.source = Some(remote);
-        session.user = request.user.or_else(|| {
-            Some(User::with_email(
-                crate::common::uuid::Uuid::nil(),
-                "",
-                self.settings.user_level,
-            ))
-        });
+        session.user = request.user.or(Some(User::with_email(
+            crate::common::uuid::Uuid::nil(),
+            "",
+            self.settings.user_level,
+        )));
         Ok(Handshake::Tcp(InboundResult { stream, session }))
     }
 
