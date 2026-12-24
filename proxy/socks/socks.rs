@@ -663,8 +663,8 @@ impl Server {
             return Ok(Handshake::Udp(stream, request));
         }
         if !request.replied {
-            let (address, port) = local.map_or_else(
-                || (Address::Ipv4(std::net::Ipv4Addr::UNSPECIFIED), 0),
+            let (address, port) = local.map_or(
+                (Address::Ipv4(std::net::Ipv4Addr::UNSPECIFIED), 0),
                 |local| (Address::ip(local.ip()), local.port()),
             );
             Self::write_reply(&mut stream, STATUS_SUCCESS, address, port).await?;
