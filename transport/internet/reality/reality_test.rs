@@ -195,13 +195,15 @@ mod tests {
     }
 
     fn mldsa65_seed_and_verify() -> (String, String) {
-        use base64::Engine;
+        use crate::common::base64::Engine;
         use ml_dsa::{Keypair, MlDsa65, Seed, SigningKey};
         let seed: Vec<u8> = (0u8..32).collect();
         let key = SigningKey::<MlDsa65>::from_seed(&Seed::from(
             <[u8; 32]>::try_from(seed.as_slice()).unwrap(),
         ));
-        let encode = |bytes: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
+        let encode = |bytes: &[u8]| {
+            crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+        };
         (encode(&seed), encode(&key.verifying_key().encode()))
     }
 
@@ -213,13 +215,14 @@ mod tests {
         let (seed, verify) = mldsa65_seed_and_verify();
         // Wrong verify key: seed 32..64.
         let wrong_verify = {
-            use base64::Engine;
+            use crate::common::base64::Engine;
             use ml_dsa::{Keypair, MlDsa65, Seed, SigningKey};
             let seed: Vec<u8> = (32u8..64).collect();
             let key = SigningKey::<MlDsa65>::from_seed(&Seed::from(
                 <[u8; 32]>::try_from(seed.as_slice()).unwrap(),
             ));
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.verifying_key().encode())
+            crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .encode(key.verifying_key().encode())
         };
         for (verify_key, should_pass) in [(verify, true), (wrong_verify, false)] {
             let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());

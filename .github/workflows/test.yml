@@ -6,6 +6,7 @@ name: Tests and Checkings
 # parallelism on memory-constrained machines.
 "on":
   push:
+    branches: ["**"]
     # Tag pushes are covered by release.yml; the same commit already
     # ran these tests on main.
     tags-ignore: ["v*"]

@@ -420,7 +420,7 @@ async fn independent_go_client_drives_dispatcher_dns_proxy_over_tcp_and_udp() {
     let path = std::env::temp_dir().join(format!(
         "xray-proxy-dns-peer-{}-{}",
         std::process::id(),
-        uuid::Uuid::new_v4()
+        crate::common::uuid::Uuid::new_v4()
     ));
     struct Executable(std::path::PathBuf);
     impl Drop for Executable {

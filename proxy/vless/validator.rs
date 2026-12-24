@@ -1,11 +1,11 @@
 use crate::common::errors::{Error, Result};
 use crate::common::protocol::{User, user_pb};
 use crate::common::serial::TypedMessage;
+use crate::common::uuid::Uuid;
 use crate::common::uuid::process_uuid;
 use prost::Message;
 use std::collections::HashMap;
 use std::sync::RwLock;
-use uuid::Uuid;
 
 const ACCOUNT_TYPE: &str = "xray.proxy.vless.Account";
 

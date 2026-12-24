@@ -56,7 +56,10 @@ async fn independent_go_upload_queue_traces_blocking_and_close() {
         {"capacity":1,"actions":[{"op":"push","seq":1,"data":"gap"},{"op":"start-read","size":10},{"op":"pending"},{"op":"push","seq":2,"data":"two"},{"op":"pending"},{"op":"push","seq":3,"data":"three"},{"op":"finish"}]},
         {"capacity":0,"actions":[{"op":"start-push","seq":0,"data":"unbuffered"},{"op":"pending"},{"op":"read","size":32},{"op":"finish"}]}
     ]);
-    let dir = std::env::temp_dir().join(format!("xray-inc52-queue-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!(
+        "xray-inc52-queue-{}",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::create_dir(&dir).unwrap();
     let path = dir.join("cases.json");
     std::fs::write(&path, serde_json::to_vec(&cases).unwrap()).unwrap();

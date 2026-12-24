@@ -1,9 +1,9 @@
 use crate::common::errors::{Error, Result};
 use crate::common::protocol::User;
+use crate::common::uuid::Uuid;
 use crate::common::uuid::process_uuid;
 use std::collections::HashMap;
 use std::sync::RwLock;
-use uuid::Uuid;
 
 pub struct MemoryValidator {
     users: RwLock<HashMap<[u8; 16], User>>,

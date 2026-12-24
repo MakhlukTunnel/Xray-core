@@ -48,7 +48,7 @@ use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// Mirror of Go `netip.Prefix`: an address plus a prefix length. Unlike
-/// `ipnet::IpNet`, the address is kept as given so unmasked prefixes can
+/// `crate::common::ipnet::IpNet`, the address is kept as given so unmasked prefixes can
 /// be detected exactly like Go's `Prefix.Masked()` comparison.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Prefix {

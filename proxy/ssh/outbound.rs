@@ -1,4 +1,5 @@
 //! SSH outbound client. The carrier supplies bytes; russh implements SSH.
+use crate::common::base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxPacketConn;
 use crate::common::net::{Address, BoxStream, Destination, Network};
@@ -6,7 +7,6 @@ use crate::common::protocol::SessionContext;
 use crate::features::outbound::OutboundHandler;
 use crate::transport::internet::{TlsClient, system_dialer::SystemDialer};
 use async_trait::async_trait;
-use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use russh::{
     client,
     keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKey},

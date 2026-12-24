@@ -95,7 +95,6 @@ mod tests {
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicU8, Ordering};
-use tracing_subscriber::{EnvFilter, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -175,18 +174,8 @@ pub fn init_logger(level_str: &str) {
 }
 
 pub fn init_logger_ext(level_str: &str, file_path: Option<&str>) {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(level_str));
-    if let Some(path) = file_path {
-        let writer = MultiWriter::new(Some(path));
-        let _ = fmt()
-            .with_env_filter(filter)
-            .with_target(false)
-            .with_ansi(false)
-            .with_writer(move || writer.clone())
-            .try_init();
-    } else {
-        let _ = fmt().with_env_filter(filter).with_target(false).try_init();
-    }
+    let writer = file_path.map(|path| MultiWriter::new(Some(path)));
+    super::tracing_fmt::init_logger(level_str, writer);
 }
 
 pub struct LogManager {

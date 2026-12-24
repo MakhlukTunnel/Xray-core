@@ -1,11 +1,11 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::uuid::Uuid;
     use crate::infra::conf::Config;
     use crate::testing::scenarios::common::{TestEnvironment, pick_port};
     use crate::testing::servers::tcp::{Server as TcpServer, xor_processor};
     use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use uuid::Uuid;
 
     fn portal_config(
         external_port: u16,

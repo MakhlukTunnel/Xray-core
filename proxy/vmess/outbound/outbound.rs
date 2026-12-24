@@ -1,12 +1,12 @@
 use crate::common::errors::Result;
 use crate::common::net::{BoxStream, Destination, Network};
 use crate::common::protocol::{RequestCommand, SessionContext};
+use crate::common::uuid::Uuid;
 use crate::features::outbound::OutboundHandler;
 use crate::proxy::vmess::encoding::{RequestHeader, stream::wrap_client};
 use crate::transport::internet::TlsClient;
 use async_trait::async_trait;
 use std::sync::Arc;
-use uuid::Uuid;
 
 pub struct Client {
     tag: String,

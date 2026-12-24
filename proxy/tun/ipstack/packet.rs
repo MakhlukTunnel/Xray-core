@@ -1,6 +1,8 @@
 use crate::proxy::tun::ipstack::error::IpStackError;
-use etherparse::{Ipv4Header, Ipv6Header, NetSlice, SlicedPacket, TcpHeader, UdpHeader};
+use crate::proxy::tun::ipstack::headers::{TcpHeader, parse_ip};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+pub(crate) use crate::proxy::tun::ipstack::headers::{IpHeader, TransportHeader};
 
 #[derive(Eq, Hash, PartialEq, Debug, Clone, Copy)]
 pub struct NetworkTuple {
@@ -34,19 +36,6 @@ pub mod tcp_flags {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum IpHeader {
-    Ipv4(Ipv4Header),
-    Ipv6(Ipv6Header),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum TransportHeader {
-    Tcp(TcpHeader),
-    Udp(UdpHeader),
-    Unknown,
-}
-
-#[derive(Debug, Clone)]
 pub struct NetworkPacket {
     pub(crate) ip: IpHeader,
     pub(crate) transport: TransportHeader,
@@ -55,38 +44,15 @@ pub struct NetworkPacket {
 
 impl NetworkPacket {
     pub fn parse(buf: &[u8]) -> Result<Self, IpStackError> {
-        let p = SlicedPacket::from_ip(buf).map_err(|_| IpStackError::InvalidPacket)?;
-        let ip = p.net.ok_or(IpStackError::InvalidPacket)?;
-
-        let (ip, ip_payload) = match ip {
-            NetSlice::Ipv4(ip) => (
-                IpHeader::Ipv4(ip.header().to_header()),
-                ip.payload().payload,
-            ),
-            NetSlice::Ipv6(ip) => (
-                IpHeader::Ipv6(ip.header().to_header()),
-                ip.payload().payload,
-            ),
-            NetSlice::Arp(_) => return Err(IpStackError::UnsupportedTransportProtocol),
-        };
-        let (transport, payload) = match p.transport {
-            Some(etherparse::TransportSlice::Tcp(h)) => {
-                (TransportHeader::Tcp(h.to_header()), h.payload())
-            }
-            Some(etherparse::TransportSlice::Udp(u)) => {
-                (TransportHeader::Udp(u.to_header()), u.payload())
-            }
-            _ => (TransportHeader::Unknown, ip_payload),
-        };
-        let payload = if payload.is_empty() {
+        let parsed = parse_ip(buf).ok_or(IpStackError::InvalidPacket)?;
+        let payload = if parsed.payload.is_empty() {
             None
         } else {
-            Some(payload.to_vec())
+            Some(parsed.payload.to_vec())
         };
-
         Ok(NetworkPacket {
-            ip,
-            transport,
+            ip: parsed.ip,
+            transport: parsed.transport,
             payload,
         })
     }
@@ -132,14 +98,14 @@ impl NetworkPacket {
     pub fn to_bytes(&self) -> Result<Vec<u8>, IpStackError> {
         let mut buf = Vec::new();
         match self.ip {
-            IpHeader::Ipv4(ref ip) => ip.write(&mut buf)?,
-            IpHeader::Ipv6(ref ip) => ip.write(&mut buf)?,
+            IpHeader::Ipv4(ref ip) => ip.write(&mut buf),
+            IpHeader::Ipv6(ref ip) => ip.write(&mut buf),
         }
         match self.transport {
-            TransportHeader::Tcp(ref h) => h.write(&mut buf)?,
-            TransportHeader::Udp(ref h) => h.write(&mut buf)?,
-            _ => {}
-        };
+            TransportHeader::Tcp(ref h) => h.write(&mut buf),
+            TransportHeader::Udp(ref h) => h.write(&mut buf),
+            TransportHeader::Unknown => {}
+        }
 
         if let Some(payload) = &self.payload {
             buf.extend_from_slice(payload);

@@ -1,3 +1,4 @@
+use super::x509::Certificate;
 use rustls::{
     CertificateError, DigitallySignedStruct, Error, RootCertStore, SignatureScheme,
     client::{
@@ -10,7 +11,6 @@ use rustls::{
 };
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-use x509_parser::prelude::{FromDer, X509Certificate};
 
 #[derive(Debug)]
 pub(crate) enum PeerPolicy {
@@ -83,35 +83,34 @@ impl PeerVerifier {
     }
 }
 
-fn parse_cert(der: &[u8]) -> Result<X509Certificate<'_>, Error> {
+fn parse_cert(der: &[u8]) -> Result<Certificate<'_>, Error> {
     let invalid = || Error::InvalidCertificate(CertificateError::BadEncoding);
-    let (remaining, cert) = X509Certificate::from_der(der).map_err(|_| invalid())?;
-    if !remaining.is_empty() {
+    let cert = Certificate::parse(der).map_err(|_| invalid())?;
+    if cert.has_duplicate_extensions() {
         return Err(invalid());
     }
-    cert.extensions_map().map_err(|_| invalid())?;
     Ok(cert)
 }
 
 // RootCertStore retains only the trust anchor, dropping validity and usages.
 // Go checks those fields when validating a chain to a pinned authority.
-fn validate_anchor(cert: &X509Certificate<'_>, now: UnixTime) -> Result<(), Error> {
+fn validate_anchor(cert: &Certificate<'_>, now: UnixTime) -> Result<(), Error> {
     let now = now.as_secs() as i64;
-    if now < cert.validity().not_before.timestamp() {
+    if now < cert.not_before {
         return Err(Error::InvalidCertificate(CertificateError::NotValidYet));
     }
-    if now > cert.validity().not_after.timestamp() {
+    if now > cert.not_after {
         return Err(Error::InvalidCertificate(CertificateError::Expired));
     }
     let invalid = |_| Error::InvalidCertificate(CertificateError::BadEncoding);
     if cert
         .key_usage()
         .map_err(invalid)?
-        .is_some_and(|ku| ku.value.flags != 0 && !ku.value.key_cert_sign())
+        .is_some_and(|ku| ku.flags != 0 && !ku.key_cert_sign())
         || cert
             .extended_key_usage()
             .map_err(invalid)?
-            .is_some_and(|ku| !ku.value.any && !ku.value.server_auth)
+            .is_some_and(|ku| !ku.any && !ku.server_auth)
     {
         return Err(Error::InvalidCertificate(CertificateError::InvalidPurpose));
     }

@@ -3,6 +3,7 @@ pub const CONF_DIR: &str = "conf";
 use crate::app::router::Router;
 use crate::common::errors::{Error, Result};
 use crate::common::net::Destination;
+use crate::common::uuid::Uuid;
 use crate::features::inbound::InboundHandler;
 use crate::features::outbound::OutboundHandler;
 use crate::proxy as p;
@@ -12,7 +13,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
-use uuid::Uuid;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Config {
@@ -769,6 +769,31 @@ fn validate_fingerprint(fingerprint: &str, reality: bool) -> Result<()> {
     Ok(())
 }
 
+/// OneRing carrier gate (mt-box baseline): the custom
+/// ClientHello is a TCP TLS shape, so QUIC carriers and gRPC
+/// (forced http/1.1 ALPN) reject it. `alpn` is the configured
+/// list, before OneRing forces http/1.1.
+fn check_one_ring_network(network: &str, alpn: Option<&[String]>) -> Result<()> {
+    let network = network.to_ascii_lowercase();
+    let alpn: &[String] = alpn.unwrap_or_default();
+    let masque_h3 =
+        network == "masque" && !(alpn.iter().any(|p| p == "h2") && !alpn.iter().any(|p| p == "h3"));
+    let is_quic = network == "hysteria"
+        || masque_h3
+        || matches!(network.as_str(), "xhttp" | "splithttp") && alpn == ["h3"];
+    if is_quic {
+        return Err(Error::Config(
+            "OneRing's custom ClientHello is supported for TCP TLS, not QUIC".into(),
+        ));
+    }
+    if network == "grpc" {
+        return Err(Error::Config(
+            "OneRing forces ALPN http/1.1 and is incompatible with gRPC HTTP/2".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn build_optional_tls(
     ss: Option<&StreamSettingsConfig>,
     addr: &str,
@@ -780,6 +805,15 @@ pub(crate) fn build_optional_tls(
         let rc = ss.reality_settings.as_ref().ok_or_else(|| {
             Error::Config("security='reality' but missing realitySettings".into())
         })?;
+        if let Some(name) = rc.server_name.as_deref()
+            && crate::transport::internet::tls::parse_one_ring_server_name(name)
+                .map_err(Error::Config)?
+                .is_some()
+        {
+            return Err(Error::Config(
+                "OneRing cannot be combined with REALITY".into(),
+            ));
+        }
         let sni = rc
             .server_name
             .as_deref()
@@ -815,8 +849,15 @@ pub(crate) fn build_optional_tls(
     if ss.security.as_deref() != Some("tls") {
         return Ok((None, None));
     }
-    let cfg = ss.tls_settings.clone().unwrap_or_default();
-    validate_fingerprint(cfg.fingerprint.as_deref().unwrap_or(""), false)?;
+    let mut cfg = ss.tls_settings.clone().unwrap_or_default();
+    if cfg.one_ring()?.is_some() {
+        // The configured fingerprint is ignored under OneRing
+        // (baseline), so it is not validated either.
+        check_one_ring_network(ss.effective_network(), cfg.alpn.as_deref())?;
+        cfg.apply_one_ring()?;
+    } else {
+        validate_fingerprint(cfg.fingerprint.as_deref().unwrap_or(""), false)?;
+    }
     let policy = cfg.peer_policy()?;
     let roots = tls_trust_roots(&cfg)?;
     let sni = cfg
@@ -3185,7 +3226,13 @@ fn build_vless_outbound(
             }
             match ss.security.as_deref() {
                 Some("tls") => {
-                    let tls_cfg = ss.tls_settings.clone().unwrap_or_default();
+                    let mut tls_cfg = ss.tls_settings.clone().unwrap_or_default();
+                    if tls_cfg.one_ring()?.is_some() {
+                        check_one_ring_network(&net, tls_cfg.alpn.as_deref())?;
+                        tls_cfg.apply_one_ring()?;
+                    } else {
+                        validate_fingerprint(tls_cfg.fingerprint.as_deref().unwrap_or(""), false)?;
+                    }
                     let policy = tls_cfg.peer_policy()?;
                     let roots = tls_trust_roots(&tls_cfg)?;
                     let sni = tls_cfg
@@ -3194,7 +3241,6 @@ fn build_vless_outbound(
                         .filter(|s| !s.trim().is_empty())
                         .or_else(|| ws_host.clone().filter(|s| !s.trim().is_empty()))
                         .unwrap_or_else(|| addr_str.to_string());
-                    validate_fingerprint(tls_cfg.fingerprint.as_deref().unwrap_or(""), false)?;
                     let alpn = resolve_alpn(&net, tls_cfg.alpn.clone());
                     let alpn11 = alpn == [b"http/1.1".to_vec()];
                     let mut client = TlsClient::with_versions(

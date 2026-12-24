@@ -111,7 +111,7 @@ async fn firewall_api_and_domain_predial_block_without_opening_target() {
 #[ignore = "requires Go and read-only primary Xray baseline"]
 async fn independent_go_freedom_firewall_live_tcp_and_udp() {
     tokio::time::timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-firewall-live-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
+        let dir=std::env::temp_dir().join(format!("xray-firewall-live-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
         let executable=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&executable).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/shadowsocks/testdata/peer.go")).current_dir("/root/Xray-core").output().await.unwrap();
         assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
@@ -223,7 +223,7 @@ async fn firewall_defaults_use_protocol_identity_and_explicit_allow_precedes_def
 async fn independent_go_default_firewall_and_explicit_override() {
     use tokio::io::{AsyncBufReadExt, BufReader};
     tokio::time::timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-default-firewall-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
+        let dir=std::env::temp_dir().join(format!("xray-default-firewall-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
         let executable=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&executable).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/shadowsocks/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();
         assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));

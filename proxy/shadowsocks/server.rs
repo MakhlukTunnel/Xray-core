@@ -234,7 +234,7 @@ impl InboundHandler for Server {
             SessionContext::new(&self.tag, destination).with_inbound_name("shadowsocks");
         session.source = Some(remote_addr);
         session.user = Some(crate::common::protocol::User::with_email(
-            uuid::Uuid::nil(),
+            crate::common::uuid::Uuid::nil(),
             user.email.clone(),
             user.level,
         ));
@@ -344,7 +344,7 @@ async fn serve_udp_source(
                     let mut session = SessionContext::new(&tag, first.clone()).with_inbound_name("shadowsocks");
                     session.source = Some(remote);
                     session.user = Some(crate::common::protocol::User::with_email(
-                        uuid::Uuid::nil(), authenticated.email.clone(), authenticated.level));
+                        crate::common::uuid::Uuid::nil(), authenticated.email.clone(), authenticated.level));
                     match dispatcher.connect_packet(session).await {
                         Ok(connection) => {
                             ray.2 = CancellationToken::new();

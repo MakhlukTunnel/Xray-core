@@ -120,7 +120,8 @@ fn disk_roots_read_first_bundle_and_all_directories_once() {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
-    let path = std::env::temp_dir().join(format!("xray-ca-{}", uuid::Uuid::new_v4()));
+    let path =
+        std::env::temp_dir().join(format!("xray-ca-{}", crate::common::uuid::Uuid::new_v4()));
     fs::create_dir(&path).unwrap();
     let _cleanup = Temp(path.clone());
     let cert = || {

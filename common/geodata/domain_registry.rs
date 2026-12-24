@@ -22,7 +22,7 @@ impl DynamicDomainMatcher {
 }
 struct RegistryState {
     factory: DomainMatcherFactory,
-    matchers: WeakCacheMap<uuid::Uuid, DynamicDomainMatcher>,
+    matchers: WeakCacheMap<crate::common::uuid::Uuid, DynamicDomainMatcher>,
 }
 pub struct DomainRegistry {
     state: Mutex<RegistryState>,
@@ -56,7 +56,9 @@ impl DomainRegistry {
             rules: rules.to_owned(),
             state: RwLock::new(Arc::new(matcher)),
         });
-        state.matchers.store(uuid::Uuid::new_v4(), &result);
+        state
+            .matchers
+            .store(crate::common::uuid::Uuid::new_v4(), &result);
         Ok(result)
     }
     // No domain constraint is distinct from a site with zero selected entries.

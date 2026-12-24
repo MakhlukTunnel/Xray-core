@@ -1,8 +1,8 @@
 #![cfg(target_os = "linux")]
 
 use super::hub_linux::{read_udp_msg, retrieve_original_dest};
+use crate::common::base64::{Engine, engine::general_purpose::STANDARD};
 use crate::transport::internet::{sockopt::SocketOptions, system_listener::SystemListener};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use std::{net::SocketAddr, process::Stdio, time::Duration};
 use tokio::{
@@ -15,7 +15,7 @@ use tokio::{
 #[ignore = "requires primary read-only Go baseline for UDP ancillary interoperability"]
 async fn independent_go_udp_original_destination_and_recvmsg() {
     timeout(Duration::from_secs(120), async {
-        let dir = std::env::temp_dir().join(format!("xray-inc64-udp-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-inc64-udp-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let build = tokio::process::Command::new("go")

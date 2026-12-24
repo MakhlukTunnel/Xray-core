@@ -1598,6 +1598,13 @@ const MODERN: &[&str] = &[
 /// websocket ALPN rewrite is applied by the caller through
 /// `websocket_alpn`.
 pub fn profile_for(name: &str, config_alpn: &[Vec<u8>]) -> Option<FingerprintProfile> {
+    // Internal OneRing marker (set from the tlsSettings
+    // serverName `onering:REAL:BUG` form, never a user-written
+    // fingerprint): fixed ClientHello with the bug name in the
+    // private 0xff00 extension. See super::onering.
+    if let Some(bug) = super::onering::one_ring_bug_domain(name) {
+        return Some(super::onering::one_ring_profile(bug, config_alpn));
+    }
     match name {
         "random" => {
             // Go picks one ModernFingerprints entry at init.

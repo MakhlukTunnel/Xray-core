@@ -1,13 +1,14 @@
+use crate::common::base64::Engine;
+use crate::common::base64::engine::general_purpose::STANDARD;
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxStream, CncConnection, Destination};
 use crate::common::protocol::{SessionContext, User};
+use crate::common::uuid::Uuid;
 use crate::features::inbound::{InboundHandler, InboundResult};
 use crate::proxy::http::PrefixedStream;
 use crate::proxy::http::config::ServerConfig;
 use crate::proxy::http::server::plain;
 use async_trait::async_trait;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
@@ -15,7 +16,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWriteExt, ReadBuf};
-use uuid::Uuid;
 
 /// HTTP proxy inbound mirroring Go `proxy/http/server.go`
 /// `ProcessWithFirstbyte`: read request, authenticate, log,

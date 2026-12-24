@@ -10,10 +10,10 @@ pub struct ParsedRequest {
 }
 
 pub fn read_request(data: &[u8]) -> Result<ParsedRequest> {
-    let mut headers = [httparse::EMPTY_HEADER; 64];
-    let mut req = httparse::Request::new(&mut headers);
+    let mut headers = [crate::common::http_parse::EMPTY_HEADER; 64];
+    let mut req = crate::common::http_parse::Request::new(&mut headers);
     match req.parse(data) {
-        Ok(httparse::Status::Complete(_)) => {
+        Ok(crate::common::http_parse::Status::Complete(_)) => {
             let mut header_map = HashMap::new();
             for h in req.headers {
                 header_map
@@ -30,7 +30,7 @@ pub fn read_request(data: &[u8]) -> Result<ParsedRequest> {
                 headers: header_map,
             })
         }
-        Ok(httparse::Status::Partial) => Err(Error::Eof),
+        Ok(crate::common::http_parse::Status::Partial) => Err(Error::Eof),
         Err(e) => Err(Error::Protocol(format!("malformed HTTP request: {}", e))),
     }
 }

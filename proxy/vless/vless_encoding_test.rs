@@ -2,9 +2,9 @@
 mod tests {
     use crate::common::net::{Address, Destination};
     use crate::common::protocol::RequestCommand;
+    use crate::common::uuid::Uuid;
     use crate::proxy::vless::encoding::{Addons, RequestHeader, ResponseHeader};
     use std::io::Cursor;
-    use uuid::Uuid;
 
     #[tokio::test]
     async fn test_vless_addons_protobuf_roundtrip() {

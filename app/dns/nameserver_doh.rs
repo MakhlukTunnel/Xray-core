@@ -670,9 +670,9 @@ impl DohNameServer {
             }
             buf.extend_from_slice(&chunk[..n]);
             if header_len == 0 {
-                let mut headers = [httparse::EMPTY_HEADER; 32];
-                let mut resp = httparse::Response::new(&mut headers);
-                if let Ok(httparse::Status::Complete(hlen)) = resp.parse(&buf) {
+                let mut headers = [crate::common::http_parse::EMPTY_HEADER; 32];
+                let mut resp = crate::common::http_parse::Response::new(&mut headers);
+                if let Ok(crate::common::http_parse::Status::Complete(hlen)) = resp.parse(&buf) {
                     header_len = hlen;
                     if let Some(code) = resp.code
                         && code != 200

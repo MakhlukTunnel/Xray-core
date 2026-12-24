@@ -9,7 +9,7 @@ use crate::common::errors::{Error, Result};
 /// Go `addressPool`: hands out host addresses from one prefix,
 /// round-robin from `next`, skipping the server address itself.
 pub struct AddressPool {
-    pub prefix: ipnet::IpNet,
+    pub prefix: crate::common::ipnet::IpNet,
     server: IpAddr,
     first: IpAddr,
     last: IpAddr,
@@ -45,7 +45,7 @@ fn prev_addr(addr: IpAddr) -> IpAddr {
 }
 
 /// Go `lastAddr`.
-fn last_addr(prefix: &ipnet::IpNet) -> IpAddr {
+fn last_addr(prefix: &crate::common::ipnet::IpNet) -> IpAddr {
     let host_bits = prefix.max_prefix_len() - prefix.prefix_len();
     let network = addr_to_u128(prefix.network());
     let mask = if host_bits >= 128 {
@@ -59,7 +59,7 @@ fn last_addr(prefix: &ipnet::IpNet) -> IpAddr {
 impl AddressPool {
     /// Go `newAddressPool`. `address` is the server host address
     /// with its prefix, e.g. `10.13.0.1/24`.
-    pub fn new(address: ipnet::IpNet) -> Result<Self> {
+    pub fn new(address: crate::common::ipnet::IpNet) -> Result<Self> {
         let server = address.addr();
         if matches!(server, IpAddr::V6(v6) if v6.to_ipv4_mapped().is_some()) {
             return Err(Error::Message(format!("invalid address {address}")));

@@ -5,6 +5,7 @@
 //! packet admission waits for the request FIN, like net/http's
 //! WroteRequest trace on the H2 path.
 use super::http::{Body, Reader};
+use crate::common::http_body::BodyExt;
 use crate::{
     common::{
         errors::{Error, Result},
@@ -18,7 +19,6 @@ use crate::{
     },
 };
 use bytes::{Buf, Bytes};
-use http_body_util::BodyExt;
 use std::{
     io,
     net::{IpAddr, SocketAddr},

@@ -8,8 +8,8 @@
 use super::config_pb::ResolverProto;
 use super::resolver::Resolver;
 use crate::common::errors::{Error, Result};
+use crate::common::http_body::{BodyExt, Full};
 use bytes::{Buf, Bytes};
-use http_body_util::{BodyExt, Full};
 use hyper_util::rt::TokioIo;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};

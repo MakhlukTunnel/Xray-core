@@ -9,8 +9,8 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
+use crate::common::base64::Engine;
 use async_trait::async_trait;
-use base64::Engine;
 use tokio::sync::mpsc;
 
 use super::account::{MemoryAccount, MemoryUser, Validator};
@@ -130,7 +130,7 @@ impl Server {
         let mut pools = Vec::new();
         let mut local = Vec::new();
         for s in &config.address {
-            let prefix: ipnet::IpNet = s
+            let prefix: crate::common::ipnet::IpNet = s
                 .parse()
                 .map_err(|e| Error::Message(format!("invalid address {s} > {e}")))?;
             if local
@@ -351,7 +351,7 @@ impl Server {
             session.inbound_name = Some("masque".into());
             session.source = Some(local);
             session.user = Some(crate::common::protocol::User {
-                id: uuid::Uuid::nil(),
+                id: crate::common::uuid::Uuid::nil(),
                 email: tunnel.user.email.clone(),
                 level: tunnel.user.level,
             });
@@ -670,7 +670,9 @@ pub fn basic_auth(header: Option<&str>) -> (String, String) {
     else {
         return (String::new(), String::new());
     };
-    let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(encoded.trim()) else {
+    let Ok(decoded) =
+        crate::common::base64::engine::general_purpose::STANDARD.decode(encoded.trim())
+    else {
         return (String::new(), String::new());
     };
     let Ok(text) = String::from_utf8(decoded) else {

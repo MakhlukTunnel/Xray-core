@@ -129,7 +129,10 @@ async fn xmux_retirement_at_expiry() {
 #[tokio::test]
 #[ignore = "requires primary read-only Go XMUX"]
 async fn independent_go_xmux_selection_and_retirement() {
-    let dir = std::env::temp_dir().join(format!("xray-inc52-mux-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!(
+        "xray-inc52-mux-{}",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::create_dir(&dir).unwrap();
     let exe = dir.join("peer");
     let output = tokio::process::Command::new("go")

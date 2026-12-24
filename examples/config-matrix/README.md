@@ -1,6 +1,6 @@
 # Configuration matrix examples
 
-290 client+server JSON pairs (580 files) covering the
+291 client+server JSON pairs (582 files) covering the
 supported protocol x transport x security matrix, carriers
 (SOCKS/HTTP/SSH/SlowDNS/HTTP Custom), other protocols,
 finalmask layers, top-level features, and settings variants.
@@ -226,7 +226,7 @@ firewall allow rule.
 | sniffing domainsExcluded + metadataOnly | [`feature-sniffing-domains-excluded/client.json`](feature-sniffing-domains-excluded/client.json) | [`feature-sniffing-domains-excluded/server.json`](feature-sniffing-domains-excluded/server.json) |
 | sniffing ipsExcluded + routeOnly | [`feature-sniffing-ips-excluded/client.json`](feature-sniffing-ips-excluded/client.json) | [`feature-sniffing-ips-excluded/server.json`](feature-sniffing-ips-excluded/server.json) |
 
-## Settings variants (114 pairs)
+## Settings variants (115 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -245,6 +245,7 @@ firewall allow rule.
 | VLESS gRPC multiMode + idle timeout | [`vless-grpc-multi-mode/client.json`](vless-grpc-multi-mode/client.json) | [`vless-grpc-multi-mode/server.json`](vless-grpc-multi-mode/server.json) |
 | VLESS WebSocket headers + heartbeatPeriod | [`vless-ws-headers-heartbeat/client.json`](vless-ws-headers-heartbeat/client.json) | [`vless-ws-headers-heartbeat/server.json`](vless-ws-headers-heartbeat/server.json) |
 | TLS fingerprint chrome + alpn h2/http1.1 + allowInsecure false | [`vless-tls-fingerprint-alpn/client.json`](vless-tls-fingerprint-alpn/client.json) | [`vless-tls-fingerprint-alpn/server.json`](vless-tls-fingerprint-alpn/server.json) |
+| TLS OneRing serverName onering:REAL:BUG (real SNI, bug name in private 0xff00 ClientHello extension, forced http/1.1 ALPN, verification off) | [`vless-tls-onering/client.json`](vless-tls-onering/client.json) | [`vless-tls-onering/server.json`](vless-tls-onering/server.json) |
 | VLESS TLS Encrypted Client Hello (echConfigList + echSockopt client, echServerKeys server) | [`vless-tls-ech/client.json`](vless-tls-ech/client.json) | [`vless-tls-ech/server.json`](vless-tls-ech/server.json) |
 | TLS curvePreferences (unsafe client shaped, server curvep256 forces HelloRetryRequest) | [`vless-tls-curve-preferences/client.json`](vless-tls-curve-preferences/client.json) | [`vless-tls-curve-preferences/server.json`](vless-tls-curve-preferences/server.json) |
 | VLESS XHTTP HTTP/3 (alpn h3) + ECH (echConfigList client, echServerKeys server) | [`vless-xhttp-ech/client.json`](vless-xhttp-ech/client.json) | [`vless-xhttp-ech/server.json`](vless-xhttp-ech/server.json) |

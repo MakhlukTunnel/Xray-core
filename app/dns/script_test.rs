@@ -15,7 +15,10 @@ use std::{
 struct Script(PathBuf);
 impl Script {
     fn new(body: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("xray-dns-{}.lua", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "xray-dns-{}.lua",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         fs::write(&path, body).unwrap();
         Self(path)
     }

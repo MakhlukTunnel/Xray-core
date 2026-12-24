@@ -144,7 +144,7 @@ async fn independent_go_peer_accepts_rust_client_and_rust_server() {
     use crate::features::inbound::InboundHandler;
     use tokio::io::{AsyncBufReadExt, BufReader};
     tokio::time::timeout(std::time::Duration::from_secs(120), async {
-        let dir = std::env::temp_dir().join(format!("xray-ss-interop-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-ss-interop-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let executable = dir.join("peer");
         let output = tokio::process::Command::new("go")
@@ -478,7 +478,7 @@ async fn independent_go_peer_sends_udp_to_configured_rust_inbound() {
     };
 
     tokio::time::timeout(std::time::Duration::from_secs(120), async {
-        let dir = std::env::temp_dir().join(format!("xray-ss-udp-interop-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-ss-udp-interop-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let executable = dir.join("peer");
         let output = tokio::process::Command::new("go")

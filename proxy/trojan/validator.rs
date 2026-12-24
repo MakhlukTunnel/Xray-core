@@ -40,11 +40,10 @@ impl PasswordValidator {
         Ok(validator)
     }
     pub fn add_password(&self, password: &str) {
-        self.accounts
-            .write()
-            .unwrap()
-            .users
-            .insert(hash_password(password), User::new(uuid::Uuid::nil()));
+        self.accounts.write().unwrap().users.insert(
+            hash_password(password),
+            User::new(crate::common::uuid::Uuid::nil()),
+        );
     }
     pub fn add(&self, password: &str) {
         self.add_password(password);
@@ -72,7 +71,11 @@ impl UserManager for PasswordValidator {
     fn add_user(&self, mut user: user_pb::User) -> Result<()> {
         let account = Account::from_user(&user)?;
         let key = hash_password(&account.password);
-        let identity = User::with_email(uuid::Uuid::nil(), user.email.clone(), user.level);
+        let identity = User::with_email(
+            crate::common::uuid::Uuid::nil(),
+            user.email.clone(),
+            user.level,
+        );
         let mut accounts = self.accounts.write().unwrap();
         if !user.email.is_empty() {
             let email = email_key(&user.email);

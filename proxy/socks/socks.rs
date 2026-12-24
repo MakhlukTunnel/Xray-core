@@ -191,7 +191,7 @@ impl Server {
             stream.write_all(&[1, 0]).await?;
             stream.flush().await?;
             Some(User::with_email(
-                uuid::Uuid::nil(),
+                crate::common::uuid::Uuid::nil(),
                 name,
                 self.settings.user_level,
             ))
@@ -405,7 +405,7 @@ impl Server {
         session.local = Some(local);
         session.user = request.user.or_else(|| {
             Some(User::with_email(
-                uuid::Uuid::nil(),
+                crate::common::uuid::Uuid::nil(),
                 "",
                 self.settings.user_level,
             ))
@@ -676,7 +676,7 @@ impl Server {
         session.source = Some(remote);
         session.user = request.user.or_else(|| {
             Some(User::with_email(
-                uuid::Uuid::nil(),
+                crate::common::uuid::Uuid::nil(),
                 "",
                 self.settings.user_level,
             ))

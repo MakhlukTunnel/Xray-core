@@ -1,7 +1,7 @@
 //! Stream-up response stays open with the session, with optional periodic padding.
 use super::{config::SplitHttpConfig, http::Body};
+use crate::common::http_body::{BodyExt, StreamBody};
 use bytes::Bytes;
-use http_body_util::{BodyExt, StreamBody};
 use hyper::body::Frame;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;

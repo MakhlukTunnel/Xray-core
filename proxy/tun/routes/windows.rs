@@ -1,4 +1,4 @@
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 use std::{io, net::SocketAddr};
 
 use super::super::config::TunConfig;

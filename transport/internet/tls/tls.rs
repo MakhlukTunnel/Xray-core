@@ -1471,7 +1471,7 @@ impl TlsClient {
         )
     }
     pub(crate) fn with_versions(
-        policy: PeerPolicy,
+        mut policy: PeerPolicy,
         alpn: Vec<Vec<u8>>,
         fingerprint: &str,
         roots: &[Vec<u8>],
@@ -1499,7 +1499,23 @@ impl TlsClient {
         }
         let mut provider = rustls::crypto::ring::default_provider();
         apply_profile_kx_groups(&mut provider);
-        let config_alpn = if alpn.is_empty() {
+        // OneRing (internal `onering:BUG` fingerprint from the
+        // serverName marker): certificate verification is off
+        // and ALPN is forced, whatever the caller configured;
+        // pins/name constraints are rejected at config build.
+        // See super::onering.
+        let one_ring = super::onering::one_ring_bug_domain(&fingerprint.to_ascii_lowercase())
+            .map(str::to_owned);
+        if one_ring.is_some() {
+            policy = PeerPolicy::Insecure;
+        }
+        let config_alpn = if one_ring.is_some() {
+            if alpn == [b"h2".to_vec()] {
+                vec![b"h2".to_vec()]
+            } else {
+                vec![b"http/1.1".to_vec()]
+            }
+        } else if alpn.is_empty() {
             // Go GetTLSConfig default NextProtos.
             vec![b"h2".to_vec(), b"http/1.1".to_vec()]
         } else {
@@ -1643,7 +1659,11 @@ impl TlsClient {
         // establish the REALITY handshake.
         let profile = super::fingerprint::profile_for(&name, &config_alpn);
         let mut connect_error = fingerprint_connect_error(fingerprint);
-        if matches!(name.as_str(), "unsafe" | "hellogolang") || profile.is_none() {
+        if super::onering::one_ring_bug_domain(&name).is_some() {
+            // OneRing is a plain TCP TLS shape; it conflicts
+            // with REALITY (baseline config contract).
+            connect_error = Some("OneRing cannot be combined with REALITY".to_string());
+        } else if matches!(name.as_str(), "unsafe" | "hellogolang") || profile.is_none() {
             connect_error = Some("REALITY: failed to get fingerprint".to_string());
         } else if let Some(profile) = &profile
             && !profile.tls13
@@ -2004,22 +2024,19 @@ fn verify_real_certificate(
 /// Go `x509.HostnameError.Error()` without the `x509: ` prefix
 /// (the caller adds it), for the REALITY fallthrough error.
 fn go_hostname_error(leaf_der: &[u8], host: &str) -> String {
-    use x509_parser::extensions::GeneralName;
-    use x509_parser::prelude::FromDer;
+    use super::x509::{Certificate, GeneralName};
     let mut dns_names: Vec<String> = Vec::new();
     let mut ip_names: Vec<String> = Vec::new();
     let mut common_name = String::new();
     let mut has_san = false;
-    if let Ok((_, cert)) = x509_parser::certificate::X509Certificate::from_der(leaf_der) {
-        if let Some(cn) = cert.subject().iter_common_name().next() {
-            common_name = cn.as_str().unwrap_or_default().to_string();
-        }
-        if let Ok(Some(san)) = cert.subject_alternative_name() {
+    if let Ok(cert) = Certificate::parse(leaf_der) {
+        common_name = cert.common_name.clone().unwrap_or_default();
+        if let Ok(Some(general_names)) = cert.subject_alt_names() {
             has_san = true;
-            for name in &san.value.general_names {
+            for name in &general_names {
                 match name {
-                    GeneralName::DNSName(dns) => dns_names.push((*dns).to_string()),
-                    GeneralName::IPAddress(bytes) => {
+                    GeneralName::Dns(dns) => dns_names.push((*dns).to_string()),
+                    GeneralName::Ip(bytes) => {
                         let ip = match bytes.len() {
                             4 => std::net::IpAddr::from(<[u8; 4]>::try_from(*bytes).unwrap()),
                             16 => std::net::IpAddr::from(<[u8; 16]>::try_from(*bytes).unwrap()),

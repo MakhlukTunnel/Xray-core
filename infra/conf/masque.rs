@@ -121,7 +121,7 @@ impl MasqueServerConfig {
         }
         let (mut v4, mut v6) = (false, false);
         for s in &self.address {
-            let prefix: ipnet::IpNet = s
+            let prefix: crate::common::ipnet::IpNet = s
                 .parse()
                 .map_err(|_| Error::Config(format!("MASQUE: invalid \"address\" {s}")))?;
             if (prefix.addr().is_ipv4() && v4) || (prefix.addr().is_ipv6() && v6) {

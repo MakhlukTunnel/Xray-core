@@ -10,7 +10,7 @@
 #![allow(dead_code)]
 
 use crate::common::errors::{Error, Result};
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 use std::net::{IpAddr, Ipv4Addr};
 
 pub use super::tun_windows::WindowsTunDevice as DarwinTunDevice;

@@ -4,8 +4,8 @@ use super::{
     http::{Body, error},
     xpadding::{generate_padding, huffman_length},
 };
+use crate::common::base64::Engine;
 use crate::common::errors::Result;
-use base64::Engine;
 use http::{HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode};
 use std::collections::HashMap;
 
@@ -53,7 +53,8 @@ pub(super) fn build(
     if let Some(payload) = payload {
         match cfg.get_normalized_uplink_data_placement() {
             PLACEMENT_HEADER | PLACEMENT_COOKIE => {
-                let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload);
+                let encoded =
+                    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload);
                 let mut at = 0;
                 let mut i = 0;
                 while at < encoded.len() {

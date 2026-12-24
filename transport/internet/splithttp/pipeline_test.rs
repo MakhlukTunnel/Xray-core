@@ -277,7 +277,7 @@ async fn packet_upload_error_interrupts_bounded_pipe_and_wakes_writer() {
 #[ignore = "requires primary Go XHTTP client and TLS HTTP/2 peer"]
 async fn independent_go_h2_upload_pipeline_before_responses() {
     tokio::time::timeout(Duration::from_secs(90),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc54-pipeline-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-inc54-pipeline-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let mut cases=Vec::new();let mut expected=Vec::new();
         for max in [1usize,64,1000,8191,8192,10000,16384,20000] {

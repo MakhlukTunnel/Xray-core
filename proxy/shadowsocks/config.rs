@@ -1,4 +1,5 @@
 //! Account and cipher configuration from Xray-core `proxy/shadowsocks/config.go`.
+use crate::common::crypto::md5::{Digest, Md5};
 use crate::common::errors::{Error, Result};
 use aes_gcm::{
     Aes128Gcm, Aes256Gcm, Nonce as AesNonce,
@@ -8,7 +9,6 @@ use chacha20poly1305::{
     ChaCha20Poly1305, Key as ChaChaKey, Nonce as ChaChaNonce, XChaCha20Poly1305, XNonce,
 };
 use hkdf::Hkdf;
-use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
 const TAG: usize = 16;

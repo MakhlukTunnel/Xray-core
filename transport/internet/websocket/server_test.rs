@@ -75,13 +75,8 @@ async fn handshake_cases(address: std::net::SocketAddr) -> usize {
             if marker != "coalesced" {
                 stream.write_all(FRAME).await.unwrap();
             }
-            let mut websocket = tokio_tungstenite::WebSocketStream::from_raw_socket(
-                stream,
-                tokio_tungstenite::tungstenite::protocol::Role::Client,
-                None,
-            )
-            .await;
-            use futures::StreamExt;
+            let mut websocket =
+                super::protocol::TestPeer::from_raw_socket(stream, super::protocol::Role::Client);
             let echoed = websocket.next().await.unwrap().unwrap();
             assert_eq!(echoed.into_data(), b"request", "{method}/{marker}");
             count += 1;
@@ -109,13 +104,8 @@ async fn handshake_cases(address: std::net::SocketAddr) -> usize {
             !expected.is_empty()
         );
         stream.write_all(FRAME).await.unwrap();
-        use futures::StreamExt;
-        let mut websocket = tokio_tungstenite::WebSocketStream::from_raw_socket(
-            stream,
-            tokio_tungstenite::tungstenite::protocol::Role::Client,
-            None,
-        )
-        .await;
+        let mut websocket =
+            super::protocol::TestPeer::from_raw_socket(stream, super::protocol::Role::Client);
         let mut echoed = Vec::new();
         while echoed.len() < expected.len() + 7 {
             echoed.extend(websocket.next().await.unwrap().unwrap().into_data());
@@ -215,7 +205,10 @@ async fn websocket_server_enhanced_handshake_contract() {
 async fn independent_go_websocket_inbound_handshakes() {
     use tokio::io::{AsyncBufReadExt, BufReader};
     tokio::time::timeout(std::time::Duration::from_secs(180), async {
-        let dir = std::env::temp_dir().join(format!("xray-ws-inbound-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "xray-ws-inbound-{}",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let output = tokio::process::Command::new("go")
@@ -298,7 +291,6 @@ async fn independent_go_websocket_inbound_handshakes() {
 }
 
 async fn boundary_cases(address: std::net::SocketAddr) -> usize {
-    use futures::StreamExt;
     for size in [8191, 8192, 9000] {
         let mut wire = request("PATCH", &format!("{VALID}X-Padding: \r\n"));
         let position = wire.len() - 4;
@@ -335,12 +327,8 @@ async fn boundary_cases(address: std::net::SocketAddr) -> usize {
             .await
             .starts_with("HTTP/1.1 101 ")
     );
-    let mut websocket = tokio_tungstenite::WebSocketStream::from_raw_socket(
-        stream,
-        tokio_tungstenite::tungstenite::protocol::Role::Client,
-        None,
-    )
-    .await;
+    let mut websocket =
+        super::protocol::TestPeer::from_raw_socket(stream, super::protocol::Role::Client);
     let mut echoed = Vec::new();
     while echoed.len() < payload.len() {
         echoed.extend(websocket.next().await.unwrap().unwrap().into_data());
@@ -356,15 +344,11 @@ async fn boundary_cases(address: std::net::SocketAddr) -> usize {
             .starts_with("HTTP/1.1 101 ")
     );
     stream.write_all(b"HTTP/ 201 OK\r\n\r\n").await.unwrap();
-    let mut websocket = tokio_tungstenite::WebSocketStream::from_raw_socket(
-        stream,
-        tokio_tungstenite::tungstenite::protocol::Role::Client,
-        None,
-    )
-    .await;
+    let mut websocket =
+        super::protocol::TestPeer::from_raw_socket(stream, super::protocol::Role::Client);
     assert!(!matches!(
         websocket.next().await,
-        Some(Ok(tokio_tungstenite::tungstenite::Message::Binary(_)))
+        Some(Ok(super::protocol::Message::Binary(_)))
     ));
     drop(websocket);
     // One deadline covers the entire prelude sequence; a redirect cannot reset it.
@@ -402,7 +386,6 @@ async fn boundary_cases(address: std::net::SocketAddr) -> usize {
 }
 
 async fn frame_cases(address: std::net::SocketAddr) -> usize {
-    use futures::{SinkExt, StreamExt};
     for text in [false, true] {
         let mut stream: BoxStream =
             Box::pin(tokio::net::TcpStream::connect(address).await.unwrap());
@@ -412,13 +395,9 @@ async fn frame_cases(address: std::net::SocketAddr) -> usize {
                 .await
                 .starts_with("HTTP/1.1 101 ")
         );
-        let mut ws = tokio_tungstenite::WebSocketStream::from_raw_socket(
-            stream,
-            tokio_tungstenite::tungstenite::protocol::Role::Client,
-            None,
-        )
-        .await;
-        use tokio_tungstenite::tungstenite::Message;
+        let mut ws =
+            super::protocol::TestPeer::from_raw_socket(stream, super::protocol::Role::Client);
+        use super::protocol::Message;
         ws.send(Message::Ping(b"probe".to_vec())).await.unwrap();
         assert_eq!(
             tokio::time::timeout(std::time::Duration::from_secs(2), ws.next())

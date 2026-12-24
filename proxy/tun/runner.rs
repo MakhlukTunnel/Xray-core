@@ -113,8 +113,11 @@ impl TunRunner {
 
         #[cfg(target_os = "windows")]
         let device: std::pin::Pin<Box<dyn TunDeviceIO>> = Box::pin({
-            let guid =
-                uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_DNS, tun_name.as_bytes()).as_u128();
+            let guid = crate::common::uuid::Uuid::new_v5(
+                &crate::common::uuid::Uuid::NAMESPACE_DNS,
+                tun_name.as_bytes(),
+            )
+            .as_u128();
             let dev = super::tun_windows::WintunAsyncDevice::create(&tun_name, guid, 0x800000)
                 .map_err(|e| {
                     Error::Io(std::io::Error::other(format!(
@@ -187,7 +190,7 @@ impl TunRunner {
                 .filter(|n| *n != 0);
             for prefix in &cfg.settings.gateway {
                 let addr = prefix
-                    .parse::<ipnet::IpNet>()
+                    .parse::<crate::common::ipnet::IpNet>()
                     .map_err(|_| Error::Config(format!("invalid interface address {prefix}")))?;
                 super::tun_linux::command(
                     "ip",

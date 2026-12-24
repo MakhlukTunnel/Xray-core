@@ -8,6 +8,7 @@ pub mod log_creator;
 mod log_policy_test;
 #[cfg(test)]
 pub mod log_test;
+pub mod tracing_fmt;
 
 pub use log::*;
 pub use log_creator::{LogCreatorOptions, LogType, create_logger};

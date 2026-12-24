@@ -2,8 +2,8 @@
 //! (register/heartbeat/connect/events) and punch metadata.
 
 use crate::common::errors::{Error, Result};
+use crate::common::http_body::{BodyExt, Full};
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
 use rand::Rng;

@@ -74,10 +74,9 @@ impl ServerCertVerifier for WarpSpkiVerifier {
         _ocsp_response: &[u8],
         _now: UnixTime,
     ) -> std::result::Result<ServerCertVerified, RustlsError> {
-        use x509_parser::prelude::FromDer;
-        let (_, cert) = x509_parser::certificate::X509Certificate::from_der(end_entity.as_ref())
-            .map_err(|e| RustlsError::General(format!("x509: {e}")))?;
-        if cert.public_key().raw != self.public_key.as_slice() {
+        let cert = crate::transport::internet::tls::x509::Certificate::parse(end_entity.as_ref())
+            .map_err(|_| RustlsError::General("x509: invalid certificate".into()))?;
+        if cert.spki_raw != self.public_key.as_slice() {
             return Err(RustlsError::General(
                 "the WARP endpoint's key doesn't match \"publicKey\"".into(),
             ));

@@ -5,7 +5,7 @@
 //! which does not change runtime authorization behavior.
 
 use super::privileged::{decode_privileged_value, sign_privileged_script};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use crate::common::base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 
 // RFC 8032 test-vector key; fixture signature independently computed upstream.

@@ -2,7 +2,7 @@ use super::program::Program;
 use std::fs;
 #[test]
 fn sandbox_snapshot_and_independent_states() {
-    let path = std::env::temp_dir().join(format!("{}.LuA", uuid::Uuid::new_v4()));
+    let path = std::env::temp_dir().join(format!("{}.LuA", crate::common::uuid::Uuid::new_v4()));
     fs::write(
         &path,
         r#"

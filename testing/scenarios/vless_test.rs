@@ -1,10 +1,10 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::uuid::Uuid;
     use crate::infra::conf::Config;
     use crate::testing::scenarios::common::{TestEnvironment, pick_port, random_payload};
     use crate::testing::servers::tcp::{Server as TcpServer, xor_processor};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use uuid::Uuid;
 
     #[tokio::test]
     async fn test_vless_tcp_xor() {

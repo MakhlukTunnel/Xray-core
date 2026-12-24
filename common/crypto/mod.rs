@@ -6,6 +6,7 @@ pub mod chunk;
 pub mod crypto;
 pub mod internal;
 pub mod io;
+pub mod md5;
 
 #[cfg(test)]
 pub mod aes_test;

@@ -5,11 +5,11 @@ use super::{
     request,
     upload_queue::UploadQueue,
 };
+use crate::common::base64::Engine;
 use crate::common::{
     errors::{Error, Result},
     net::BoxStream,
 };
-use base64::Engine;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use std::{
@@ -491,7 +491,7 @@ async fn serve(
                     _ => break,
                 }
             }
-            match base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(encoded) {
+            match crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(encoded) {
                 Ok(data) => bytes.extend(data),
                 Err(e) => {
                     // Go distinguishes header vs cookie payload here.

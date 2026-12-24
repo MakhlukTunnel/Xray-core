@@ -256,7 +256,7 @@ async fn xhttp_h1_packets_send_before_any_response_on_one_tcp_socket() {
 #[ignore = "requires read-only primary Go overlay for PostPacket"]
 async fn independent_go_xhttp_h1_packet_wire_retry_and_unread_responses() {
     tokio::time::timeout(std::time::Duration::from_secs(90),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc53-h1-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
+        let dir=std::env::temp_dir().join(format!("xray-inc53-h1-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
         let output=dir.join("go.json");
         let fixture=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("transport/internet/splithttp/testdata/h1_test.go");
         let overlay=dir.join("overlay.json");std::fs::write(&overlay,serde_json::to_vec(&serde_json::json!({"Replace":{"/root/Xray-core/transport/internet/splithttp/xray_rust_h1_test.go":fixture}})).unwrap()).unwrap();

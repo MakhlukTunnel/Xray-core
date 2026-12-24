@@ -347,8 +347,8 @@ async fn independent_go_h3_connect_ip() {
 }
 
 fn base64_decode(input: &str) -> Vec<u8> {
-    use base64::Engine as _;
-    base64::engine::general_purpose::STANDARD
+    use crate::common::base64::Engine as _;
+    crate::common::base64::engine::general_purpose::STANDARD
         .decode(input)
         .unwrap()
 }

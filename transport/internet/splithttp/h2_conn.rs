@@ -1,9 +1,9 @@
 //! H2 requests share a connection; packet admission waits for END_STREAM flush,
 //! independently of response headers/body, like net/http's WroteRequest trace.
 use super::http::{Body, Reader};
+use crate::common::http_body::BodyExt;
 use crate::common::net::BoxStream;
 use bytes::Bytes;
-use http_body_util::BodyExt;
 use std::{
     collections::HashMap,
     io,

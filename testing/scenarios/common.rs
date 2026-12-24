@@ -268,10 +268,10 @@ pub async fn http_get_proxy(proxy_port: u16, target_url: &str) -> Result<(u16, V
     let mut resp = Vec::new();
     stream.read_to_end(&mut resp).await?;
 
-    let mut headers = [httparse::EMPTY_HEADER; 64];
-    let mut parsed_resp = httparse::Response::new(&mut headers);
+    let mut headers = [crate::common::http_parse::EMPTY_HEADER; 64];
+    let mut parsed_resp = crate::common::http_parse::Response::new(&mut headers);
     match parsed_resp.parse(&resp) {
-        Ok(httparse::Status::Complete(header_len)) => {
+        Ok(crate::common::http_parse::Status::Complete(header_len)) => {
             let status = parsed_resp.code.unwrap_or(0);
             let body = resp[header_len..].to_vec();
             Ok((status, body))

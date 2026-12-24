@@ -188,7 +188,7 @@ async fn core_policy_probe_child() {
             ),
         )
         .with_user(crate::common::protocol::User::with_email(
-            uuid::Uuid::nil(),
+            crate::common::uuid::Uuid::nil(),
             "",
             level,
         ));

@@ -13,7 +13,7 @@ mod tests {
 
 #[test]
 fn startup_json_rule_builder_matches_primary_fixtures() {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     use prost::Message;
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "PascalCase")]
@@ -41,7 +41,7 @@ fn startup_json_rule_builder_matches_primary_fixtures() {
             fixture.json
         );
         if let Ok(actual) = result {
-            let wire = base64::engine::general_purpose::STANDARD
+            let wire = crate::common::base64::engine::general_purpose::STANDARD
                 .decode(fixture.rule.as_ref().unwrap())
                 .unwrap();
             let expected =

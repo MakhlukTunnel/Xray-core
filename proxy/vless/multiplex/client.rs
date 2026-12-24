@@ -4,13 +4,13 @@ use super::reader::StreamPayload;
 use super::writer::{Offer, SessionWriter, end_frame};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxStream, Destination};
+use crate::common::uuid::Uuid;
 use crate::proxy::vless::encoding::RequestHeader;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 const STREAM_CHUNK_SIZE: usize = 8 * 1024;
 const CHILD_PIPE_CAPACITY: usize = 64 * 1024;

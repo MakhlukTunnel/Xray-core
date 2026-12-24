@@ -23,7 +23,12 @@ impl Certificate {
         out
     }
     pub fn to_pem(&self) -> (String, String) {
-        let enc = |b: &[u8]| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b);
+        let enc = |b: &[u8]| {
+            crate::common::base64::Engine::encode(
+                &crate::common::base64::engine::general_purpose::STANDARD,
+                b,
+            )
+        };
         (
             format!(
                 "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
@@ -44,8 +49,11 @@ pub fn parse_certificate(cert_pem: &str, key_pem: &str) -> Result<Certificate> {
             .map(str::trim)
             .filter(|l| !l.starts_with("-----"))
             .collect();
-        base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &b64)
-            .map_err(|e| Error::Protocol(format!("failed to decode pem base64: {}", e)))
+        crate::common::base64::Engine::decode(
+            &crate::common::base64::engine::general_purpose::STANDARD,
+            &b64,
+        )
+        .map_err(|e| Error::Protocol(format!("failed to decode pem base64: {}", e)))
     };
     Ok(Certificate::new(dec(cert_pem)?, dec(key_pem)?))
 }

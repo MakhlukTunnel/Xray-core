@@ -15,7 +15,7 @@
 //! identity from PROXY protocol (or client-IP headers) is
 //! preserved as the session peer.
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use crate::common::base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha1::{Digest, Sha1};
 use std::{
     io,

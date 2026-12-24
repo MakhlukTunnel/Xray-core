@@ -18,8 +18,10 @@ struct AssetDir(PathBuf);
 
 impl AssetDir {
     fn new() -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("xray-rule-parser-test-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "xray-rule-parser-test-{}",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let geoip = GeoIpList {
             entry: ["RU", "CN", "IR"]

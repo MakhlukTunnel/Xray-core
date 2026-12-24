@@ -271,7 +271,7 @@ async fn independent_go_udp_hub_queue_buffer_close_and_read_error() {
     use std::process::Stdio;
     use tokio::io::AsyncWriteExt;
     timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc65-hub-{}",uuid::Uuid::new_v4()));
+        let dir=std::env::temp_dir().join(format!("xray-inc65-hub-{}",crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe=dir.join("peer");
         let build=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"])

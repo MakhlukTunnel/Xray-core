@@ -1,6 +1,6 @@
 use super::super::config::TunConfig;
 use super::super::net::OutboundInterface;
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 
 pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> std::io::Result<()> {
     let flag = if matches!(dest, IpNet::V4(_)) {

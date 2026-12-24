@@ -1,5 +1,5 @@
 use super::seqnum::SeqNum;
-use etherparse::TcpHeader;
+use crate::proxy::tun::ipstack::headers::TcpHeader;
 use std::{collections::BTreeMap, time::Duration};
 
 pub(super) const MAX_UNACK: u32 = u16::MAX as u32;
@@ -121,7 +121,7 @@ impl Tcb {
             let overlap = self.ack.distance(seq) as usize;
             if overlap >= buf.len() {
                 #[rustfmt::skip]
-                log::trace!("{:?}: Received duplicate packet seq {seq} < self ack {}, len = {}", self.state, self.ack, buf.len());
+                tracing::trace!("{:?}: Received duplicate packet seq {seq} < self ack {}, len = {}", self.state, self.ack, buf.len());
                 return;
             }
             buf.drain(..overlap);
@@ -277,7 +277,7 @@ impl Tcb {
             }
         };
         #[rustfmt::skip]
-        log::trace!("received {{ ack = {:08X?}, seq = {:08X?}, window = {rcvd_window} }}, self {{ ack = {:08X?}, seq = {:08X?}, send_window = {} }}, len = {len}, {res:?}", rcvd_ack.0, rcvd_seq.0, self.ack.0, self.seq.0, self.get_send_window());
+        tracing::trace!("received {{ ack = {:08X?}, seq = {:08X?}, window = {rcvd_window} }}, self {{ ack = {:08X?}, seq = {:08X?}, send_window = {} }}, len = {len}, {res:?}", rcvd_ack.0, rcvd_seq.0, self.ack.0, self.seq.0, self.get_send_window());
         res
     }
 
@@ -333,7 +333,7 @@ impl Tcb {
 
         self.inflight_packets.retain(|_, packet| {
             if packet.retransmit_count >= self.max_retransmit_count {
-                log::warn!(
+                tracing::warn!(
                     "Packet with seq {:?} reached max retransmit count, dropping packet",
                     packet.seq
                 );

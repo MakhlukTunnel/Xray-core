@@ -740,6 +740,9 @@ proto_pair("vless", "tcp", "tls", name="vless-tls-fingerprint-alpn",
            desc="TLS fingerprint chrome + alpn h2/http1.1 + allowInsecure false",
            client_extra={"tlsSettings": {"serverName": "example.com", "allowInsecure": False, "fingerprint": "chrome",
                                          "alpn": ["h2", "http/1.1"], "pinnedPeerCertSha256": PIN}})
+proto_pair("vless", "tcp", "tls", name="vless-tls-onering",
+           desc="TLS OneRing serverName onering:REAL:BUG (real SNI, bug name in private 0xff00 ClientHello extension, forced http/1.1 ALPN, verification off)",
+           client_extra={"tlsSettings": {"serverName": "onering:example.com:bug.example.com"}})
 proto_pair("vless", "tcp", "tls", name="vless-tls-ech",
            desc="VLESS TLS Encrypted Client Hello (echConfigList + echSockopt client, echServerKeys server)",
            client_extra={"tlsSettings": {"serverName": "example.com", "fingerprint": "chrome",

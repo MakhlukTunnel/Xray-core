@@ -39,8 +39,8 @@ mod tests {
         use crate::app::router::command::command_pb::RoutingContext as WireContext;
         use crate::app::router::config::CompiledCondition;
         use crate::app::router::config_pb::RoutingRule;
+        use crate::common::base64::Engine;
         use crate::features::routing::context::RoutingContext;
-        use base64::Engine;
         use prost::Message;
         use serde::Deserialize;
         #[derive(Deserialize)]
@@ -62,7 +62,7 @@ mod tests {
         ))
         .unwrap();
         let decode = |value: &str| {
-            base64::engine::general_purpose::STANDARD
+            crate::common::base64::engine::general_purpose::STANDARD
                 .decode(value)
                 .unwrap()
         };

@@ -112,7 +112,7 @@ async fn independent_go_system_listener_reuse_port_ipv4_and_ipv6() {
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
     tokio::time::timeout(Duration::from_secs(90), async {
-        let dir = std::env::temp_dir().join(format!("xray-inc61-reuse-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-inc61-reuse-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let build = tokio::process::Command::new("go")

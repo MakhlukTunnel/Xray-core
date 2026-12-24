@@ -1,9 +1,9 @@
+use crate::common::crypto::md5::{Digest, Md5};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, Destination};
 use crate::common::protocol::RequestCommand;
-use md5::{Digest, Md5};
+use crate::common::uuid::Uuid;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use uuid::Uuid;
 
 pub const VMESS_VERSION: u8 = 1;
 const COMMAND_KEY_SUFFIX: &[u8] = b"c48619fe-8f02-49e0-b9e9-edf763e17e21";
@@ -32,7 +32,7 @@ pub(crate) fn command_key(id: &Uuid) -> [u8; 16] {
     let mut h = Md5::new();
     h.update(id.as_bytes());
     h.update(COMMAND_KEY_SUFFIX);
-    h.finalize().into()
+    h.finalize()
 }
 
 #[derive(Debug, Clone)]

@@ -2,7 +2,7 @@
 mod tests {
     use super::super::validator::MemoryValidator;
     use crate::common::protocol::User;
-    use uuid::Uuid;
+    use crate::common::uuid::Uuid;
 
     #[test]
     fn test_vmess_validator_user_add_and_get() {

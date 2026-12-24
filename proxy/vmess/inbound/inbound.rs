@@ -1,13 +1,13 @@
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxStream, Network};
 use crate::common::protocol::{RequestCommand, SessionContext, User};
+use crate::common::uuid::Uuid;
 use crate::features::inbound::{InboundHandler, InboundResult};
 use crate::proxy::vmess::encoding::{RequestHeader, stream::wrap_server};
 use crate::proxy::vmess::validator::MemoryValidator;
 use async_trait::async_trait;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use uuid::Uuid;
 
 pub struct Server {
     tag: String,

@@ -73,7 +73,7 @@ mod tests {
     fn test_ss2022_multi_user_lifecycle() {
         let inbound = MultiUserInbound::new("2022-blake3-aes-128-gcm", vec![0u8; 16]);
         assert_eq!(inbound.get_users_count(), 0);
-        let u1 = MemoryUser::new(uuid::Uuid::new_v4(), "alice@test.com", 1);
+        let u1 = MemoryUser::new(crate::common::uuid::Uuid::new_v4(), "alice@test.com", 1);
         inbound.add_user(u1.clone()).unwrap();
         assert_eq!(inbound.get_users_count(), 1);
         let retrieved = inbound.get_user("alice@test.com").unwrap();

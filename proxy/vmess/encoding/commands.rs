@@ -1,6 +1,6 @@
 use super::auth::authenticate;
 use crate::common::errors::{Error, Result};
-use uuid::Uuid;
+use crate::common::uuid::Uuid;
 
 pub const CMD_TCP: u8 = 1;
 pub const CMD_UDP: u8 = 2;

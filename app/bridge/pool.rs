@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use md5::{Digest, Md5};
+use crate::common::crypto::md5::{Digest, Md5};
 
 use crate::common::errors::Result;
 use crate::common::net::BoxStream;

@@ -1,8 +1,8 @@
 use super::curve25519::gen_curve25519;
 use super::mlkem768::gen_mlkem768;
+use crate::common::base64::Engine;
+use crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use crate::main::commands::base::command::Command;
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 pub fn generate_dot_config(fields: &[&str]) -> String {
     fields.join(".")

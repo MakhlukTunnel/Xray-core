@@ -12,7 +12,7 @@
 
 use super::wfp_block::{Leak, all_addresses, parse_leak};
 use crate::common::errors::{Error, Result};
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 use std::net::IpAddr;
 
 // fwptypes.h and fwpmtypes.h

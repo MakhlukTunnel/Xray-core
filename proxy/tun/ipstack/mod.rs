@@ -13,15 +13,16 @@ pub(crate) type PacketReceiver = UnboundedReceiver<NetworkPacket>;
 pub(crate) type SessionCollection = HashMap<NetworkTuple, PacketSender>;
 
 mod error;
-mod packet;
+pub(crate) mod headers;
+pub(crate) mod packet;
 mod stream;
 
 pub use self::error::{IpStackError, Result};
+pub use self::headers::IpNumber;
 pub use self::stream::{
     IpStackStream, IpStackTcpStream, IpStackUdpStream, IpStackUnknownTransport,
 };
 pub use self::stream::{TcpConfig, TcpOptions};
-pub use etherparse::IpNumber;
 
 #[cfg(unix)]
 const TTL: u8 = 64;
@@ -307,15 +308,15 @@ fn run<Device: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
                     if let Err(e) = process_device_read(&buffer[offset..n], &mut sessions, &session_remove_tx, &up_pkt_sender, &config, &accept_sender).await {
                         let io_err: std::io::Error = e.into();
                         if io_err.kind() == std::io::ErrorKind::ConnectionRefused {
-                            log::trace!("Received junk data: {io_err}");
+                            tracing::trace!("Received junk data: {io_err}");
                         } else {
-                            log::warn!("process_device_read error: {io_err}");
+                            tracing::warn!("process_device_read error: {io_err}");
                         }
                     }
                 }
                 Some(network_tuple) = session_remove_rx.recv() => {
                     sessions.remove(&network_tuple);
-                    log::debug!("session destroyed: {network_tuple}");
+                    tracing::debug!("session destroyed: {network_tuple}");
                 }
                 Some(packet) = up_pkt_receiver.recv() => {
                     process_upstream_recv(packet, &mut device, #[cfg(unix)]pi).await?;
@@ -423,7 +424,7 @@ async fn process_device_read(
     match sessions.entry(network_tuple) {
         std::collections::hash_map::Entry::Occupied(entry) => {
             let len = packet.payload.as_ref().map(|p| p.len()).unwrap_or(0);
-            log::trace!("packet sent to stream: {network_tuple} len {len}");
+            tracing::trace!("packet sent to stream: {network_tuple} len {len}");
             entry.get().send(packet).map_err(std::io::Error::other)?;
         }
         std::collections::hash_map::Entry::Vacant(entry) => {
@@ -460,13 +461,13 @@ async fn process_device_read(
             tokio::spawn(async move {
                 rx.await.ok();
                 if let Err(e) = session_remove_tx.send(network_tuple) {
-                    log::error!("Failed to send session removal for {network_tuple}: {e}");
+                    tracing::error!("Failed to send session removal for {network_tuple}: {e}");
                 }
             });
             let packet_sender = ip_stack_stream.stream_sender()?;
             accept_sender.send(ip_stack_stream)?;
             entry.insert(packet_sender);
-            log::debug!("session created: {network_tuple}");
+            tracing::debug!("session created: {network_tuple}");
         }
     }
     Ok(())
@@ -517,7 +518,7 @@ async fn process_upstream_recv<Device: AsyncWrite + Unpin + 'static>(
 ) -> Result<()> {
     #[allow(unused_mut)]
     let Ok(mut packet_bytes) = up_packet.to_bytes() else {
-        log::warn!("to_bytes error");
+        tracing::warn!("to_bytes error");
         return Ok(());
     };
     #[cfg(unix)]

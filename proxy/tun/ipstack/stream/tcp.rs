@@ -1,4 +1,5 @@
 use super::seqnum::SeqNum;
+use crate::proxy::tun::ipstack::headers::{IpNumber, Ipv4Header, Ipv6Header, TcpHeader};
 use crate::proxy::tun::ipstack::{
     PacketReceiver, PacketSender, TTL,
     error::IpStackError,
@@ -12,7 +13,6 @@ use crate::proxy::tun::ipstack::{
         Tcb, TcpState,
     },
 };
-use etherparse::{IpNumber, Ipv4Header, Ipv6FlowLabel, TcpHeader, TcpOptionElement};
 use std::{
     future::Future,
     io::ErrorKind::{BrokenPipe, ConnectionRefused, InvalidInput, UnexpectedEof},
@@ -166,7 +166,7 @@ impl IpStackTcpStream {
                     None,
                 )
             {
-                log::warn!("Error sending RST/ACK packet: {err}");
+                tracing::warn!("Error sending RST/ACK packet: {err}");
             }
             let info = format!("Invalid TCP packet: {tuple} {}", tcp_header_fmt(&tcp));
             return Err(IpStackError::IoError(std::io::Error::new(
@@ -206,7 +206,9 @@ impl IpStackTcpStream {
             .saturating_add(1);
         let (seq, ack, state) = { (tcb.get_seq().0, tcb.get_ack().0, tcb.get_state()) };
         let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
-        log::debug!("{tuple} {state:?}: {l_info} session begins, total TCP sessions: {sessions}");
+        tracing::debug!(
+            "{tuple} {state:?}: {l_info} session begins, total TCP sessions: {sessions}"
+        );
 
         stream.spawn_tasks()?;
         Ok(stream)
@@ -269,7 +271,7 @@ impl IpStackTcpStream {
             // spawn_tasks only fails before spawning in practice;
             // surface it through the established channel would need
             // it back, so log and let the dial time out.
-            log::warn!("active-open spawn failed: {error}");
+            tracing::warn!("active-open spawn failed: {error}");
         }
         (stream, established_rx)
     }
@@ -354,14 +356,14 @@ impl AsyncRead for IpStackTcpStream {
                 let mut tcb = self.tcb.lock().unwrap();
                 let (seq, ack) = (tcb.get_seq().0, tcb.get_ack().0);
                 let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
-                log::warn!(
+                tracing::warn!(
                     "{network_tuple} {state:?}: [poll_read] {l_info}, session timeout reached, closing forcefully..."
                 );
                 let sender = &self.up_packet_sender;
                 write_packet_to_device(sender, network_tuple, &tcb, None, ACK | RST, None, None)?;
                 tcb.change_state(TcpState::Closed);
                 let state = tcb.get_state();
-                log::warn!(
+                tracing::warn!(
                     "{network_tuple} {state:?}: [poll_read] {l_info}, session notified to close"
                 );
             }
@@ -428,7 +430,7 @@ impl AsyncWrite for IpStackTcpStream {
                 .unwrap()
                 .replace(cx.waker().clone());
             let info = format!("current send window: {send_window}, send buffer full: {is_full}");
-            log::trace!(
+            tracing::trace!(
                 "{nt} {state:?}: [poll_write] {info}, waiting for the other side to send ACK..."
             );
             return Poll::Pending;
@@ -441,7 +443,7 @@ impl AsyncWrite for IpStackTcpStream {
 
         let (state, seq, ack) = (tcb.get_state(), tcb.get_seq(), tcb.get_ack());
         let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
-        log::trace!(
+        tracing::trace!(
             "{nt} {state:?}: [poll_write] {l_info} upstream data written to device, len = {payload_len}"
         );
 
@@ -470,7 +472,7 @@ impl AsyncWrite for IpStackTcpStream {
                 is_ready,
             )
         };
-        log::trace!(
+        tracing::trace!(
             "{nt} {state:?}: [poll_shutdown] seq = {seq}, ready = {is_ready}, shutdown {shutdown}",
         );
         if state == TcpState::Closed {
@@ -515,18 +517,18 @@ fn send_fin_n_change_state_to_fin_wait1(
 ) -> std::io::Result<()> {
     let state = tcb.get_state();
     if !(tcb.get_inflight_packets_total_len() == 0 && state == TcpState::Established) {
-        log::debug!(
+        tracing::debug!(
             "{nt} {state:?}: {hint} session is not in a valid state to send FIN, skipping..."
         );
         return Ok(());
     }
 
-    log::debug!("{nt} {state:?}: {hint} actively send a farewell packet to the other side...");
+    tracing::debug!("{nt} {state:?}: {hint} actively send a farewell packet to the other side...");
     write_packet_to_device(sender, nt, tcb, None, ACK | FIN, None, None)?;
     tcb.increase_seq();
     tcb.change_state(TcpState::FinWait1);
     let state = tcb.get_state();
-    log::debug!("{nt} {state:?}: {hint} now in {state:?} state");
+    tracing::debug!("{nt} {state:?}: {hint} now in {state:?} state");
 
     Ok(())
 }
@@ -534,7 +536,7 @@ fn send_fin_n_change_state_to_fin_wait1(
 impl Drop for IpStackTcpStream {
     fn drop(&mut self) {
         let (nt, state) = (self.network_tuple(), self.tcb.lock().unwrap().get_state());
-        log::trace!("{nt} {state:?}: [drop] session dropping, ========================= ");
+        tracing::trace!("{nt} {state:?}: [drop] session dropping, ========================= ");
         if let Some(task_handle) = self.task_handle.take() {
             if !task_handle.is_finished() {
                 // Non-blocking teardown: block_in_place panics on
@@ -544,7 +546,7 @@ impl Drop for IpStackTcpStream {
                 }
                 task_handle.abort();
             } else {
-                log::trace!(
+                tracing::trace!(
                     "{nt} {state:?}: [drop] task already finished, no need to wait exiting"
                 );
             }
@@ -552,7 +554,7 @@ impl Drop for IpStackTcpStream {
         let sessions = SESSION_COUNTER
             .fetch_sub(1, std::sync::atomic::Ordering::SeqCst)
             .saturating_sub(1);
-        log::debug!("{nt} {state:?}: [drop] session dropped, total TCP sessions: {sessions}");
+        tracing::debug!("{nt} {state:?}: [drop] session dropped, total TCP sessions: {sessions}");
     }
 }
 
@@ -591,12 +593,12 @@ impl IpStackTcpStream {
             )
             .await;
             if let Err(e) = &v {
-                log::warn!("{network_tuple} task error: {e}");
+                tracing::warn!("{network_tuple} task error: {e}");
             }
             _ = destroy_messenger.map(|m| m.send(())).unwrap_or(Ok(()));
-            log::trace!("{network_tuple} task completed, destroy messenger sent successfully");
+            tracing::trace!("{network_tuple} task completed, destroy messenger sent successfully");
             shutdown.lock().unwrap().ready();
-            log::trace!("{network_tuple} shutdown.lock().unwrap().ready() ==========");
+            tracing::trace!("{network_tuple} shutdown.lock().unwrap().ready() ==========");
             v
         });
         self.task_handle = Some(task_handle);
@@ -633,15 +635,15 @@ async fn tcp_main_logic_loop(
                 None,
             )?;
             tcb.increase_seq();
-            log::trace!("{network_tuple} {state:?}: SYN sent (active open)");
+            tracing::trace!("{network_tuple} {state:?}: SYN sent (active open)");
         } else if state != TcpState::Listen {
-            log::warn!("{network_tuple} {state:?}: Invalid TCP state, not in Listen state");
+            tracing::warn!("{network_tuple} {state:?}: Invalid TCP state, not in Listen state");
             return Ok::<(), std::io::Error>(());
         } else {
             tcb.increase_ack();
             let (seq, ack) = (tcb.get_seq().0, tcb.get_ack().0);
             let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
-            log::trace!("{network_tuple} {state:?}: {l_info} session begins");
+            tracing::trace!("{network_tuple} {state:?}: {l_info} session begins");
             write_packet_to_device(
                 &up_packet_sender,
                 network_tuple,
@@ -654,7 +656,7 @@ async fn tcp_main_logic_loop(
             tcb.increase_seq();
             tcb.change_state(TcpState::SynReceived);
             let state = tcb.get_state();
-            log::trace!("{network_tuple} {state:?}: session now in {state:?} state");
+            tracing::trace!("{network_tuple} {state:?}: session now in {state:?} state");
         }
     }
 
@@ -671,7 +673,9 @@ async fn tcp_main_logic_loop(
             let mut tcb = tcb.lock().unwrap();
             tcb.change_state(TcpState::Closed);
             let state = tcb.get_state();
-            log::debug!("{nt} {state:?}: [task_wait_to_close] session closed after {two_msl:?}");
+            tracing::debug!(
+                "{nt} {state:?}: [task_wait_to_close] session closed after {two_msl:?}"
+            );
         }
         exit_notifier.send(()).await.unwrap_or(());
     }
@@ -688,7 +692,7 @@ async fn tcp_main_logic_loop(
         for idx in 1..=last_ack_max_retries {
             let state = { tcb.lock().unwrap().get_state() };
             if state == TcpState::Closed {
-                log::debug!("{nt} {state:?}: {hint} session closed, exiting 1...");
+                tracing::debug!("{nt} {state:?}: {hint} session closed, exiting 1...");
                 return;
             }
 
@@ -698,10 +702,10 @@ async fn tcp_main_logic_loop(
                 let tcb = tcb.lock().unwrap();
                 let state = tcb.get_state();
                 if state == TcpState::Closed {
-                    log::debug!("{nt} {state:?}: {hint} session closed, exiting 2...");
+                    tracing::debug!("{nt} {state:?}: {hint} session closed, exiting 2...");
                     return;
                 }
-                log::debug!(
+                tracing::debug!(
                     "{nt} {state:?}: {hint} timer expired, resending ACK|FIN (retry {idx}/{last_ack_max_retries})"
                 );
                 _ = write_packet_to_device(&pkt_sdr, nt, &tcb, None, ACK | FIN, None, None);
@@ -711,7 +715,7 @@ async fn tcp_main_logic_loop(
             let mut tcb = tcb.lock().unwrap();
             tcb.change_state(TcpState::Closed);
             let state = tcb.get_state();
-            log::warn!("{nt} {state:?}: {hint} max retries reached, forcibly closing session");
+            tracing::warn!("{nt} {state:?}: {hint} max retries reached, forcibly closing session");
         }
         exit_notifier.send(()).await.unwrap_or(());
     }
@@ -732,12 +736,12 @@ async fn tcp_main_logic_loop(
         if state != TcpState::CloseWait {
             return Ok(());
         }
-        log::warn!("{nt} {state:?}: Upstream timeout, forcing FIN");
+        tracing::warn!("{nt} {state:?}: Upstream timeout, forcing FIN");
         write_packet_to_device(&up_packet_sender, nt, &tcb, None, ACK | FIN, None, None)?;
         tcb.increase_seq();
         tcb.change_state(TcpState::LastAck);
         let new_state = tcb.get_state();
-        log::debug!("{nt} {state:?}: Forced transition to {new_state:?}");
+        tracing::debug!("{nt} {state:?}: Forced transition to {new_state:?}");
 
         tokio::spawn(task_last_ack(
             tcb_clone,
@@ -758,7 +762,7 @@ async fn tcp_main_logic_loop(
         let syn_sent = tcb.lock().unwrap().get_state() == TcpState::SynSent;
         let network_packet = tokio::select! {
             _ = exit_monitor.recv() => {
-                log::debug!("{network_tuple} task exited due to exit signal");
+                tracing::debug!("{network_tuple} task exited due to exit signal");
                 break;
             }
             _ = tokio::time::sleep(Duration::from_secs(1)), if syn_sent => {
@@ -795,7 +799,7 @@ async fn tcp_main_logic_loop(
 
         let Some(mut network_packet) = network_packet else {
             let state = { tcb.lock().unwrap().get_state() };
-            log::debug!(
+            tracing::debug!(
                 "{network_tuple} {state:?}: session closed unexpectedly by pipe broken, exiting task"
             );
             tcb.lock().unwrap().change_state(TcpState::Closed);
@@ -816,7 +820,7 @@ async fn tcp_main_logic_loop(
 
         let payload = network_packet.payload.take().unwrap_or_default();
         let TransportHeader::Tcp(tcp_header) = network_packet.transport_header() else {
-            log::warn!("{network_tuple} Invalid TCP packet");
+            tracing::warn!("{network_tuple} Invalid TCP packet");
             continue;
         };
         let flags = tcp_header_flags(tcp_header);
@@ -828,7 +832,7 @@ async fn tcp_main_logic_loop(
 
         let state = tcb.get_state();
         if state == TcpState::Closed {
-            log::debug!("{network_tuple} {state:?}: session finished, exiting task...");
+            tracing::debug!("{network_tuple} {state:?}: session finished, exiting task...");
             break;
         }
 
@@ -850,7 +854,7 @@ async fn tcp_main_logic_loop(
 
         for packet in tcb.collect_timed_out_inflight_packets() {
             let (seq, count) = (packet.seq, packet.retransmit_count);
-            log::debug!(
+            tracing::debug!(
                 "{network_tuple} inflight packet retransmission timeout: {seq:?}, retransmit_count: {count}",
             );
             write_packet_to_device(
@@ -869,7 +873,7 @@ async fn tcp_main_logic_loop(
         let (state, seq, ack) = { (tcb.get_state(), tcb.get_seq(), tcb.get_ack()) };
         let (info, len) = (tcp_header_fmt(tcp_header), payload.len());
         let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
-        log::trace!("{network_tuple} {state:?}: {l_info} {info}, {pkt_type:?}, len = {len}");
+        tracing::trace!("{network_tuple} {state:?}: {l_info} {info}, {pkt_type:?}, len = {len}");
         if pkt_type == PacketType::Invalid {
             continue;
         }
@@ -939,7 +943,7 @@ async fn tcp_main_logic_loop(
                         PacketType::RetransmissionRequest => {
                             if let Some(packet) = tcb.find_inflight_packet(incoming_ack) {
                                 let (s, p) = (packet.seq, packet.payload.clone());
-                                log::debug!(
+                                tracing::debug!(
                                     "{network_tuple} {state:?}: {l_info}, {pkt_type:?}, retransmission request, seq = {s}, len = {}",
                                     p.len()
                                 );
@@ -997,7 +1001,7 @@ async fn tcp_main_logic_loop(
                     let s = tcb.get_state();
                     let len = tcb.get_inflight_packets_total_len();
                     if len == 0 {
-                        log::trace!(
+                        tracing::trace!(
                             "{network_tuple} {s:?}: {l_info}, {pkt_type:?}, closed by the other side, no upstream data"
                         );
 
@@ -1014,7 +1018,7 @@ async fn tcp_main_logic_loop(
                         tcb.change_state(TcpState::LastAck);
 
                         let s = tcb.get_state();
-                        log::trace!(
+                        tracing::trace!(
                             "{network_tuple} {s:?}: {l_info}, {pkt_type:?}, wait the last ack from the other side"
                         );
 
@@ -1034,7 +1038,7 @@ async fn tcp_main_logic_loop(
                             .take()
                             .map(|w| w.wake_by_ref())
                             .unwrap_or(());
-                        log::debug!(
+                        tracing::debug!(
                             "{network_tuple} {state:?}: Waiting for upstream data to complete, inflight packets: {len}",
                         );
 
@@ -1068,7 +1072,7 @@ async fn tcp_main_logic_loop(
                             .unwrap_or(());
                     }
                 } else {
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: {l_info}, {pkt_type:?}, unnormal case, we do nothing here"
                     );
                 }
@@ -1087,7 +1091,7 @@ async fn tcp_main_logic_loop(
                     tcb.increase_seq();
                     tcb.change_state(TcpState::LastAck);
                     let new_state = tcb.get_state();
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Received ACK|FIN, transitioned to {new_state:?}"
                     );
 
@@ -1113,11 +1117,11 @@ async fn tcp_main_logic_loop(
                 tcb.change_state(TcpState::Closed);
                 tokio::spawn(async move {
                     if let Err(e) = exit_notifier.send(()).await {
-                        log::debug!("exit_notifier send failed: {e}");
+                        tracing::debug!("exit_notifier send failed: {e}");
                     }
                 });
                 let new_state = tcb.get_state();
-                log::trace!(
+                tracing::trace!(
                     "{network_tuple} {state:?}: Received final ACK, transitioned to {new_state:?}"
                 );
             }
@@ -1142,7 +1146,7 @@ async fn tcp_main_logic_loop(
                         config.two_msl,
                     ));
                     let new_state = tcb.get_state();
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Final ACK|FIN received too early, transitioned to {new_state:?} directly"
                     );
                 } else if flags & ACK == ACK {
@@ -1164,11 +1168,11 @@ async fn tcp_main_logic_loop(
                             .unwrap_or(());
                     }
                     let new_state = tcb.get_state();
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Received ACK, transitioned to {new_state:?}"
                     );
                 } else {
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Some unnormal case, we do nothing here"
                     );
                 }
@@ -1193,13 +1197,13 @@ async fn tcp_main_logic_loop(
                         config.two_msl,
                     ));
                     let new_state = tcb.get_state();
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Received final ACK|FIN, transitioned to {new_state:?}"
                     );
                 } else if flags & ACK == ACK && len == 0 {
                     let l_ack = tcb.get_ack();
                     if incoming_seq < l_ack {
-                        log::trace!(
+                        tracing::trace!(
                             "{network_tuple} {state:?}: Ignoring duplicate ACK, seq {incoming_seq}, expected {l_ack}"
                         );
                     }
@@ -1239,12 +1243,12 @@ async fn tcp_main_logic_loop(
                             config.two_msl,
                         ));
                         let new_state = tcb.get_state();
-                        log::trace!(
+                        tracing::trace!(
                             "{network_tuple} {state:?}: Received final ACK|FIN, transitioned to {new_state:?}"
                         );
                     }
                 } else {
-                    log::trace!(
+                    tracing::trace!(
                         "{network_tuple} {state:?}: Some unnormal case, we do nothing here"
                     );
                 }
@@ -1279,7 +1283,7 @@ fn extract_data_n_write_upstream(
     let (state, seq, ack) = (tcb.get_state(), tcb.get_seq(), tcb.get_ack());
     let l_info = format!("local {{ seq: {seq}, ack: {ack} }}");
     if state == TcpState::Closed {
-        log::debug!(
+        tracing::debug!(
             "{network_tuple} {state:?}: {l_info} session closed, exiting \"data extraction task\"..."
         );
         return Ok(());
@@ -1295,7 +1299,7 @@ fn extract_data_n_write_upstream(
         } else {
             "still"
         };
-        log::trace!("{network_tuple} {state:?}: {l_info} {hint} receiving data, len = {len}");
+        tracing::trace!("{network_tuple} {state:?}: {l_info} {hint} receiving data, len = {len}");
         data_tx
             .send(data)
             .map_err(|e| std::io::Error::new(BrokenPipe, e))?;
@@ -1361,7 +1365,7 @@ pub(crate) fn create_raw_packet(
     mut payload: Vec<u8>,
     options: Option<&Vec<TcpOptions>>,
 ) -> std::io::Result<NetworkPacket> {
-    let mut tcp_header = etherparse::TcpHeader::new(src_addr.port(), dst_addr.port(), seq, win);
+    let mut tcp_header = TcpHeader::new(src_addr.port(), dst_addr.port(), seq, win);
     tcp_header.acknowledgment_number = ack;
     tcp_header.syn = flags & SYN != 0;
     tcp_header.ack = flags & ACK != 0;
@@ -1370,16 +1374,14 @@ pub(crate) fn create_raw_packet(
     tcp_header.psh = flags & PSH != 0;
 
     if let Some(opts) = options {
-        let mut tcp_options = Vec::new();
-        for opt in opts {
-            match opt {
-                TcpOptions::MaximumSegmentSize(mss) => {
-                    tcp_options.push(TcpOptionElement::MaximumSegmentSize(*mss))
-                }
-            }
-        }
+        let values: Vec<u16> = opts
+            .iter()
+            .map(|opt| match opt {
+                TcpOptions::MaximumSegmentSize(mss) => *mss,
+            })
+            .collect();
         tcp_header
-            .set_options(&tcp_options)
+            .set_mss_options(&values)
             .map_err(|e| std::io::Error::new(InvalidInput, e))?;
     }
     let ip_header = match (src_addr.ip(), dst_addr.ip()) {
@@ -1394,9 +1396,9 @@ pub(crate) fn create_raw_packet(
             IpHeader::Ipv4(ip_h)
         }
         (std::net::IpAddr::V6(src), std::net::IpAddr::V6(dst)) => {
-            let mut ip_h = etherparse::Ipv6Header {
+            let mut ip_h = Ipv6Header {
                 traffic_class: 0,
-                flow_label: Ipv6FlowLabel::ZERO,
+                flow_label: 0,
                 payload_length: 0,
                 next_header: IpNumber::TCP,
                 hop_limit: ttl,

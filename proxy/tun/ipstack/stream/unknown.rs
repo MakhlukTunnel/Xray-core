@@ -1,8 +1,8 @@
+use crate::proxy::tun::ipstack::headers::{IpNumber, Ipv4Header, Ipv6Header};
 use crate::proxy::tun::ipstack::{
     IpStackError, PacketSender, TTL,
     packet::{IpHeader, NetworkPacket, TransportHeader},
 };
-use etherparse::{IpNumber, Ipv4Header, Ipv6FlowLabel, Ipv6Header};
 use std::net::IpAddr;
 
 pub struct IpStackUnknownTransport {
@@ -87,7 +87,7 @@ impl IpStackUnknownTransport {
             (std::net::IpAddr::V6(dst), std::net::IpAddr::V6(src)) => {
                 let mut ip_h = Ipv6Header {
                     traffic_class: 0,
-                    flow_label: Ipv6FlowLabel::ZERO,
+                    flow_label: 0,
                     payload_length: 0,
                     next_header: self.protocol,
                     hop_limit: TTL,

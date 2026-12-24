@@ -26,7 +26,7 @@ pub struct TunConfig {
 impl TunConfig {
     pub fn build(self) -> Result<Config> {
         if !self.guid.is_empty()
-            && (self.guid.len() != 36 || uuid::Uuid::parse_str(&self.guid).is_err())
+            && (self.guid.len() != 36 || crate::common::uuid::Uuid::parse_str(&self.guid).is_err())
         {
             return Err(Error::Config(format!(
                 "invalid guid: {}, want xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
@@ -89,9 +89,8 @@ impl TunConfig {
 }
 
 fn available_tun_name() -> Result<String> {
-    use network_interface::{NetworkInterface, NetworkInterfaceConfig};
     use rand::RngExt;
-    let interfaces = NetworkInterface::show()
+    let interfaces = crate::common::net::interfaces::show()
         .map_err(|e| Error::Config(format!("fail to get system interface information: {e}")))?;
     let start = rand::rng().random_range(0..1015);
     for offset in 0..1015 {

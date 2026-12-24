@@ -1,5 +1,5 @@
 use super::{GZIP_PREFIX, encode};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::common::base64::{Engine, engine::general_purpose::STANDARD};
 use std::io::Read;
 
 #[test]

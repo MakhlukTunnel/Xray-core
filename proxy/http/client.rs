@@ -1,12 +1,12 @@
 use super::template::{HeaderTemplate, canonical_header_name, valid_header_value};
+use crate::common::base64::Engine;
+use crate::common::base64::engine::general_purpose::STANDARD as BASE64;
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxStream, Destination};
 use crate::common::protocol::SessionContext;
 use crate::features::outbound::DispatchConnection;
 use crate::features::outbound::OutboundHandler;
 use async_trait::async_trait;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use prost::Message;
 use std::collections::{BTreeMap, HashMap};
 use std::io;

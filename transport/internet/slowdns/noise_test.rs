@@ -77,24 +77,16 @@ async fn wrong_key_and_invalid_handshake_lengths_are_rejected() {
     .unwrap();
 }
 
-// A raw responder exposes the transport CipherState for malformed-wire tests.
+// A raw responder exposes the transport state for malformed-wire tests.
 async fn raw_server(
     mut wire: tokio::io::DuplexStream,
-) -> (tokio::io::DuplexStream, snow::TransportState) {
-    let params: NoiseParams = "Noise_NK_25519_ChaChaPoly_BLAKE2s".parse().unwrap();
-    let mut hs = Builder::new(params)
-        .local_private_key(&SECRET)
-        .unwrap()
-        .prologue(PROLOGUE)
-        .unwrap()
-        .build_responder()
-        .unwrap();
+) -> (tokio::io::DuplexStream, TransportState) {
+    let mut hs = Handshake::responder(Some(&SECRET), rand::random());
     let first = read_handshake(&mut wire, NK_EMPTY_MESSAGE).await.unwrap();
-    let mut scratch = [0; 48];
-    hs.read_message(&first, &mut scratch).unwrap();
-    let n = hs.write_message(&[], &mut scratch).unwrap();
-    write_frame(&mut wire, &scratch[..n]).await.unwrap();
-    (wire, hs.into_transport_mode().unwrap())
+    hs.read_first(&first).unwrap();
+    let message = hs.write_second().unwrap();
+    write_frame(&mut wire, &message).await.unwrap();
+    (wire, hs.into_transport())
 }
 
 #[tokio::test]
@@ -309,4 +301,79 @@ async fn no_key_nn_pair_echoes() {
     })
     .await
     .unwrap();
+}
+
+// Known-answer vectors captured from snow 0.10 (fixed ephemeral keys
+// [1; 32] initiator / [2; 32] responder, static secret [9; 32],
+// prologue above) before the crate was removed: handshake messages
+// and the first two transport messages in each direction must stay
+// byte-identical for both NK and NN, or deployed peers break.
+#[test]
+fn known_answer_vectors_match_snow() {
+    // (nk, msg1, msg2, initiator#1 "hello slowdns", responder#1
+    //  "reply!", initiator#2 "", responder#2 [7; 64])
+    let cases: [(bool, &str, &str, &str, &str, &str, &str); 2] = [
+        (
+            true,
+            "a4e09292b651c278b9772c569f5fa9bb13d906b46ab68c9df9dc2b4409f8a209d2de5e7202eae0d21bda5c9e965b7eb2",
+            "ce8d3ad1ccb633ec7b70c17814a5c76ecd029685050d344745ba05870e587d59095586fa2f50cd3fe6581e4dcf354e20",
+            "88158db26924e4c5f55691bc4b93b7b1a395429c1a537d4dbf734548f1",
+            "d23e151214c166fe6550769d893b15bfc058cd76c09b",
+            "6e078059f8ee093ead7e85f39ed1d7d0",
+            "e4a75aa6c75a2ff9a5dad08c2153f741cff838357bef1fe4f42974ab55490185383cd012cd3a83cd5c3aea61060804544ca9c9d270d66a28f161859f347847179c9a52497885d3249a6d5db5cf3c77b0",
+        ),
+        (
+            false,
+            "a4e09292b651c278b9772c569f5fa9bb13d906b46ab68c9df9dc2b4409f8a209",
+            "ce8d3ad1ccb633ec7b70c17814a5c76ecd029685050d344745ba05870e587d5996084d5c7e0151c21aaf83b331e0adfd",
+            "b7330c15080c1af801bc1bac475059da659857907135cc5dc4f5833e01",
+            "9444b36654bbde2936fdae7cf24fb2c28c7a2971520d",
+            "390efd20c17db286b526355f92816896",
+            "b7680056c9305d799b24c80328847aef562a742bd376752ba60e979ed4f9a5ef11bd5eaeb7a614679affe77765b8561cbf983799a86ef3126037ad305bed39748d8f22643146783a431d82a91410c787",
+        ),
+    ];
+    for (nk, msg1, msg2, i1, r1, i2, r2) in cases {
+        let public = public_key();
+        let mut ini = Handshake::initiator(nk.then_some(&public), [1; 32]);
+        let mut res = Handshake::responder(nk.then_some(&SECRET), [2; 32]);
+        let first = ini.write_first().unwrap();
+        assert_eq!(crate::common::hex::encode(&first), msg1, "nk={nk} msg1");
+        res.read_first(&first).unwrap();
+        let second = res.write_second().unwrap();
+        assert_eq!(crate::common::hex::encode(&second), msg2, "nk={nk} msg2");
+        ini.read_second(&second).unwrap();
+        let mut it = ini.into_transport();
+        let mut rt = res.into_transport();
+        let mut buf = [0u8; 128];
+        let n = it.write_message(b"hello slowdns", &mut buf).unwrap();
+        assert_eq!(crate::common::hex::encode(&buf[..n]), i1, "nk={nk} i1");
+        let n = rt.write_message(b"reply!", &mut buf).unwrap();
+        assert_eq!(crate::common::hex::encode(&buf[..n]), r1, "nk={nk} r1");
+        let n = it.write_message(&[], &mut buf).unwrap();
+        assert_eq!(crate::common::hex::encode(&buf[..n]), i2, "nk={nk} i2");
+        let n = rt.write_message(&[7; 64], &mut buf).unwrap();
+        assert_eq!(crate::common::hex::encode(&buf[..n]), r2, "nk={nk} r2");
+    }
+}
+
+#[test]
+fn small_order_keys_are_rejected() {
+    // All-zero is a small-order point: DH output would be all zero
+    // (Go curve25519.X25519 errors the same way), never a real peer.
+    let mut ini = Handshake::initiator(Some(&[0; 32]), [1; 32]);
+    assert_eq!(
+        ini.write_first().unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    let mut res = Handshake::responder(Some(&SECRET), [2; 32]);
+    assert_eq!(
+        res.read_first(&[0; 48]).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    let mut res = Handshake::responder(None, [2; 32]);
+    res.read_first(&[0; 32]).unwrap();
+    assert_eq!(
+        res.write_second().unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
 }

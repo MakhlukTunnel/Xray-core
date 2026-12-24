@@ -108,7 +108,7 @@ impl DnsClient {
             disable_fallback_if_match: false,
             fakedns_holder: None,
             routing_ctx: Arc::new(OnceLock::new()),
-            tag: format!("xray.system.{}", uuid::Uuid::new_v4()),
+            tag: format!("xray.system.{}", crate::common::uuid::Uuid::new_v4()),
         }
     }
     pub fn from_protobuf(cfg: super::config_pb::Config) -> Result<Self> {

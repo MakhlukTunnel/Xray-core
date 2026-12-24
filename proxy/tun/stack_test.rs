@@ -4,15 +4,14 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 fn udp_packet(src: &str, dst: &str, sport: u16, dport: u16, payload: &[u8]) -> Vec<u8> {
-    let builder = etherparse::PacketBuilder::ipv4(
-        src.parse::<std::net::Ipv4Addr>().unwrap().octets(),
-        dst.parse::<std::net::Ipv4Addr>().unwrap().octets(),
+    super::ipstack::headers::build_udp_packet(
+        src.parse().unwrap(),
+        dst.parse().unwrap(),
         64,
+        sport,
+        dport,
+        payload,
     )
-    .udp(sport, dport);
-    let mut bytes = Vec::new();
-    builder.write(&mut bytes, payload).unwrap();
-    bytes
 }
 
 /// Injected UDP packet is accepted as a flow; writing to it emits a

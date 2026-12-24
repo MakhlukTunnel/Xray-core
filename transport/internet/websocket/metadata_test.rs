@@ -1,9 +1,8 @@
 use super::WebSocketStream;
+use super::protocol::{Message, Role, TestPeer, derive_accept_key};
 use crate::common::net::BoxStream;
-use futures::{SinkExt, StreamExt};
 use std::{net::SocketAddr, time::Duration};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio_tungstenite::tungstenite::{Message, protocol::Role};
 
 async fn head(stream: &mut BoxStream) -> Vec<u8> {
     let mut head = Vec::new();
@@ -77,8 +76,7 @@ async fn metadata_cases(address: SocketAddr) {
         let mut stream: BoxStream = Box::pin(tcp);
         stream.write_all(format!("PATCH / HTTP/1.1\r\nHost: host.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n{header}\r\n").as_bytes()).await.unwrap();
         assert!(head(&mut stream).await.starts_with(b"HTTP/1.1 101 "));
-        let mut websocket =
-            tokio_tungstenite::WebSocketStream::from_raw_socket(stream, Role::Client, None).await;
+        let mut websocket = TestPeer::from_raw_socket(stream, Role::Client);
         if i == 0 {
             assert!(
                 tokio::time::timeout(Duration::from_millis(700), websocket.next())
@@ -143,14 +141,18 @@ async fn websocket_configured_inbound_propagates_source_and_heartbeat() {
             .await
             .unwrap()
     });
-    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-    let mut request = "ws://server.example/".into_client_request().unwrap();
-    request
-        .headers_mut()
-        .insert("x-forwarded-for", "198.51.100.77".parse().unwrap());
-    let (mut ws, _) = tokio_tungstenite::client_async(request, peer)
+    let mut stream: BoxStream = Box::pin(peer);
+    stream
+        .write_all(b"GET / HTTP/1.1\r\nhost: server.example\r\nconnection: Upgrade\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\nx-forwarded-for: 198.51.100.77\r\n\r\n")
         .await
         .unwrap();
+    let response = head(&mut stream).await;
+    assert!(response.starts_with(b"HTTP/1.1 101 "), "{response:?}");
+    assert!(
+        String::from_utf8_lossy(&response)
+            .contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n")
+    );
+    let mut ws = TestPeer::from_raw_socket(stream, Role::Client);
     assert_eq!(
         tokio::time::timeout(Duration::from_millis(1500), ws.next())
             .await
@@ -193,7 +195,7 @@ async fn validation_case(exe: Option<&std::path::Path>, case: usize, early: bool
                     .map(|(_, v)| v.trim())
             })
             .unwrap();
-        let key = tokio_tungstenite::tungstenite::handshake::derive_accept_key(key.as_bytes());
+        let key = derive_accept_key(key.as_bytes());
         let mut response = format!(
             "HTTP/1.1 101 Any Reason\r\nUpgrade: websocket\r\nConnection: upgrade\r\nSec-WebSocket-Accept: {key}\r\n\r\n"
         );
@@ -262,7 +264,10 @@ async fn websocket_client_validates_response_with_and_without_early_data() {
 #[ignore = "requires Go and read-only supplemental WebSocket baseline"]
 async fn independent_go_websocket_metadata_heartbeat_and_client_validation() {
     tokio::time::timeout(Duration::from_secs(120), async {
-        let dir = std::env::temp_dir().join(format!("xray-ws-metadata-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "xray-ws-metadata-{}",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let output = tokio::process::Command::new("go")

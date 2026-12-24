@@ -70,8 +70,8 @@ async fn accept_inner(
     let mut pending = Vec::new();
     for _ in 0..8 {
         let (head, end) = super::raw_request::read_head(&mut stream, &mut pending).await?;
-        let mut headers = vec![httparse::EMPTY_HEADER; head.len() / 2 + 1];
-        let mut request = httparse::Request::new(&mut headers);
+        let mut headers = vec![crate::common::http_parse::EMPTY_HEADER; head.len() / 2 + 1];
+        let mut request = crate::common::http_parse::Request::new(&mut headers);
         if !request
             .parse(head.as_bytes())
             .map_err(|_| Error::Protocol("invalid HTTPUpgrade request".into()))?
@@ -137,7 +137,7 @@ async fn accept_inner(
                 .to_vec();
         // Primary Xray responds to Sec-WebSocket-Key for ordinary upgrades.
         if request.method != Some("PATCH") && !first("sec-websocket-key").is_empty() {
-            use base64::Engine;
+            use crate::common::base64::Engine;
             use sha1::{Digest, Sha1};
             let mut digest = Sha1::new();
             digest.update(first("sec-websocket-key"));
@@ -145,7 +145,8 @@ async fn accept_inner(
             response.extend_from_slice(
                 format!(
                     "Sec-WebSocket-Accept: {}\r\n",
-                    base64::engine::general_purpose::STANDARD.encode(digest.finalize())
+                    crate::common::base64::engine::general_purpose::STANDARD
+                        .encode(digest.finalize())
                 )
                 .as_bytes(),
             );

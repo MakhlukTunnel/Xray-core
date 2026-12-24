@@ -30,15 +30,15 @@ struct LocalIpCacheEntry {
 static LOCAL_IP_CACHE: Mutex<Option<LocalIpCacheEntry>> = Mutex::new(None);
 
 fn interface_addrs() -> Result<Vec<IpAddr>> {
-    use network_interface::{NetworkInterface, NetworkInterfaceConfig};
-    let interfaces = NetworkInterface::show()
+    use crate::common::net::interfaces::{self, Addr};
+    let interfaces = interfaces::show()
         .map_err(|err| Error::Message(format!("failed to list interface addresses: {err}")))?;
     let mut addrs = Vec::new();
     for interface in interfaces {
         for addr in interface.addr {
             addrs.push(match addr {
-                network_interface::Addr::V4(v4) => IpAddr::V4(v4.ip),
-                network_interface::Addr::V6(v6) => IpAddr::V6(v6.ip),
+                Addr::V4(v4) => IpAddr::V4(v4.ip),
+                Addr::V6(v6) => IpAddr::V6(v6.ip),
             });
         }
     }

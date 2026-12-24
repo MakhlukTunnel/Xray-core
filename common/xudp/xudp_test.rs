@@ -66,8 +66,9 @@ mod tests {
         );
         // A valid 32-byte key reloads cleanly; restore empty afterwards
         // so other tests keep the random key.
-        use base64::Engine;
-        let valid = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([7u8; 32]);
+        use crate::common::base64::Engine;
+        let valid =
+            crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([7u8; 32]);
         crate::common::platform::apply_env_overrides(
             &[(crate::common::platform::XUDP_BASE_KEY.to_string(), valid)]
                 .into_iter()

@@ -1,11 +1,11 @@
-use base64::Engine;
+use crate::common::base64::Engine;
+use http::header::{HeaderName, HeaderValue};
 use std::collections::HashMap;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::http::header::{HeaderName, HeaderValue};
 
 use super::connection::bridge_ws_stream;
 pub use super::connection::{CombinedStream, PrefixedStream};
+use super::protocol::{Role, client_request, derive_accept_key};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 
@@ -46,14 +46,12 @@ impl WebSocketStream {
         heartbeat_period: u32,
         early_data: Option<&[u8]>,
     ) -> Result<BoxStream> {
-        let mut req = url
-            .into_client_request()
+        let mut req = client_request(url)
             .map_err(|e| Error::Protocol(format!("Invalid WebSocket URL '{}': {}", url, e)))?;
         if let Some(host) = host_header
             && let Ok(val) = host.parse()
         {
-            req.headers_mut()
-                .insert(tokio_tungstenite::tungstenite::http::header::HOST, val);
+            req.headers.insert(http::header::HOST, val);
         }
         // Go Config.GetRequestHeader: TryDefaultHeadersWith "ws".
         let mut merged = extra_headers.cloned().unwrap_or_default();
@@ -66,13 +64,14 @@ impl WebSocketStream {
                         HeaderValue::from_str(v),
                     )
                 {
-                    req.headers_mut().insert(name, val);
+                    req.headers.insert(name, val);
                 }
             }
         }
         if let Some(ed) = early_data.filter(|ed| !ed.is_empty()) {
-            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(ed);
-            req.headers_mut().insert(
+            let encoded =
+                crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(ed);
+            req.headers.insert(
                 "sec-websocket-protocol",
                 HeaderValue::from_str(&encoded).unwrap(),
             );
@@ -80,14 +79,10 @@ impl WebSocketStream {
         // The baseline Go and Rust clients validate the same response with or
         // without ED, and accept token lists / arbitrary 101 reason phrases.
         let exchange = async {
-            let path = req
-                .uri()
-                .path_and_query()
-                .map(|p| p.as_str())
-                .unwrap_or("/");
-            let key = req.headers()["sec-websocket-key"].to_str().unwrap();
+            let path = req.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
+            let key = req.headers["sec-websocket-key"].to_str().unwrap();
             let mut head = format!("GET {path} HTTP/1.1\r\n");
-            for (name, value) in req.headers() {
+            for (name, value) in &req.headers {
                 head.push_str(&format!(
                     "{name}: {}\r\n",
                     value
@@ -107,13 +102,7 @@ impl WebSocketStream {
                 )?;
             validate_response(code, &headers, key)?;
             let raw = with_prefix(response[end..].to_vec(), stream);
-            let ws = tokio_tungstenite::WebSocketStream::from_raw_socket(
-                raw,
-                tokio_tungstenite::tungstenite::protocol::Role::Client,
-                None,
-            )
-            .await;
-            Ok(bridge_ws_stream(ws, heartbeat_period))
+            Ok(bridge_ws_stream(raw, Role::Client, heartbeat_period))
         };
         tokio::time::timeout(std::time::Duration::from_secs(8), exchange)
             .await
@@ -156,7 +145,7 @@ pub(super) fn validate_response(code: u16, headers: &[(String, String)], key: &s
         .iter()
         .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-accept"))
         .map(|(_, v)| v.as_str());
-    let expected = tokio_tungstenite::tungstenite::handshake::derive_accept_key(key.as_bytes());
+    let expected = derive_accept_key(key.as_bytes());
     if code != 101
         || !token("upgrade", "websocket")
         || !token("connection", "upgrade")

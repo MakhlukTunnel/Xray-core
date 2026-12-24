@@ -185,7 +185,7 @@ impl Server {
             SessionContext::new(&self.tag, destination).with_inbound_name("dokodemo-door");
         session.source = remote;
         session.user = Some(User::with_email(
-            uuid::Uuid::nil(),
+            crate::common::uuid::Uuid::nil(),
             "",
             self.config.user_level,
         ));

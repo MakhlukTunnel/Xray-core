@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::uuid::Uuid;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use uuid::Uuid;
 
     use crate::infra::conf::Config;
     use crate::testing::scenarios::common::{TestEnvironment, pick_port, random_payload, xor};

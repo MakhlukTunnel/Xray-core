@@ -1,6 +1,6 @@
+use crate::common::base64::{Engine as _, engine::general_purpose::STANDARD};
 use crate::common::errors::{Error, Result};
 use crate::main::commands::base::command::Command;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use prost::Message;
 use serde_json::{Map, Value};
 use std::ffi::OsString;

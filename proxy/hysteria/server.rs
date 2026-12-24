@@ -112,7 +112,7 @@ impl HysteriaServer {
         session.sniffing_request = self.sniffing.clone();
         if let Some(user) = user {
             session.user = Some(crate::common::protocol::User {
-                id: uuid::Uuid::nil(),
+                id: crate::common::uuid::Uuid::nil(),
                 email: user.email.clone(),
                 level: user.level,
             });

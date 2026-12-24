@@ -30,7 +30,7 @@ impl Account {
 }
 
 fn vr_from_auth(auth: &str) -> u16 {
-    match uuid::Uuid::parse_str(auth) {
+    match crate::common::uuid::Uuid::parse_str(auth) {
         Ok(id) => u16::from_be_bytes([id.as_bytes()[6], id.as_bytes()[7]]),
         Err(_) => 0,
     }
@@ -82,7 +82,7 @@ impl Validator {
         let user = Arc::new(user);
         let mut inner = self.inner.lock().unwrap();
         inner.users.insert(user.account.auth.clone(), user.clone());
-        if let Ok(id) = uuid::Uuid::parse_str(&user.account.auth) {
+        if let Ok(id) = crate::common::uuid::Uuid::parse_str(&user.account.auth) {
             let mut key = *id.as_bytes();
             key[6] = 0;
             key[7] = 0;
@@ -99,7 +99,7 @@ impl Validator {
             .map(|u| u.account.auth.clone());
         if let Some(auth) = auth {
             inner.users.remove(&auth);
-            if let Ok(id) = uuid::Uuid::parse_str(&auth) {
+            if let Ok(id) = crate::common::uuid::Uuid::parse_str(&auth) {
                 let mut key = *id.as_bytes();
                 key[6] = 0;
                 key[7] = 0;
@@ -110,7 +110,7 @@ impl Validator {
     /// Go `Get`: a UUID auth matches by ID with bytes 6..8 zeroed,
     /// and a differing VR yields a copy carrying the presented auth.
     pub fn get(&self, auth: &str) -> Option<Arc<MemoryUser>> {
-        if let Ok(id) = uuid::Uuid::parse_str(auth) {
+        if let Ok(id) = crate::common::uuid::Uuid::parse_str(auth) {
             let user = self.get_by_id(id)?;
             let vr = u16::from_be_bytes([id.as_bytes()[6], id.as_bytes()[7]]);
             if user.account.vr != vr {
@@ -128,7 +128,7 @@ impl Validator {
         self.inner.lock().unwrap().users.get(auth).cloned()
     }
     /// Go `GetByID`.
-    pub fn get_by_id(&self, id: uuid::Uuid) -> Option<Arc<MemoryUser>> {
+    pub fn get_by_id(&self, id: crate::common::uuid::Uuid) -> Option<Arc<MemoryUser>> {
         let mut key = *id.as_bytes();
         key[6] = 0;
         key[7] = 0;

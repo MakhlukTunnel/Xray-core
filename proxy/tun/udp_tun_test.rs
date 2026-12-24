@@ -103,18 +103,14 @@ mod tests {
                 Vec::new(),
             ] {
                 let source: IpAddr = source.parse().unwrap();
-                let builder = match (source, target.ip()) {
-                    (IpAddr::V4(src), IpAddr::V4(dst)) => {
-                        etherparse::PacketBuilder::ipv4(src.octets(), dst.octets(), 64)
-                    }
-                    (IpAddr::V6(src), IpAddr::V6(dst)) => {
-                        etherparse::PacketBuilder::ipv6(src.octets(), dst.octets(), 64)
-                    }
-                    _ => unreachable!(),
-                }
-                .udp(12345, target.port());
-                let mut bytes = Vec::new();
-                builder.write(&mut bytes, &payload).unwrap();
+                let bytes = crate::proxy::tun::ipstack::headers::build_udp_packet(
+                    source,
+                    target.ip(),
+                    64,
+                    12345,
+                    target.port(),
+                    &payload,
+                );
                 application.write_all(&bytes).await.unwrap();
                 if relay.is_none() {
                     let stream = tokio::time::timeout(Duration::from_secs(2), stack.accept())
@@ -135,13 +131,11 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-                let packet = etherparse::SlicedPacket::from_ip(&response).unwrap();
-                let Some(etherparse::TransportSlice::Udp(udp)) = packet.transport else {
-                    panic!("not UDP")
-                };
-                assert_eq!(udp.source_port(), target.port());
-                assert_eq!(udp.destination_port(), 12345);
-                assert_eq!(udp.payload(), payload);
+                let packet =
+                    crate::proxy::tun::ipstack::packet::NetworkPacket::parse(&response).unwrap();
+                assert_eq!(packet.src_addr().port(), target.port());
+                assert_eq!(packet.dst_addr().port(), 12345);
+                assert_eq!(packet.payload.as_deref().unwrap_or_default(), payload);
             }
             let relay = relay.unwrap();
             relay.abort();

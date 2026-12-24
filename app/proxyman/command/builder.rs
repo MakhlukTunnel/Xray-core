@@ -28,11 +28,11 @@ use std::{
 /// Go inbound/outbound `New`: split the dot-joined key config and
 /// base64-raw-url decode each key, ignoring decode errors.
 fn decode_dot_keys(value: &str) -> Vec<Vec<u8>> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     value
         .split('.')
         .map(|segment| {
-            base64::engine::general_purpose::URL_SAFE_NO_PAD
+            crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
                 .decode(segment)
                 .unwrap_or_default()
         })
@@ -400,10 +400,22 @@ fn download_stream_json(
         if let Some(setting) = stream.security_settings.first() {
             let tls = ApiTlsConfig::decode(setting.value.as_slice())
                 .map_err(|e| Error::Config(format!("invalid download TLS settings: {e}")))?;
+            // OneRing's internal fingerprint folds back into
+            // the serverName marker for the JSON runtime.
+            let (server_name, fingerprint) = match tls
+                .fingerprint
+                .to_ascii_lowercase()
+                .strip_prefix("onering:")
+            {
+                Some(bug) if !tls.server_name.is_empty() => {
+                    (format!("onering:{}:{bug}", tls.server_name), String::new())
+                }
+                _ => (tls.server_name, tls.fingerprint),
+            };
             value["tlsSettings"] = serde_json::json!({
-                "serverName": tls.server_name,
+                "serverName": server_name,
                 "alpn": tls.next_protocol,
-                "fingerprint": tls.fingerprint,
+                "fingerprint": fingerprint,
             });
         }
     }
@@ -907,8 +919,9 @@ fn inbound_api_security_alpn(
                     .map(crate::common::hex::encode)
                     .collect(),
                 mldsa65_seed: (!reality.mldsa65_seed.is_empty()).then(|| {
-                    use base64::Engine;
-                    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&reality.mldsa65_seed)
+                    use crate::common::base64::Engine;
+                    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
+                        .encode(&reality.mldsa65_seed)
                 }),
                 limit_fallback_upload: limit(&reality.limit_fallback_upload),
                 limit_fallback_download: limit(&reality.limit_fallback_download),
@@ -1007,12 +1020,32 @@ fn outbound_api_tls(
         }
         roots.push(certificate.certificate);
     }
-    let alpn = tls_alpn(tls.next_protocol);
-    let server_name = if tls.server_name.trim().is_empty() {
+    let mut alpn = tls_alpn(tls.next_protocol);
+    let mut server_name = if tls.server_name.trim().is_empty() {
         server_address.to_owned()
     } else {
         tls.server_name
     };
+    // OneRing via API: either the raw `onering:REAL:BUG`
+    // serverName marker or the internal `onering:BUG`
+    // fingerprint a converted JSON config carries. Verification
+    // is disabled and ALPN forced; pins/names conflict.
+    let mut fingerprint = tls.fingerprint;
+    let one_ring_marker = crate::transport::internet::tls::parse_one_ring_server_name(&server_name)
+        .map_err(Error::Config)?;
+    if let Some((real, bug)) = one_ring_marker {
+        server_name = real;
+        fingerprint = format!("onering:{bug}");
+        alpn = vec![b"http/1.1".to_vec()];
+    }
+    let one_ring = fingerprint.to_ascii_lowercase().starts_with("onering:");
+    if one_ring
+        && (!tls.pinned_peer_cert_sha256.is_empty() || !tls.verify_peer_cert_by_name.is_empty())
+    {
+        return Err(Error::Config(
+            "OneRing disables certificate verification and cannot be combined with certificate pins or name constraints".into(),
+        ));
+    }
     let pins = tls
         .pinned_peer_cert_sha256
         .into_iter()
@@ -1023,25 +1056,30 @@ fn outbound_api_tls(
         .collect::<Result<Vec<_>>>()?;
     let mut client = crate::transport::internet::TlsClient::with_versions(
         crate::transport::internet::tls::PeerPolicy::new(
-            false,
+            one_ring,
             pins,
             tls.verify_peer_cert_by_name,
         )?,
         alpn,
-        &tls.fingerprint,
+        &fingerprint,
         &roots,
         crate::transport::internet::tls::TrustRoots::configured(
             tls.disable_system_root,
             tls.use_system_ca,
         ),
         crate::transport::internet::tls::client_versions(
-            &tls.fingerprint,
+            &fingerprint,
             &tls.min_version,
             &tls.max_version,
         )?,
     )?
     .with_session_resumption(tls.enable_session_resumption)
     .with_curve_preferences(&tls.curve_preferences);
+    if one_ring && !tls.ech_config_list.is_empty() {
+        return Err(Error::Config(
+            "OneRing's custom ClientHello cannot be combined with ECH".into(),
+        ));
+    }
     if !tls.ech_config_list.is_empty() {
         client = client.with_ech(
             crate::transport::internet::tls::ech::EchSettings {
@@ -1492,7 +1530,7 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
                     .ok_or_else(|| Error::Config("VMess user missing account".into()))?;
                 let account: crate::proxy::vmess::account_pb::Account =
                     decode(account, "xray.proxy.vmess.Account")?;
-                let id = uuid::Uuid::parse_str(&account.id)
+                let id = crate::common::uuid::Uuid::parse_str(&account.id)
                     .map_err(|e| Error::Config(format!("VMess user id: {e}")))?;
                 let level = if user.level != 0 {
                     user.level
@@ -2299,7 +2337,7 @@ pub(crate) fn outbound_with_policy(
                     account.flow
                 )));
             }
-            let user_id = uuid::Uuid::parse_str(&account.id)
+            let user_id = crate::common::uuid::Uuid::parse_str(&account.id)
                 .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?;
             let host = server
                 .address
@@ -2495,7 +2533,7 @@ pub(crate) fn outbound_with_policy(
                     )));
                 }
             };
-            let user_id = uuid::Uuid::parse_str(&account.id)
+            let user_id = crate::common::uuid::Uuid::parse_str(&account.id)
                 .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?;
             let host = server
                 .address

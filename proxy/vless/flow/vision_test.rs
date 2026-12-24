@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::uuid::Uuid;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use uuid::Uuid;
 
     use super::super::vision::{VisionContext, VisionFilter, VisionStream};
 

@@ -133,4 +133,98 @@ mod tests {
             assert!(settings.build().is_err());
         }
     }
+
+    #[test]
+    fn one_ring_server_name_resolves_like_mt_box_baseline() {
+        use super::super::TlsSettingsConfig;
+        use crate::transport::internet::tls::PeerPolicy;
+        // Marker: REAL is the SNI, BUG rides in the internal
+        // fingerprint, ALPN forced http/1.1, verification off,
+        // configured fingerprint ignored.
+        let settings: TlsSettingsConfig = serde_json::from_value(serde_json::json!({
+            "serverName": "onering:REAL.example:bug.example",
+            "fingerprint": "not-a-real-fingerprint",
+            "alpn": ["h2", "http/1.1"]
+        }))
+        .unwrap();
+        assert!(matches!(
+            settings.peer_policy().unwrap(),
+            PeerPolicy::Insecure
+        ));
+        let built = settings.build().unwrap();
+        assert_eq!(built.server_name, "real.example");
+        assert_eq!(built.fingerprint, "onering:bug.example");
+        assert_eq!(built.next_protocol, ["http/1.1"]);
+        // IPv6 bug name, explicit allowInsecure alongside.
+        let settings: TlsSettingsConfig = serde_json::from_value(serde_json::json!({
+            "serverName": "onering:real.example:[2001:db8::1]",
+            "allowInsecure": true
+        }))
+        .unwrap();
+        assert_eq!(settings.build().unwrap().fingerprint, "onering:2001:db8::1");
+        // Pins / name constraints / ECH conflict; malformed
+        // marker and a directly written onering fingerprint fail.
+        for value in [
+            serde_json::json!({"serverName":"onering:real.example:bug.example","pinnedPeerCertSha256":"00".repeat(32)}),
+            serde_json::json!({"serverName":"onering:real.example:bug.example","verifyPeerCertByName":"localhost"}),
+            serde_json::json!({"serverName":"onering:real.example:bug.example","echConfigList":"AAAA"}),
+            serde_json::json!({"serverName":"onering::bug.example"}),
+            serde_json::json!({"serverName":"real.example","fingerprint":"onering:bug.example"}),
+        ] {
+            let settings: TlsSettingsConfig = serde_json::from_value(value).unwrap();
+            assert!(settings.build().is_err());
+            assert!(settings.peer_policy().is_err() || settings.build().is_err());
+        }
+    }
+
+    #[test]
+    fn one_ring_carrier_gate_and_client_build() {
+        use super::super::conf::{StreamSettingsConfig, build_optional_tls};
+        let stream = |network: &str, alpn: serde_json::Value| -> StreamSettingsConfig {
+            serde_json::from_value(serde_json::json!({
+                "network": network,
+                "security": "tls",
+                "tlsSettings": {"serverName": "onering:real.example:bug.example", "alpn": alpn}
+            }))
+            .unwrap()
+        };
+        // TCP/WS carriers build; SNI is REAL, dial address is
+        // untouched (it never reaches this function as a name).
+        for network in ["tcp", "raw", "ws", "httpupgrade", "xhttp"] {
+            let (client, sni) = build_optional_tls(
+                Some(&stream(network, serde_json::json!(["h2"]))),
+                "dial.example",
+            )
+            .unwrap_or_else(|e| panic!("{network}: {e}"));
+            let client = client.expect("tls client");
+            assert_eq!(sni.as_deref(), Some("real.example"), "{network}");
+            assert!(client.allow_insecure(), "{network}");
+            assert_eq!(client.alpn_protocols(), [b"http/1.1".to_vec()], "{network}");
+        }
+        // gRPC and QUIC carriers reject, with the baseline texts.
+        let err = build_optional_tls(Some(&stream("grpc", serde_json::json!([]))), "dial.example")
+            .err()
+            .expect("grpc must reject OneRing")
+            .to_string();
+        assert!(err.contains("incompatible with gRPC"), "{err}");
+        for (network, alpn) in [
+            ("hysteria", serde_json::json!([])),
+            ("masque", serde_json::json!([])),
+            ("xhttp", serde_json::json!(["h3"])),
+        ] {
+            let err = build_optional_tls(Some(&stream(network, alpn)), "dial.example")
+                .err()
+                .expect("QUIC carrier must reject OneRing")
+                .to_string();
+            assert!(err.contains("not QUIC"), "{network}: {err}");
+        }
+        // MASQUE over HTTP/2 is TCP TLS, so OneRing applies.
+        assert!(
+            build_optional_tls(
+                Some(&stream("masque", serde_json::json!(["h2"]))),
+                "dial.example"
+            )
+            .is_ok()
+        );
+    }
 }

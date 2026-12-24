@@ -4,7 +4,7 @@
 //! Windows-only.
 
 use crate::common::errors::{Error, Result};
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 
 /// What "dns" stands for: DNS over TCP and UDP, DNS over TLS and QUIC,
 /// and Windows' DNS Client service.

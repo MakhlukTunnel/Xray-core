@@ -1,10 +1,8 @@
+use super::protocol::{CloseFrame, Decoder, Message, Role, encode_frame};
 use crate::common::net::BoxStream;
-use futures::{SinkExt, StreamExt};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio_tungstenite::WebSocketStream as TungsteniteStream;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::protocol::CloseFrame;
-use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio::sync::{mpsc, oneshot};
 
 pub struct WebSocketConnection {
     stream: BoxStream,
@@ -26,13 +24,102 @@ impl WebSocketConnection {
     }
 }
 
-pub(crate) fn bridge_ws_stream(
-    ws_stream: TungsteniteStream<BoxStream>,
-    heartbeat_period: u32,
-) -> BoxStream {
-    let (mut ws_sink, mut ws_stream) = ws_stream.split();
+/// Close-handshake state, shared by the reader and writer tasks. Transitions
+/// and the frame enqueue they authorize happen under the same lock, so a
+/// data frame can never be queued behind a close frame and a pong is never
+/// queued after we sent close.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Active,
+    ClosedByUs,
+    ClosedByPeer,
+    CloseAcknowledged,
+}
+
+struct OutFrame {
+    bytes: Vec<u8>,
+    /// Completed once the frame is written and flushed. App-originated
+    /// frames wait for it, matching the old sink `send().await`; pong and
+    /// close replies are fire-and-forget so a blocked network write cannot
+    /// stall the reader.
+    flushed: Option<oneshot::Sender<std::io::Result<()>>>,
+}
+
+type FrameSender = mpsc::UnboundedSender<OutFrame>;
+
+fn enqueue(sender: &FrameSender, role: Role, opcode: u8, payload: &[u8]) -> bool {
+    sender
+        .send(OutFrame {
+            bytes: encode_frame(role, opcode, payload),
+            flushed: None,
+        })
+        .is_ok()
+}
+
+/// Send one app-originated frame and wait until it is flushed. Fails without
+/// queueing anything once the connection is no longer active (the old
+/// `SendAfterClosing`).
+async fn send_app_frame(
+    sender: &FrameSender,
+    state: &Mutex<State>,
+    role: Role,
+    opcode: u8,
+    payload: &[u8],
+) -> std::io::Result<()> {
+    let (flushed, wait) = oneshot::channel();
+    {
+        let state = state.lock().unwrap();
+        if *state != State::Active {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "Sending after closing is not allowed",
+            ));
+        }
+        sender
+            .send(OutFrame {
+                bytes: encode_frame(role, opcode, payload),
+                flushed: Some(flushed),
+            })
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))?;
+    }
+    wait.await
+        .unwrap_or_else(|_| Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe)))
+}
+
+/// Bridge a handshaken WebSocket stream to a plain byte stream: each app
+/// write chunk becomes one binary frame, text and binary messages both
+/// surface as bytes, ping is answered with exactly one pong carrying the
+/// same payload, and app EOF sends close 1000 (5s flush budget, as before).
+pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: u32) -> BoxStream {
+    let (mut network_read, mut network_write) = tokio::io::split(stream);
     let (mut r_client, w_server) = tokio::io::duplex(64 * 1024);
     let (r_server, mut w_client) = tokio::io::duplex(64 * 1024);
+    let state = Arc::new(Mutex::new(State::Active));
+    let (frame_sender, mut frame_receiver) = mpsc::unbounded_channel::<OutFrame>();
+
+    // Sole owner of the network write half: frames leave in enqueue order,
+    // each flushed before the next, and queued frames are still drained
+    // after both producers finish.
+    tokio::spawn(async move {
+        use tokio::io::AsyncWriteExt;
+        while let Some(frame) = frame_receiver.recv().await {
+            let result = async {
+                network_write.write_all(&frame.bytes).await?;
+                network_write.flush().await
+            }
+            .await;
+            let failed = result.is_err();
+            if let Some(flushed) = frame.flushed {
+                let _ = flushed.send(result);
+            }
+            if failed {
+                break;
+            }
+        }
+    });
+
+    let writer_sender = frame_sender.clone();
+    let writer_state = state.clone();
     tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let mut buf = vec![0u8; 16 * 1024];
@@ -47,12 +134,28 @@ pub(crate) fn bridge_ws_stream(
             tokio::select! {
                 res = r_client.read(&mut buf) => match res {
                     Ok(0) => {
-                        let cf = CloseFrame { code: CloseCode::Normal, reason: "".into() };
-                        let _ = tokio::time::timeout(Duration::from_secs(5), ws_sink.send(Message::Close(Some(cf)))).await;
-                        let _ = ws_sink.close().await;
+                        let close = {
+                            let mut state = writer_state.lock().unwrap();
+                            if *state == State::Active {
+                                *state = State::ClosedByUs;
+                                let (flushed, wait) = oneshot::channel();
+                                let payload = CloseFrame { code: 1000, reason: String::new() }.payload();
+                                writer_sender.send(OutFrame {
+                                    bytes: encode_frame(role, 8, &payload),
+                                    flushed: Some(flushed),
+                                }).ok().map(|_| wait)
+                            } else {
+                                // Peer closed first; its close reply is
+                                // already queued by the reader.
+                                None
+                            }
+                        };
+                        if let Some(wait) = close {
+                            let _ = tokio::time::timeout(Duration::from_secs(5), wait).await;
+                        }
                         break;
                     }
-                    Ok(n) => if ws_sink.send(Message::Binary(buf[..n].to_vec())).await.is_err() { break; },
+                    Ok(n) => if send_app_frame(&writer_sender, &writer_state, role, 2, &buf[..n]).await.is_err() { break; },
                     Err(_) => break,
                 },
                 _ = async {
@@ -60,30 +163,59 @@ pub(crate) fn bridge_ws_stream(
                         Some(iv) => iv.tick().await,
                         None => std::future::pending().await,
                     }
-                } => if ws_sink.send(Message::Ping(Vec::new())).await.is_err() { break; }
+                } => if send_app_frame(&writer_sender, &writer_state, role, 9, &[]).await.is_err() { break; }
             }
         }
     });
+
     tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
-        while let Some(item) = ws_stream.next().await {
-            match item {
-                Ok(Message::Binary(bin)) => {
-                    if w_client.write_all(&bin).await.is_err() {
+        let mut decoder = Decoder::new(role);
+        loop {
+            match decoder.next_message(&mut network_read).await {
+                Ok(Some(Message::Binary(data))) => {
+                    if w_client.write_all(&data).await.is_err() {
                         break;
                     }
                 }
-                Ok(Message::Text(text)) => {
+                Ok(Some(Message::Text(text))) => {
                     if w_client.write_all(text.as_bytes()).await.is_err() {
                         break;
                     }
                 }
-                // tungstenite queues and flushes exactly one automatic pong on
-                // the next read/write poll. Sending another duplicates it.
-                Ok(Message::Ping(_)) => {}
-                Ok(Message::Close(_)) => break,
-                Ok(_) => {}
-                Err(_) => break,
+                Ok(Some(Message::Ping(data))) => {
+                    // Exactly one pong per ping, unless we already sent
+                    // close (then no pong, as tungstenite behaved).
+                    let state = state.lock().unwrap();
+                    if *state == State::Active {
+                        enqueue(&frame_sender, role, 10, &data);
+                    }
+                }
+                Ok(Some(Message::Pong(_))) => {}
+                Ok(Some(Message::Close(frame))) => {
+                    let mut state = state.lock().unwrap();
+                    match *state {
+                        State::Active => {
+                            *state = State::ClosedByPeer;
+                            let reply = match frame {
+                                Some(frame) if CloseFrame::code_is_allowed(frame.code) => {
+                                    frame.payload()
+                                }
+                                Some(_) => CloseFrame {
+                                    code: 1002,
+                                    reason: "Protocol violation".into(),
+                                }
+                                .payload(),
+                                None => Vec::new(),
+                            };
+                            enqueue(&frame_sender, role, 8, &reply);
+                        }
+                        State::ClosedByUs => *state = State::CloseAcknowledged,
+                        State::ClosedByPeer | State::CloseAcknowledged => {}
+                    }
+                    break;
+                }
+                Ok(None) | Err(_) => break,
             }
         }
     });

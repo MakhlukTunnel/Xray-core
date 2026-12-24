@@ -253,7 +253,7 @@ mod tests {
         let mut sess = SessionContext::new("dokodemo-in", dest);
         sess.source = Some("10.0.0.1:12345".parse().unwrap());
         sess.user = Some(User {
-            id: uuid::Uuid::nil(),
+            id: crate::common::uuid::Uuid::nil(),
             email: "sess_user@test.com".into(),
             level: 1,
         });

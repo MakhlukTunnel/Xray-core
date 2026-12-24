@@ -6,7 +6,7 @@ mod tests {
         CMD_SWITCH_ACCOUNT, CMD_TCP, CMD_UDP, CommandSwitchAccount, marshal_command,
         unmarshal_command,
     };
-    use uuid::Uuid;
+    use crate::common::uuid::Uuid;
 
     #[test]
     fn test_vmess_constants() {

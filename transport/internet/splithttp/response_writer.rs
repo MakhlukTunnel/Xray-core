@@ -1,8 +1,8 @@
 //! HTTP/1 response writes retain the baseline's Write+Flush ordering.
 use super::http::Body;
+use crate::common::http_body::{BodyExt, StreamBody};
 use bytes::Bytes;
 use futures::Stream;
-use http_body_util::{BodyExt, StreamBody};
 use hyper::body::Frame;
 use std::{
     io,

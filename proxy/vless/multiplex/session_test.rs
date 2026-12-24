@@ -3,10 +3,10 @@ use super::client_pool::ClientPool;
 use super::xudp::{InboundFlow, manager};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxStream, Destination, PacketConn};
+use crate::common::uuid::Uuid;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use uuid::Uuid;
 
 /// Counterpart of Go `TestCarrierAdmission`: children are admitted with
 /// sequential session IDs up to the concurrency strategy, and the active

@@ -64,8 +64,8 @@ pub(super) async fn load_arg(arg: &str) -> Result<Vec<u8>, String> {
 }
 
 async fn fetch(target: &str) -> Result<Vec<u8>, String> {
+    use crate::common::http_body::{BodyExt, Empty};
     use bytes::Bytes;
-    use http_body_util::{BodyExt, Empty};
     use hyper_util::rt::TokioIo;
     let mut url = crate::common::url::Url::parse(target).map_err(|error| error.to_string())?;
     // Go's http.Client follows at most ten redirects by default.

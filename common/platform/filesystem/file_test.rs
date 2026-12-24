@@ -24,7 +24,7 @@ fn lua_file_search_order() {
         assert!(resolve_lua_file(&name).is_err());
         return;
     }
-    let id = uuid::Uuid::new_v4();
+    let id = crate::common::uuid::Uuid::new_v4();
     let name = format!("{id}.lua");
     let dir = env::temp_dir().join(id.to_string());
     fs::create_dir(&dir).unwrap();

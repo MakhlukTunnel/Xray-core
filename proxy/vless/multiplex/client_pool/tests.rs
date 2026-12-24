@@ -1,13 +1,13 @@
 use super::ClientPool;
 use crate::common::net::{Address, BoxStream, Destination};
 use crate::common::protocol::RequestCommand;
+use crate::common::uuid::Uuid;
 use crate::proxy::vless::encoding::{RequestHeader, ResponseHeader};
 use crate::proxy::vless::multiplex::frame::{
     FrameMetadata, OPTION_DATA, SessionStatus, write_payload,
 };
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use uuid::Uuid;
 
 async fn read_payload<S: tokio::io::AsyncRead + Unpin>(stream: &mut S) -> Vec<u8> {
     let length = stream.read_u16().await.unwrap() as usize;

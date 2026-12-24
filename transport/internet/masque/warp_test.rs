@@ -30,17 +30,17 @@ fn warp_key() -> (Vec<u8>, Vec<u8>) {
 
 #[test]
 fn warp_certificate_carries_key_and_validity() {
-    use x509_parser::prelude::FromDer;
+    use crate::transport::internet::tls::x509::Certificate;
     let (private, public) = warp_key();
     let cert_der = warp_certificate(&private).unwrap();
-    let (_, cert) = x509_parser::certificate::X509Certificate::from_der(&cert_der).unwrap();
-    assert_eq!(cert.public_key().raw, public.as_slice());
+    let cert = Certificate::parse(&cert_der).unwrap();
+    assert_eq!(cert.spki_raw, public.as_slice());
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
-    assert!(cert.validity().not_before.timestamp() <= now);
-    assert!(cert.validity().not_after.timestamp() > now);
+    assert!(cert.not_before <= now);
+    assert!(cert.not_after > now);
     assert!(warp_certificate(b"not a key").is_err());
 }
 
@@ -73,9 +73,9 @@ async fn dial_warp_http2_and_wrong_pin() {
     tokio::time::timeout(Duration::from_secs(20), async {
         let (cert_der, key_der) = super::dialer_test::test_cert();
         let server_spki = {
-            use x509_parser::prelude::FromDer;
-            let (_, cert) = x509_parser::certificate::X509Certificate::from_der(&cert_der).unwrap();
-            cert.public_key().raw.to_vec()
+            use crate::transport::internet::tls::x509::Certificate;
+            let cert = Certificate::parse(&cert_der).unwrap();
+            cert.spki_raw.to_vec()
         };
         let tls_server = Arc::new(
             TlsServer::from_der_with_alpn(

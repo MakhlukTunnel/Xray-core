@@ -154,11 +154,11 @@ impl FreedomFirewallConfig {
         &self,
         asset_dir: Option<&std::path::Path>,
     ) -> crate::common::errors::Result<crate::core::wire::proxy::freedom::FirewallConfig> {
+        use crate::common::base64::Engine;
         use crate::core::wire::{
             common::net::{PortList, PortRange},
             proxy::freedom::{FirewallConfig, Range, Reply},
         };
-        use base64::Engine;
         let action = match self.action.to_lowercase().as_str() {
             "allow" => 0,
             "block" => 1,
@@ -267,9 +267,10 @@ impl FreedomFirewallConfig {
                 }
                 .into();
                 if reply.r#type == "custom" {
-                    reply.custom_response_data = base64::engine::general_purpose::STANDARD
-                        .decode(r.custom_response_data.replace(['\r', '\n'], ""))
-                        .map_err(|_| firewall_error("invalid custom response base64"))?;
+                    reply.custom_response_data =
+                        crate::common::base64::engine::general_purpose::STANDARD
+                            .decode(r.custom_response_data.replace(['\r', '\n'], ""))
+                            .map_err(|_| firewall_error("invalid custom response base64"))?;
                 }
                 Ok(reply)
             })
@@ -309,7 +310,7 @@ fn ordered_range(value: &str) -> crate::common::errors::Result<(u64, u64)> {
 fn parse_noise(
     noise: &NoiseConfig,
 ) -> crate::common::errors::Result<crate::core::wire::proxy::freedom::Noise> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     let mut built = crate::core::wire::proxy::freedom::Noise::default();
     let packet = noise.packet.as_deref().unwrap_or("").trim();
     match noise.noise_type.as_deref().unwrap_or("") {
@@ -329,7 +330,7 @@ fn parse_noise(
         }
         "base64" => {
             let normalized = packet.replace('+', "-").replace('/', "_").replace('=', "");
-            built.packet = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            built.packet = crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
                 .decode(normalized)
                 .map_err(|_| firewall_error("Invalid base64 string"))?;
         }

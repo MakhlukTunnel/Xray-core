@@ -1,7 +1,7 @@
+use crate::common::base64::Engine;
+use crate::common::base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use crate::common::errors::Result;
 use crate::main::commands::base::command::Command;
-use base64::Engine;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use rand::Rng;
 use x25519_dalek::{PublicKey, StaticSecret};
 

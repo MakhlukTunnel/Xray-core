@@ -1,7 +1,7 @@
 use super::curve25519::gen_curve25519;
+use crate::common::base64::Engine;
+use crate::common::base64::engine::general_purpose::STANDARD;
 use crate::main::commands::base::command::Command;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 
 pub fn cmd_wg() -> Command {
     Command::new(

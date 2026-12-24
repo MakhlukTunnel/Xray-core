@@ -1,6 +1,6 @@
 use super::lua::lua::Failure;
+use crate::common::base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use crate::main::commands::base::command::Command;
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::SigningKey;
 use rand::TryRng;
 use std::ffi::OsString;

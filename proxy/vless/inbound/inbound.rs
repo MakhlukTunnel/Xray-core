@@ -1,6 +1,7 @@
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxStream, Network};
 use crate::common::protocol::{RequestCommand, SessionContext, User};
+use crate::common::uuid::Uuid;
 use crate::features::inbound::{InboundHandler, InboundResult};
 use crate::features::policy::PolicyManager;
 use crate::features::stats::StatsManagerTrait;
@@ -18,7 +19,6 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, ReadBuf};
-use uuid::Uuid;
 
 struct RecordingReader<'a, R> {
     inner: &'a mut R,

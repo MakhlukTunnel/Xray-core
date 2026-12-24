@@ -9,7 +9,7 @@ mod system_dns {
     pub(crate) fn system_dns_addrs(gateways: &[String]) -> Option<(IpAddr, IpAddr)> {
         let source = gateways
             .iter()
-            .filter_map(|v| v.parse::<ipnet::IpNet>().ok())
+            .filter_map(|v| v.parse::<crate::common::ipnet::IpNet>().ok())
             .map(|net| net.addr())
             .min_by_key(IpAddr::is_ipv6)?;
         let next = match source {

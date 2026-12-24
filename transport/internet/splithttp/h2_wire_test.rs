@@ -80,7 +80,10 @@ async fn wire_peer() -> (SocketAddr, tokio::task::JoinHandle<Wire>) {
 #[ignore = "requires primary x/net/http2 client for exact SETTINGS/window/HPACK comparison"]
 async fn independent_go_h2_opening_settings_credit_and_header_blocks() {
     tokio::time::timeout(Duration::from_secs(60), async {
-        let dir = std::env::temp_dir().join(format!("xray-inc58-h2-wire-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "xray-inc58-h2-wire-{}",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let output = tokio::process::Command::new("go")

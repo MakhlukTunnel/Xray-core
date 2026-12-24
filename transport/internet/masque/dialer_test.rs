@@ -291,8 +291,8 @@ async fn independent_go_masque_hub() {
     let mut parts = line.split_whitespace();
     let addr: SocketAddr = parts.next().unwrap().parse().unwrap();
     let cert_der = {
-        use base64::Engine;
-        base64::engine::general_purpose::STANDARD
+        use crate::common::base64::Engine;
+        crate::common::base64::engine::general_purpose::STANDARD
             .decode(parts.next().unwrap())
             .unwrap()
     };
@@ -360,8 +360,8 @@ async fn independent_go_masque_dialer() {
     .await
     .unwrap();
     let cert_b64 = {
-        use base64::Engine;
-        base64::engine::general_purpose::STANDARD.encode(&cert_der)
+        use crate::common::base64::Engine;
+        crate::common::base64::engine::general_purpose::STANDARD.encode(&cert_der)
     };
     let output = tokio::time::timeout(
         Duration::from_secs(30),

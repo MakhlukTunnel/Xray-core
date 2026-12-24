@@ -91,6 +91,6 @@ fn vless_validator_keeps_flow_for_runtime_authorization() {
         "66ad4540-b58c-4ad2-9926-ea63445a9b57",
     );
     validator.add_api_user(user).unwrap();
-    let id = uuid::Uuid::parse_str("66ad4540-b58c-4ad2-9926-ea63445a9b57").unwrap();
+    let id = crate::common::uuid::Uuid::parse_str("66ad4540-b58c-4ad2-9926-ea63445a9b57").unwrap();
     assert_eq!(validator.get_flow(&id).as_deref(), Some("xtls-rprx-vision"));
 }

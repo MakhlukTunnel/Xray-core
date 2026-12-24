@@ -2,11 +2,11 @@
 mod tests {
     use crate::common::net::{Address, Destination};
     use crate::common::protocol::RequestCommand;
+    use crate::common::uuid::Uuid;
     use crate::proxy::vmess::encoding::{
         RequestHeader, ResponseHeader, fnv1a_32, generate_chacha20_key,
     };
     use std::io::Cursor;
-    use uuid::Uuid;
 
     #[test]
     fn test_vmess_fnv1a_and_key_generation() {
@@ -51,9 +51,9 @@ mod tests {
 mod secure_tests {
     use crate::common::net::{Address, Destination};
     use crate::common::protocol::RequestCommand;
+    use crate::common::uuid::Uuid;
     use crate::proxy::vmess::encoding::RequestHeader;
     use std::io::Cursor;
-    use uuid::Uuid;
     #[tokio::test]
     async fn secure_header_roundtrip() {
         let id = Uuid::new_v4();
@@ -79,13 +79,13 @@ mod secure_tests {
 mod stream_tests {
     use crate::common::net::{Address, Destination};
     use crate::common::protocol::RequestCommand;
+    use crate::common::uuid::Uuid;
     use crate::proxy::vmess::encoding::{
         RequestHeader,
         stream::{wrap_client, wrap_server},
     };
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
     use tokio::time::{Duration, timeout};
-    use uuid::Uuid;
     #[tokio::test]
     async fn secure_body_roundtrip() {
         let id = Uuid::new_v4();

@@ -1,5 +1,5 @@
+use crate::common::crypto::md5::{Digest, Md5};
 use crate::common::errors::Result;
-use md5::{Digest, Md5};
 
 pub const AUTH_TIME_TOLERANCE: u64 = 120;
 

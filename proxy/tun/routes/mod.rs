@@ -44,11 +44,11 @@ pub fn maybe_add_routes(cfg: &TunConfig, tun_name: &str) -> std::io::Result<()> 
         );
         #[cfg(not(target_os = "linux"))]
         {
-            let mut routes: Vec<ipnet::IpNet> =
+            let mut routes: Vec<crate::common::ipnet::IpNet> =
                 vec!["0.0.0.0/1".parse().unwrap(), "128.0.0.0/1".parse().unwrap()];
             if tun_iface.addr_v6.is_some() {
                 routes.extend([
-                    "::/1".parse::<ipnet::IpNet>().unwrap(),
+                    "::/1".parse::<crate::common::ipnet::IpNet>().unwrap(),
                     "8000::/1".parse().unwrap(),
                 ]);
             }

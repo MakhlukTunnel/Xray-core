@@ -26,12 +26,12 @@ impl VmessAeadEncryptor {
 }
 
 /// VMess command key from common/protocol/id.go (not the UUID itself).
-pub fn command_key(id: &uuid::Uuid) -> [u8; 16] {
-    use md5::Digest;
-    let mut hash = md5::Md5::new();
+pub fn command_key(id: &crate::common::uuid::Uuid) -> [u8; 16] {
+    use crate::common::crypto::md5::Digest;
+    let mut hash = crate::common::crypto::md5::Md5::new();
     hash.update(id.as_bytes());
     hash.update(b"c48619fe-8f02-49e0-b9e9-edf763e17e21");
-    hash.finalize().into()
+    hash.finalize()
 }
 fn header_cipher(
     key: &[u8; 16],

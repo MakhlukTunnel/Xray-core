@@ -92,7 +92,10 @@ async fn benchmark_lua_dns_query() {
     }
 
     // script_query/lua
-    let path = std::env::temp_dir().join(format!("xray-dns-bench-{}.lua", uuid::Uuid::new_v4()));
+    let path = std::env::temp_dir().join(format!(
+        "xray-dns-bench-{}.lua",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::write(&path, SCRIPT).unwrap();
     let scripted = client(Some(&path));
     scripted.start().unwrap();

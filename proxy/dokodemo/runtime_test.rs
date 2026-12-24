@@ -70,8 +70,8 @@ async fn independent_go_dokodemo_config_fakeudp_and_live_relay() {
     }
     timeout(Duration::from_secs(150),async {
         use prost::Message;
-        use base64::{Engine,engine::general_purpose::STANDARD};
-        let dir=std::env::temp_dir().join(format!("xray-inc66-dokodemo-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
+        use crate::common::base64::{Engine,engine::general_purpose::STANDARD};
+        let dir=std::env::temp_dir().join(format!("xray-inc66-dokodemo-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
         let exe=dir.join("peer");
         let build=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe)
             .arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/dokodemo/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();
@@ -287,7 +287,7 @@ async fn unix_live_case(exe: &std::path::Path, dir: &std::path::Path, go: bool) 
     let path = std::env::temp_dir().join(format!(
         "dokodemo-unix-{}-{}.sock",
         if go { "go" } else { "rust" },
-        uuid::Uuid::new_v4()
+        crate::common::uuid::Uuid::new_v4()
     ));
     let config = json!({
         "log": {"loglevel": "none"},
@@ -305,7 +305,10 @@ async fn unix_live_case(exe: &std::path::Path, dir: &std::path::Path, go: bool) 
     let mut child = None;
     let mut instance = None;
     if go {
-        let config_path = dir.join(format!("dokodemo-unix-{}.json", uuid::Uuid::new_v4()));
+        let config_path = dir.join(format!(
+            "dokodemo-unix-{}.json",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::write(&config_path, serde_json::to_vec(&config).unwrap()).unwrap();
         let mut peer = tokio::process::Command::new(exe)
             .arg("instance")

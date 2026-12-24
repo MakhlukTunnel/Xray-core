@@ -261,7 +261,7 @@ impl VlessServerConfig {
         crate::common::task::parallel_for_n(clients.len(), |index| {
             let client = &clients[index];
             let user = (|| {
-                let id = uuid::Uuid::parse_str(&client.id)
+                let id = crate::common::uuid::Uuid::parse_str(&client.id)
                     .map_err(|error| Error::Config(format!("VLESS user[{index}].id: {error}")))?;
                 let requested_flow = client.flow.as_deref().unwrap_or("");
                 let flow = if requested_flow.is_empty() {
@@ -422,7 +422,7 @@ fn parse_keys_tail(
     seconds_segment: &str,
     key_lens: &[usize],
 ) -> Option<(Vec<Vec<u8>>, String)> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     let mut padding = 0usize;
     let mut keys = Vec::new();
     for segment in &segments[3..] {
@@ -430,7 +430,7 @@ fn parse_keys_tail(
             padding += segment.len() + 1;
             continue;
         }
-        let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        let decoded = crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(segment)
             .ok()?;
         if !key_lens.contains(&decoded.len()) {

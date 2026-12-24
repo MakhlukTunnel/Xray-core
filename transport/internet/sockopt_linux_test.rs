@@ -20,7 +20,7 @@ async fn independent_go_inbound_sockopt_live_tcp_udp_ipv4_ipv6() {
     use std::{process::Stdio, time::Duration};
     use tokio::io::AsyncWriteExt;
     tokio::time::timeout(Duration::from_secs(90), async {
-        let dir = std::env::temp_dir().join(format!("xray-inc63-sockopt-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-inc63-sockopt-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let build = tokio::process::Command::new("go").args(["build", "-mod=readonly", "-o"])

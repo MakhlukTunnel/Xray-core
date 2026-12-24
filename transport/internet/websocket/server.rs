@@ -1,7 +1,6 @@
 //! Supplemental Go WebSocket inbound: bounded HTTP camouflage followed by
 //! the PATCH-capable dharak36 upgrade and its lazy enhanced marker reader.
-use base64::Engine;
-use sha1::{Digest, Sha1};
+use crate::common::base64::Engine;
 use std::{
     io,
     pin::Pin,
@@ -13,6 +12,7 @@ use tokio::io::{
 };
 
 use super::connection::{PrefixedStream, bridge_ws_stream};
+use super::protocol::{Role, derive_accept_key};
 use crate::common::{
     errors::{Error, Result},
     net::BoxStream,
@@ -52,9 +52,12 @@ async fn read_head(stream: &mut BufReader<BoxStream>) -> Result<Vec<u8>> {
 }
 
 fn parse_upgrade(head: &[u8]) -> Result<Option<Upgrade>> {
-    let mut headers = [httparse::EMPTY_HEADER; 1024];
-    let mut request = httparse::Request::new(&mut headers);
-    if !matches!(request.parse(head), Ok(httparse::Status::Complete(_))) {
+    let mut headers = [crate::common::http_parse::EMPTY_HEADER; 1024];
+    let mut request = crate::common::http_parse::Request::new(&mut headers);
+    if !matches!(
+        request.parse(head),
+        Ok(crate::common::http_parse::Status::Complete(_))
+    ) {
         return Err(Error::Protocol("Invalid WebSocket HTTP request".into()));
     }
     let first = |name: &str| -> Option<&str> {
@@ -96,9 +99,10 @@ fn parse_upgrade(head: &[u8]) -> Result<Option<Upgrade>> {
         let normalized = raw.replace('+', "-").replace('/', "_").replace('=', "");
         // encoding/base64 ignores CR/LF inside its input, including ED.
         let normalized = normalized.replace(['\r', '\n'], "");
-        let decoder = base64::engine::GeneralPurpose::new(
-            &base64::alphabet::URL_SAFE,
-            base64::engine::general_purpose::NO_PAD.with_decode_allow_trailing_bits(true),
+        let decoder = crate::common::base64::engine::GeneralPurpose::new(
+            &crate::common::base64::alphabet::URL_SAFE,
+            crate::common::base64::engine::general_purpose::NO_PAD
+                .with_decode_allow_trailing_bits(true),
         );
         decoder
             .decode(normalized)
@@ -186,13 +190,7 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
         }
         Err(_) => return Err(Error::Protocol("WebSocket header read timeout".into())),
     };
-    let accept = base64::engine::general_purpose::STANDARD.encode(Sha1::digest(
-        [
-            upgrade.key.as_bytes(),
-            b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
-        ]
-        .concat(),
-    ));
+    let accept = derive_accept_key(upgrade.key.as_bytes());
     let mut response = format!(
         "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n"
     );
@@ -209,13 +207,7 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
     // Keep the BufReader after the head; it may already contain the marker and
     // first frame. Never wait for them before returning the 101 response.
     let raw: BoxStream = Box::pin(EnhancedMarkerStream::new(Box::pin(stream)));
-    let ws = tokio_tungstenite::WebSocketStream::from_raw_socket(
-        raw,
-        tokio_tungstenite::tungstenite::protocol::Role::Server,
-        None,
-    )
-    .await;
-    let bridged = bridge_ws_stream(ws, heartbeat);
+    let bridged = bridge_ws_stream(raw, Role::Server, heartbeat);
     let stream: BoxStream = match upgrade.early {
         Some((_, prefix)) => Box::pin(PrefixedStream {
             prefix,

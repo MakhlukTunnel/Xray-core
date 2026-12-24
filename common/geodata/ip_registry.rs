@@ -59,7 +59,7 @@ impl DynamicIpMatcher {
 #[derive(Default)]
 struct RegistryState {
     factory: IpSetFactory,
-    matchers: WeakCacheMap<uuid::Uuid, DynamicIpMatcher>,
+    matchers: WeakCacheMap<crate::common::uuid::Uuid, DynamicIpMatcher>,
 }
 pub struct IpRegistry {
     state: Mutex<RegistryState>,
@@ -83,7 +83,9 @@ impl IpRegistry {
                 reverse_set: false,
             }),
         });
-        state.matchers.store(uuid::Uuid::new_v4(), &result);
+        state
+            .matchers
+            .store(crate::common::uuid::Uuid::new_v4(), &result);
         Ok(result)
     }
     pub fn reload(&self) -> Result<()> {

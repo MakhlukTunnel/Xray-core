@@ -1,5 +1,5 @@
-use md5::{Digest, Md5};
-use uuid::Uuid;
+use crate::common::crypto::md5::{Digest, Md5};
+use crate::common::uuid::Uuid;
 
 pub const ID_BYTES_LEN: usize = 16;
 

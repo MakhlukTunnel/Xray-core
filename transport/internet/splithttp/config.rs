@@ -499,7 +499,7 @@ impl SplitHttpConfig {
                     .collect();
             }
         }
-        uuid::Uuid::new_v4().to_string()
+        crate::common::uuid::Uuid::new_v4().to_string()
     }
     pub fn chunk_range(&self) -> RangeConfig {
         let range = self

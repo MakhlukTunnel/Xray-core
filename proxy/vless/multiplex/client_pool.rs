@@ -5,6 +5,7 @@ use super::writer::{Offer, SessionWriter, end_frame};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxPacketConn, BoxStream, Destination, Network, PacketConn};
 use crate::common::session::Inbound;
+use crate::common::uuid::Uuid;
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -15,7 +16,6 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 const STREAM_CHUNK_SIZE: usize = 8 * 1024;
 const CHILD_PIPE_CAPACITY: usize = 64 * 1024;

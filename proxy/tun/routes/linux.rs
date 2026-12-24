@@ -1,6 +1,6 @@
 use super::super::config::TunConfig;
 use super::super::net::OutboundInterface;
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 
 pub fn check_ip_command_installed() -> std::io::Result<()> {
     std::process::Command::new("ip")

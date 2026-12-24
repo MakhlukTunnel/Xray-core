@@ -135,9 +135,10 @@ mod tests {
         let mut resp_buf = Vec::new();
         stream.read_to_end(&mut resp_buf).await.unwrap();
 
-        let mut headers = [httparse::EMPTY_HEADER; 64];
-        let mut parsed = httparse::Response::new(&mut headers);
-        if let Ok(httparse::Status::Complete(header_len)) = parsed.parse(&resp_buf) {
+        let mut headers = [crate::common::http_parse::EMPTY_HEADER; 64];
+        let mut parsed = crate::common::http_parse::Response::new(&mut headers);
+        if let Ok(crate::common::http_parse::Status::Complete(header_len)) = parsed.parse(&resp_buf)
+        {
             assert_eq!(parsed.code, Some(200));
             let body = &resp_buf[header_len..];
             assert_eq!(body, xor(post_body, b'p'));

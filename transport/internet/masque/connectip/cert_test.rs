@@ -142,127 +142,57 @@ pub fn tls_conf() -> rustls::ServerConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use x509_parser::extensions::{GeneralName, ParsedExtension};
-    use x509_parser::prelude::FromDer;
+    use crate::transport::internet::tls::x509::{Certificate, GeneralName};
 
-    fn parse(der: &[u8]) -> x509_parser::certificate::X509Certificate<'_> {
-        x509_parser::certificate::X509Certificate::from_der(der)
-            .unwrap()
-            .1
-    }
-
-    fn extension<'a>(
-        cert: &'a x509_parser::certificate::X509Certificate<'a>,
-        oid: &x509_parser::der_parser::oid::Oid<'_>,
-    ) -> &'a ParsedExtension<'a> {
-        cert.extensions()
-            .iter()
-            .find(|ext| &ext.oid == oid)
-            .map(|ext| ext.parsed_extension())
-            .unwrap_or_else(|| panic!("missing extension {oid}"))
+    fn parse(der: &[u8]) -> Certificate<'_> {
+        Certificate::parse(der).unwrap()
     }
 
     #[test]
     fn ca_shape_matches_go_generate_ca() {
         let certs = test_certs();
         let ca = parse(&certs.ca_der);
-        assert_eq!(ca.serial.to_bytes_be(), vec![0x07, 0xe3]); // 2019
-        assert_eq!(ca.subject().iter().count(), 0, "empty subject");
-        assert_eq!(ca.issuer().iter().count(), 0, "self-signed, empty issuer");
-        let validity = ca.validity();
-        assert_eq!(
-            validity.not_after.timestamp() - validity.not_before.timestamp(),
-            24 * 3600
-        );
-        match extension(
-            &ca,
-            &x509_parser::oid_registry::OID_X509_EXT_BASIC_CONSTRAINTS,
-        ) {
-            ParsedExtension::BasicConstraints(bc) => assert!(bc.ca),
-            other => panic!("basic constraints: {other:?}"),
-        }
-        match extension(&ca, &x509_parser::oid_registry::OID_X509_EXT_KEY_USAGE) {
-            ParsedExtension::KeyUsage(ku) => {
-                assert!(ku.digital_signature());
-                assert!(ku.key_cert_sign());
-                assert!(!ku.key_encipherment());
-            }
-            other => panic!("key usage: {other:?}"),
-        }
-        match extension(
-            &ca,
-            &x509_parser::oid_registry::OID_X509_EXT_EXTENDED_KEY_USAGE,
-        ) {
-            ParsedExtension::ExtendedKeyUsage(eku) => {
-                assert!(eku.client_auth);
-                assert!(eku.server_auth);
-            }
-            other => panic!("extended key usage: {other:?}"),
-        }
+        assert_eq!(ca.serial_be(), vec![0x07, 0xe3]); // 2019
+        assert_eq!(ca.subject_rdn_count, 0, "empty subject");
+        assert_eq!(ca.issuer_rdn_count, 0, "self-signed, empty issuer");
+        assert_eq!(ca.not_after - ca.not_before, 24 * 3600);
+        assert_eq!(ca.basic_constraints_ca(), Ok(Some(true)));
+        let usage = ca.key_usage().unwrap().unwrap();
+        assert!(usage.digital_signature());
+        assert!(usage.key_cert_sign());
+        assert!(!usage.key_encipherment());
+        let extended = ca.extended_key_usage().unwrap().unwrap();
+        assert!(extended.client_auth);
+        assert!(extended.server_auth);
         // RSA-2048 public key.
-        match ca.public_key().parsed().unwrap() {
-            x509_parser::public_key::PublicKey::RSA(rsa) => {
-                assert_eq!(rsa.modulus.iter().skip_while(|b| **b == 0).count(), 256);
-            }
-            other => panic!("public key: {other:?}"),
-        }
+        assert_eq!(ca.rsa_modulus_len(), Some(256));
     }
 
     #[test]
     fn leaf_shape_matches_go_generate_leaf_cert() {
         let certs = test_certs();
         let leaf = parse(&certs.leaf_der);
-        assert_eq!(leaf.serial.to_bytes_be(), vec![1]);
-        assert_eq!(
-            leaf.issuer().iter().count(),
-            0,
-            "issued by the empty-subject CA"
-        );
-        let validity = leaf.validity();
-        assert_eq!(
-            validity.not_after.timestamp() - validity.not_before.timestamp(),
-            24 * 3600
-        );
-        match extension(
-            &leaf,
-            &x509_parser::oid_registry::OID_X509_EXT_SUBJECT_ALT_NAME,
-        ) {
-            ParsedExtension::SubjectAlternativeName(san) => {
-                let names: Vec<String> = san
-                    .general_names
-                    .iter()
-                    .map(|name| match name {
-                        GeneralName::DNSName(name) => name.to_string(),
-                        other => panic!("SAN must be DNS names like Go: {other:?}"),
-                    })
-                    .collect();
-                assert_eq!(names, vec!["localhost", "127.0.0.1"]);
-            }
-            other => panic!("subject alt name: {other:?}"),
-        }
-        match extension(&leaf, &x509_parser::oid_registry::OID_X509_EXT_KEY_USAGE) {
-            ParsedExtension::KeyUsage(ku) => {
-                assert!(ku.digital_signature());
-                assert!(!ku.key_cert_sign());
-            }
-            other => panic!("key usage: {other:?}"),
-        }
-        match extension(
-            &leaf,
-            &x509_parser::oid_registry::OID_X509_EXT_EXTENDED_KEY_USAGE,
-        ) {
-            ParsedExtension::ExtendedKeyUsage(eku) => {
-                assert!(eku.client_auth);
-                assert!(eku.server_auth);
-            }
-            other => panic!("extended key usage: {other:?}"),
-        }
-        match leaf.public_key().parsed().unwrap() {
-            x509_parser::public_key::PublicKey::RSA(rsa) => {
-                assert_eq!(rsa.modulus.iter().skip_while(|b| **b == 0).count(), 256);
-            }
-            other => panic!("public key: {other:?}"),
-        }
+        assert_eq!(leaf.serial_be(), vec![1]);
+        assert_eq!(leaf.issuer_rdn_count, 0, "issued by the empty-subject CA");
+        assert_eq!(leaf.not_after - leaf.not_before, 24 * 3600);
+        let names: Vec<String> = leaf
+            .subject_alt_names()
+            .unwrap()
+            .unwrap()
+            .iter()
+            .map(|name| match name {
+                GeneralName::Dns(name) => name.to_string(),
+                other => panic!("SAN must be DNS names like Go: {other:?}"),
+            })
+            .collect();
+        assert_eq!(names, vec!["localhost", "127.0.0.1"]);
+        let usage = leaf.key_usage().unwrap().unwrap();
+        assert!(usage.digital_signature());
+        assert!(!usage.key_cert_sign());
+        let extended = leaf.extended_key_usage().unwrap().unwrap();
+        assert!(extended.client_auth);
+        assert!(extended.server_auth);
+        assert_eq!(leaf.rsa_modulus_len(), Some(256));
         // The leaf verifies against the CA pool for "localhost", the
         // name Go's dialHTTP3 uses, through rustls/webpki.
         let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(

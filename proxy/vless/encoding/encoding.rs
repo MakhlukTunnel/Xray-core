@@ -1,8 +1,8 @@
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, Destination};
 use crate::common::protocol::RequestCommand;
+use crate::common::uuid::Uuid;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use uuid::Uuid;
 
 pub const VLESS_VERSION: u8 = 0;
 

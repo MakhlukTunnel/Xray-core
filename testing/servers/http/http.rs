@@ -56,11 +56,11 @@ impl Server {
                                         };
                                         total_read += n;
 
-                                        let mut headers = [httparse::EMPTY_HEADER; 64];
-                                        let mut req = httparse::Request::new(&mut headers);
+                                        let mut headers = [crate::common::http_parse::EMPTY_HEADER; 64];
+                                        let mut req = crate::common::http_parse::Request::new(&mut headers);
                                         let parsed = req.parse(&buf[..total_read]);
 
-                                        if let Ok(httparse::Status::Complete(header_len)) = parsed {
+                                        if let Ok(crate::common::http_parse::Status::Complete(header_len)) = parsed {
                                             req_count.fetch_add(1, Ordering::SeqCst);
                                             let method = req.method.unwrap_or("GET").to_string();
                                             let raw_path = req.path.unwrap_or("/");

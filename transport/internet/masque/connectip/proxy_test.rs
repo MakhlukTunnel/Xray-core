@@ -186,9 +186,9 @@ async fn independent_go_h3_client() {
     tokio::time::timeout(Duration::from_secs(25), async {
         let server = test_server();
         let cert_b64 = {
-            use base64::Engine as _;
+            use crate::common::base64::Engine as _;
             // The driver verifies the leaf against this CA.
-            base64::engine::general_purpose::STANDARD
+            crate::common::base64::engine::general_purpose::STANDARD
                 .encode(super::cert_test::test_certs().ca_der.as_ref())
         };
         let mut child = tokio::process::Command::new(&driver_path)

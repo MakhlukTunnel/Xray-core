@@ -1,8 +1,8 @@
+use crate::common::base64::Engine;
 use crate::common::{
     errors::{Error, Result},
     net::BoxStream,
 };
-use base64::Engine;
 use rand::Rng;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -45,7 +45,7 @@ pub async fn client_handshake(
     config.validate()?;
     let mut key = [0_u8; 16];
     rand::rng().fill_bytes(&mut key);
-    let key = base64::engine::general_purpose::STANDARD.encode(key);
+    let key = crate::common::base64::engine::general_purpose::STANDARD.encode(key);
     let path = go_escaped_path(path);
     let mut phase = "request preparation";
     let result = tokio::time::timeout(
@@ -712,10 +712,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires Go and the read-only supplemental Xray baseline"]
     async fn independent_go_httpupgrade_raw_request_protocol_clients() {
-        let _ = tracing_subscriber::fmt()
-            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-            .with_test_writer()
-            .try_init();
+        crate::app::log::tracing_fmt::init_test_writer_from_env();
         use crate::{
             common::{net::Destination, protocol::SessionContext},
             features::outbound::OutboundHandler,
@@ -753,7 +750,7 @@ mod tests {
         }
 
         tokio::time::timeout(Duration::from_secs(180), async {
-            let dir = std::env::temp_dir().join(format!("xray-httpupgrade-raw-{}", uuid::Uuid::new_v4()));
+            let dir = std::env::temp_dir().join(format!("xray-httpupgrade-raw-{}", crate::common::uuid::Uuid::new_v4()));
             std::fs::create_dir(&dir).unwrap();
             let executable = dir.join("peer");
             let output = tokio::process::Command::new("go").args(["build", "-mod=readonly", "-o"])

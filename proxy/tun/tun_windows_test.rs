@@ -13,7 +13,7 @@ use super::tun_windows_wfp::{
     lan_within, new_leak_filters,
 };
 use super::wfp_block::{expand_wfp_block_leak, parse_leak};
-use ipnet::IpNet;
+use crate::common::ipnet::IpNet;
 use std::mem::{offset_of, size_of};
 use std::net::IpAddr;
 

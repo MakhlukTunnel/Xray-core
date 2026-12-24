@@ -8,8 +8,8 @@
 //! command list. The code below is complete so those entries can be restored
 //! together when upstream re-enables privileged signature authorization.
 
+use crate::common::base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use crate::common::errors::{Error, Result};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;

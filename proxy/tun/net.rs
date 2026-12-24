@@ -1,4 +1,4 @@
-use network_interface::{NetworkInterface, NetworkInterfaceConfig};
+use crate::common::net::interfaces::{self, Addr, NetworkInterface};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, LazyLock};
 
@@ -34,12 +34,12 @@ impl From<NetworkInterface> for OutboundInterface {
                 break;
             }
             match addr {
-                network_interface::Addr::V4(a)
+                Addr::V4(a)
                     if !a.ip.is_loopback() && !a.ip.is_link_local() && !a.ip.is_unspecified() =>
                 {
                     v4 = Some(*a)
                 }
-                network_interface::Addr::V6(a)
+                Addr::V6(a)
                     if a.ip.is_unique_local()
                         || (!a.ip.is_loopback() && !a.ip.is_unspecified()) =>
                 {
@@ -63,7 +63,7 @@ impl From<NetworkInterface> for OutboundInterface {
 }
 
 pub fn get_interface_by_name(name: &str) -> Option<OutboundInterface> {
-    network_interface::NetworkInterface::show()
+    interfaces::show()
         .ok()?
         .into_iter()
         .find(|iface| iface.name == name)
@@ -194,7 +194,7 @@ pub(crate) fn default_route_interface_v6(route: &str, tun_name: &str) -> Option<
 }
 
 pub fn get_outbound_interface() -> Option<OutboundInterface> {
-    let mut outbounds: Vec<OutboundInterface> = network_interface::NetworkInterface::show()
+    let mut outbounds: Vec<OutboundInterface> = interfaces::show()
         .ok()?
         .into_iter()
         .map(Into::into)

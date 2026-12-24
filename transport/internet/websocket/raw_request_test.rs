@@ -79,10 +79,10 @@ async fn websocket_raw_request_ordinary_skips_preludes_then_validates_accept_key
                         .map(|(_, v)| v.trim())
                 })
                 .unwrap();
-            use base64::Engine;
+            use crate::common::base64::Engine;
             use sha1::{Digest, Sha1};
             let key = if valid {
-                base64::engine::general_purpose::STANDARD.encode(Sha1::digest(
+                crate::common::base64::engine::general_purpose::STANDARD.encode(Sha1::digest(
                     format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes(),
                 ))
             } else {
@@ -150,7 +150,7 @@ async fn websocket_raw_request_uses_fixed_eight_second_deadline_and_closes_socke
 async fn independent_go_websocket_raw_request_frames() {
     use tokio::io::{AsyncBufReadExt, BufReader};
     tokio::time::timeout(std::time::Duration::from_secs(180), async {
-        let dir = std::env::temp_dir().join(format!("xray-ws-raw-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-ws-raw-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let output = tokio::process::Command::new("go")

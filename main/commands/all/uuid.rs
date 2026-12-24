@@ -1,5 +1,5 @@
+use crate::common::uuid::Uuid;
 use crate::main::commands::base::command::Command;
-use uuid::Uuid;
 
 pub fn cmd_uuid() -> Command {
     Command::new("uuid", "xray uuid", "Generate a new random UUID (v4)").with_run(|_args| {

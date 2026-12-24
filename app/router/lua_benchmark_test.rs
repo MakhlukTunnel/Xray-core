@@ -190,8 +190,10 @@ fn benchmark_lua_route() {
         let native = Router::new(fixture.rules, None);
         let lua = benchmark_route_state(&fixture.script);
 
-        let path =
-            std::env::temp_dir().join(format!("xray-router-bench-{}.lua", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "xray-router-bench-{}.lua",
+            crate::common::uuid::Uuid::new_v4()
+        ));
         std::fs::write(&path, &fixture.script).unwrap();
         let mut scripted = Router::new(Vec::new(), None);
         scripted.set_script(path.to_str().unwrap(), None).unwrap();

@@ -247,7 +247,7 @@ async fn independent_go_tun_config_and_dns_packets() {
         ipstack::{IpStack, IpStackConfig},
         runner::dispatch_tagged_stream,
     };
-    use base64::{Engine, engine::general_purpose::STANDARD};
+    use crate::common::base64::{Engine, engine::general_purpose::STANDARD};
     use prost::Message;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut cases = vec![
@@ -323,18 +323,7 @@ async fn independent_go_tun_config_and_dns_packets() {
         let stack = IpStack::new(IpStackConfig::default(), device);
         let mut relay = None;
         for query in &queries {
-            let builder = match (src, dst) {
-                (IpAddr::V4(a), IpAddr::V4(b)) => {
-                    etherparse::PacketBuilder::ipv4(a.octets(), b.octets(), 64)
-                }
-                (IpAddr::V6(a), IpAddr::V6(b)) => {
-                    etherparse::PacketBuilder::ipv6(a.octets(), b.octets(), 64)
-                }
-                _ => unreachable!(),
-            }
-            .udp(49152, 53);
-            let mut bytes = vec![];
-            builder.write(&mut bytes, query).unwrap();
+            let bytes = super::ipstack::headers::build_udp_packet(src, dst, 64, 49152, 53, query);
             application.write_all(&bytes).await.unwrap();
             let deadline = std::time::Duration::from_secs(3);
             if relay.is_none() {
@@ -354,12 +343,12 @@ async fn independent_go_tun_config_and_dns_packets() {
                 .await
                 .unwrap()
                 .unwrap();
-            let packet = etherparse::SlicedPacket::from_ip(&reply[..n]).unwrap();
-            let Some(etherparse::TransportSlice::Udp(udp)) = packet.transport else {
-                panic!("expected UDP")
-            };
-            assert_eq!((udp.source_port(), udp.destination_port()), (53, 49152));
-            responses.push(STANDARD.encode(udp.payload()));
+            let packet = super::ipstack::packet::NetworkPacket::parse(&reply[..n]).unwrap();
+            assert_eq!(
+                (packet.src_addr().port(), packet.dst_addr().port()),
+                (53, 49152)
+            );
+            responses.push(STANDARD.encode(packet.payload.as_deref().unwrap_or_default()));
         }
         let relay = relay.unwrap();
         relay.abort();

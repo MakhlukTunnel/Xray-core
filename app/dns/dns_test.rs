@@ -544,7 +544,7 @@ mod runtime {
         let executable = std::env::temp_dir().join(format!(
             "xray-dns-peer-{}-{}",
             std::process::id(),
-            uuid::Uuid::new_v4()
+            crate::common::uuid::Uuid::new_v4()
         ));
         struct Executable(std::path::PathBuf);
         impl Drop for Executable {

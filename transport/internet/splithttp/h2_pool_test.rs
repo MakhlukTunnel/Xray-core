@@ -203,7 +203,7 @@ async fn h2_capacity_opens_connections_and_keeps_other_streams_alive() {
 #[ignore = "requires read-only primary Go XHTTP client and TLS H2 wire peer"]
 async fn independent_go_h2_capacity_pool() {
     tokio::time::timeout(Duration::from_secs(90),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc55-capacity-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-inc55-capacity-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let result=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
         let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let pem=cert.cert.pem();let ca=dir.join("ca.pem");std::fs::write(&ca,&pem).unwrap();let tls_server=Arc::new(TlsServer::from_pem(pem.as_bytes(),cert.signing_key.serialize_pem().as_bytes(),vec![b"h2".to_vec()]).unwrap());let tls_client=Arc::new(TlsClient::new_with_fingerprint_and_roots(false,vec![b"h2".to_vec()],"",&[pem.into_bytes()]).unwrap());
         let file=dir.join("config.json");std::fs::write(&file,serde_json::to_vec(&serde_json::json!({"xhttpSettings":config(),"tlsSettings":{"serverName":"server.example","alpn":["h2"],"certificates":[{"certificateFile":ca,"usage":"verify"}]}})).unwrap()).unwrap();

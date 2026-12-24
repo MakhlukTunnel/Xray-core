@@ -378,14 +378,14 @@ fn range_pb(
 }
 
 fn base64_url_decode(value: &str) -> Result<Vec<u8>> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Ok(Vec::new());
     }
-    base64::engine::general_purpose::URL_SAFE_NO_PAD
+    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(trimmed.trim_end_matches('='))
-        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(trimmed))
+        .or_else(|_| crate::common::base64::engine::general_purpose::STANDARD.decode(trimmed))
         .map_err(|e| Error::Config(format!("convert pb: invalid base64 key: {e}")))
 }
 
@@ -1291,13 +1291,15 @@ fn server_endpoint(
 /// `mlkem768x25519plus.<mode>.<rtt>[.<padding>].<keys>` form verbatim
 /// would feed the prefix segments to the ML-KEM key decoder.
 fn vless_encryption_pb(value: &str) -> Result<Option<(String, u32, u32, String)>> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     match crate::infra::conf::vless::parse_encryption(value)? {
         Some(parsed) => Ok(Some((
             parsed
                 .keys
                 .iter()
-                .map(|key| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key))
+                .map(|key| {
+                    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key)
+                })
                 .collect::<Vec<_>>()
                 .join("."),
             parsed.xor_mode,
@@ -1312,13 +1314,15 @@ fn vless_encryption_pb(value: &str) -> Result<Option<(String, u32, u32, String)>
 /// `VLessInboundConfig.Build` leaves `config.Decryption` as the
 /// dot-joined keys, with xorMode/secondsFrom/secondsTo/padding apart.
 fn vless_decryption_pb(value: &str) -> Result<Option<(String, u32, i64, i64, String)>> {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     match crate::infra::conf::vless::parse_decryption(value)? {
         Some(parsed) => Ok(Some((
             parsed
                 .keys
                 .iter()
-                .map(|key| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key))
+                .map(|key| {
+                    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key)
+                })
                 .collect::<Vec<_>>()
                 .join("."),
             parsed.xor_mode,
@@ -1697,16 +1701,17 @@ fn outbound_proxy_settings(outbound: &OutboundConfig) -> Result<(TypedMessage, b
                         .and_then(Value::as_str)
                         .unwrap_or_default();
                     if other == "custom" || !data.is_empty() {
-                        use base64::Engine;
+                        use crate::common::base64::Engine;
                         Some(wire::proxy::freedom::Reply {
                             r#type: "custom".into(),
-                            custom_response_data: base64::engine::general_purpose::STANDARD
-                                .decode(data)
-                                .map_err(|e| {
-                                    Error::Config(format!(
-                                        "convert pb: invalid blackhole customResponseData: {e}"
-                                    ))
-                                })?,
+                            custom_response_data:
+                                crate::common::base64::engine::general_purpose::STANDARD
+                                    .decode(data)
+                                    .map_err(|e| {
+                                        Error::Config(format!(
+                                            "convert pb: invalid blackhole customResponseData: {e}"
+                                        ))
+                                    })?,
                         })
                     } else {
                         return Err(unsupported(&format!("blackhole response {other}")));

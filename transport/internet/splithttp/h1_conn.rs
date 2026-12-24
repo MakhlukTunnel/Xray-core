@@ -10,7 +10,7 @@ pub(super) async fn encode_request(
     request: hyper::Request<super::http::Body>,
     body_present: bool,
 ) -> crate::common::errors::Result<Vec<u8>> {
-    use http_body_util::BodyExt;
+    use crate::common::http_body::BodyExt;
     let (parts, body) = request.into_parts();
     let body = body.collect().await?.to_bytes();
     let target = parts.uri.path_and_query().map_or("/", |p| p.as_str());

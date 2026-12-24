@@ -12,7 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 async fn independent_go_dialer_proxy_firewall_and_udp_target() {
     use tokio::io::{AsyncBufReadExt, BufReader};
     tokio::time::timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-dialer-proxy-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
+        let dir=std::env::temp_dir().join(format!("xray-dialer-proxy-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();
         let executable=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&executable).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/shadowsocks/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();
         assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
@@ -206,7 +206,7 @@ async fn independent_go_protocol_clients_use_dialer_proxy() {
         child
     }
     tokio::time::timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-client-chain-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let executable=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-client-chain-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let executable=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&executable).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/proxy/shadowsocks/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let cert=rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         let certificate=dir.join("cert.pem");let key=dir.join("key.pem");
@@ -440,7 +440,7 @@ async fn vless_dialer_proxy_websocket_early_data_defers_lookup_and_retains_sessi
         crate::proxy::vless::OutboundClient::new(
             "entry",
             destination.clone(),
-            uuid::Uuid::nil(),
+            crate::common::uuid::Uuid::nil(),
             None,
             None,
             Some("/chain?ed=64".into()),

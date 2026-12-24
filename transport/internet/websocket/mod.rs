@@ -2,6 +2,7 @@ pub mod config;
 pub mod connection;
 pub mod dialer;
 pub mod hub;
+pub(crate) mod protocol;
 mod server;
 pub mod ws;
 
@@ -28,3 +29,6 @@ mod server_test;
 
 #[cfg(test)]
 mod metadata_test;
+
+#[cfg(test)]
+mod protocol_test;

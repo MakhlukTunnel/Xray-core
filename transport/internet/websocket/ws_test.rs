@@ -95,13 +95,12 @@ mod tests {
     #[tokio::test]
     async fn test_delay_dial_ws_early_data_with_vless_split_write() {
         use super::super::dialer::{DelayDialConn, DialWsFn, parse_ws_early_data};
+        use super::super::protocol::{Message, TestPeer};
         use super::super::ws::WebSocketStream;
+        use crate::common::base64::Engine as _;
         use crate::proxy::vless::outbound::VlessStream;
-        use base64::Engine as _;
         use std::sync::Arc;
         use tokio::net::TcpListener;
-        use tokio_tungstenite::accept_hdr_async;
-        use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 
         assert_eq!(parse_ws_early_data("/?ed=2048"), ("/".to_string(), 2048));
 
@@ -110,39 +109,26 @@ mod tests {
 
         let server_task = tokio::spawn(async move {
             let (tcp, _) = listener.accept().await.unwrap();
-            let captured_ed = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-            let captured_ed_cb = captured_ed.clone();
-
-            #[allow(clippy::result_large_err)]
-            let ws = accept_hdr_async(tcp, move |req: &Request, resp: Response| {
-                if let Some(val) = req.headers().get("sec-websocket-protocol") {
-                    let s = val.to_str().unwrap();
-                    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
-                        .decode(s)
-                        .unwrap();
-                    *captured_ed_cb.lock().unwrap() = decoded;
-                }
-                Ok(resp)
-            })
-            .await
-            .expect("WS server accept failed");
-
-            let (mut ws_tx, mut ws_rx) = futures::StreamExt::split(ws);
-            use futures::{SinkExt, StreamExt};
-            use tokio_tungstenite::tungstenite::Message;
-
-            let ed = captured_ed.lock().unwrap().clone();
+            let (mut ws, headers) = TestPeer::accept(tcp).await;
+            let ed = headers
+                .iter()
+                .find(|(name, _)| name == "sec-websocket-protocol")
+                .map(|(_, value)| {
+                    crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
+                        .decode(value)
+                        .unwrap()
+                })
+                .unwrap_or_default();
             assert_eq!(ed.len(), 4 + 1360);
             assert_eq!(&ed[0..4], b"\x00\xaa\xbb\xcc");
 
-            let part2 = match ws_rx.next().await.unwrap().unwrap() {
+            let part2 = match ws.next().await.unwrap().unwrap() {
                 Message::Binary(b) => b,
                 other => panic!("Expected binary frame, got {:?}", other),
             };
             assert_eq!(part2.len(), 377);
 
-            ws_tx
-                .send(Message::Binary(b"\x00\x00ECHO_OK".to_vec()))
+            ws.send(Message::Binary(b"\x00\x00ECHO_OK".to_vec()))
                 .await
                 .unwrap();
         });
@@ -200,12 +186,10 @@ mod tests {
 
     #[tokio::test]
     async fn test_ws_coalesced_large_first_frame_single_binary_message() {
+        use super::super::protocol::{Message, TestPeer};
         use super::super::ws::WebSocketStream;
         use crate::proxy::vless::outbound::VlessStream;
-        use futures::{SinkExt, StreamExt};
         use tokio::net::TcpListener;
-        use tokio_tungstenite::accept_async;
-        use tokio_tungstenite::tungstenite::Message;
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -216,10 +200,9 @@ mod tests {
 
         let server_task = tokio::spawn(async move {
             let (tcp, _) = listener.accept().await.unwrap();
-            let ws = accept_async(tcp).await.expect("WS server accept failed");
-            let (mut ws_tx, mut ws_rx) = ws.split();
+            let (mut ws, _) = TestPeer::accept(tcp).await;
 
-            let first_frame = match ws_rx.next().await.unwrap().unwrap() {
+            let first_frame = match ws.next().await.unwrap().unwrap() {
                 Message::Binary(b) => b,
                 other => panic!("Expected binary frame, got {:?}", other),
             };
@@ -227,8 +210,7 @@ mod tests {
             assert_eq!(&first_frame[..5], b"\x00\x11\x22\x33\x44");
             assert!(first_frame[5..].iter().all(|&b| b == 0xAB));
 
-            ws_tx
-                .send(Message::Binary(b"\x00\x00OK".to_vec()))
+            ws.send(Message::Binary(b"\x00\x00OK".to_vec()))
                 .await
                 .unwrap();
         });

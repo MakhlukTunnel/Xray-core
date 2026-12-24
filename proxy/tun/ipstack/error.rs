@@ -7,10 +7,10 @@ pub enum IpStackError {
     InvalidPacket,
 
     #[error("ValueTooBigError<u16> {0}")]
-    ValueTooBigErrorU16(#[from] etherparse::err::ValueTooBigError<u16>),
+    ValueTooBigErrorU16(#[from] crate::proxy::tun::ipstack::headers::ValueTooBigError<u16>),
 
     #[error("ValueTooBigError<usize> {0}")]
-    ValueTooBigErrorUsize(#[from] etherparse::err::ValueTooBigError<usize>),
+    ValueTooBigErrorUsize(#[from] crate::proxy::tun::ipstack::headers::ValueTooBigError<usize>),
 
     #[error("Invalid Tcp packet")]
     InvalidTcpPacket,

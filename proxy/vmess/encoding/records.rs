@@ -33,7 +33,7 @@ impl AeadCipher {
         match cipher {
             Cipher::Aes128Gcm => Self::Aes(Aes128Gcm::new_from_slice(key).unwrap()),
             Cipher::ChaCha20Poly1305 => {
-                use md5::{Digest, Md5};
+                use crate::common::crypto::md5::{Digest, Md5};
                 let first = Md5::digest(key);
                 let second = Md5::digest(first);
                 let mut derived = [0u8; 32];

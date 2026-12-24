@@ -5,7 +5,7 @@ mod tests {
         encode_ech_keys, encode_svcb_ech_param, go_base64_decode, hpke_suite, parse_ech_config,
         parse_svcb_ech_param, resolve_ech_config_list, server_ech_keys,
     };
-    use base64::Engine;
+    use crate::common::base64::Engine;
 
     #[test]
     fn test_ech_keys_encode_decode_roundtrip() {
@@ -70,7 +70,7 @@ mod tests {
     async fn test_resolve_ech_config_list_base64_and_dummy() {
         let raw = vec![0x10, 0x20, 0x30, 0x40];
         let settings = EchSettings {
-            config_list: base64::engine::general_purpose::STANDARD.encode(&raw),
+            config_list: crate::common::base64::engine::general_purpose::STANDARD.encode(&raw),
             sockopt: None,
         };
         assert_eq!(resolve_ech_config_list(&settings, "example.com").await, raw);

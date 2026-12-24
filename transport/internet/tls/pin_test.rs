@@ -3,7 +3,7 @@ mod tests {
     use super::super::pin::{
         generate_cert_hash, generate_cert_hash_hex, verify_peer_cert, verify_peer_cert_hex,
     };
-    use base64::Engine;
+    use crate::common::base64::Engine;
 
     const SINGLE_CERT_BASE64: &str = concat!(
         "MIINWzCCC0OgAwIBAgITMwK6ajqdrV0tahuIrQAAArpqOjANBgkqhkiG9w0BAQwF",
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn test_calculate_cert_hash_bing() {
-        let der = base64::engine::general_purpose::STANDARD
+        let der = crate::common::base64::engine::general_purpose::STANDARD
             .decode(SINGLE_CERT_BASE64)
             .expect("valid base64 DER");
         let hash = generate_cert_hash(&der);

@@ -81,9 +81,9 @@ mod tests {
         let mut resp = Vec::new();
         client.read_to_end(&mut resp).await.unwrap();
 
-        let mut headers = [httparse::EMPTY_HEADER; 64];
-        let mut parsed = httparse::Response::new(&mut headers);
-        if let Ok(httparse::Status::Complete(header_len)) = parsed.parse(&resp) {
+        let mut headers = [crate::common::http_parse::EMPTY_HEADER; 64];
+        let mut parsed = crate::common::http_parse::Response::new(&mut headers);
+        if let Ok(crate::common::http_parse::Status::Complete(header_len)) = parsed.parse(&resp) {
             assert_eq!(parsed.code, Some(200));
             assert_eq!(&resp[header_len..], b"Home");
         } else {

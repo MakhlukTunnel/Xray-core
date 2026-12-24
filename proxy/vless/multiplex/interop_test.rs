@@ -2,13 +2,13 @@ use super::frame::{FrameMetadata, OPTION_DATA, SessionStatus, write_payload};
 use crate::common::net::{Address, Destination};
 use crate::common::protocol::RequestCommand;
 use crate::common::protocol::SessionContext;
+use crate::common::uuid::Uuid;
 use crate::infra::conf::Config;
 use crate::proxy::vless::encoding::{RequestHeader, ResponseHeader};
 use crate::testing::scenarios::common::{TestEnvironment, pick_port};
 use crate::testing::servers::tcp::{Server as TcpServer, xor_processor};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use uuid::Uuid;
 
 struct GoPeer {
     process: tokio::process::Child,

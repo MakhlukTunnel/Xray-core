@@ -396,8 +396,8 @@ async fn rust_client_go_server(proto: &str, udp: bool) {
     .await;
     let mut parts = line.split_whitespace();
     let port: u16 = parts.next().unwrap().parse().unwrap();
-    use base64::Engine;
-    let cert_der = base64::engine::general_purpose::STANDARD
+    use crate::common::base64::Engine;
+    let cert_der = crate::common::base64::engine::general_purpose::STANDARD
         .decode(parts.next().unwrap())
         .unwrap();
     let addr: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
@@ -441,12 +441,12 @@ async fn rust_client_go_server(proto: &str, udp: bool) {
 }
 
 async fn go_client_rust_server(proto: &str, udp: bool) {
-    use base64::Engine;
+    use crate::common::base64::Engine;
     let (server, addr, cert_der) = start_server(&[proto], "secret").await;
     let (_child, line) = spawn_go(&[
         "client".into(),
         addr.port().to_string(),
-        base64::engine::general_purpose::STANDARD.encode(&cert_der),
+        crate::common::base64::engine::general_purpose::STANDARD.encode(&cert_der),
         proto.into(),
         "secret".into(),
     ])

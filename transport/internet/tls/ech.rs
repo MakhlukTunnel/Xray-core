@@ -8,7 +8,7 @@
 //! client ECH state machine and to the vendored rustls server
 //! ECH termination (`ServerConfig::ech_keys`).
 
-use base64::Engine;
+use crate::common::base64::Engine;
 use rand::Rng;
 use rustls::crypto::hpke::{
     EncapsulatedSecret, Hpke, HpkeOpener, HpkePrivateKey, HpkePublicKey, HpkeSealer, HpkeSuite,
@@ -618,7 +618,7 @@ pub fn go_base64_decode(input: &str) -> Result<Vec<u8>, String> {
             _ => return Err(format!("illegal base64 data at input byte {i}")),
         }
     }
-    base64::engine::general_purpose::STANDARD
+    crate::common::base64::engine::general_purpose::STANDARD
         .decode(&cleaned)
         .map_err(|_| {
             // Padding/length errors: Go reports the offset of the
@@ -929,7 +929,7 @@ fn parse_dns_ech_response(msg: &[u8], domain: &str) -> Result<(Vec<u8>, u32), St
                 {
                     crate::common::errors::log_debug(format!(
                         "Get ECH config:{} TTL:{}",
-                        base64::engine::general_purpose::STANDARD.encode(&ech),
+                        crate::common::base64::engine::general_purpose::STANDARD.encode(&ech),
                         first_ttl
                     ));
                     return Ok((ech, ttl));

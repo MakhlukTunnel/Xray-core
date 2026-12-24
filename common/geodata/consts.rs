@@ -1,6 +1,6 @@
 // Primary Xray-core common/geodata/consts.go, pinned baseline; MPL-2.0.
 use std::{net::IpAddr, sync::LazyLock};
-static PRIVATE: LazyLock<Vec<ipnet::IpNet>> = LazyLock::new(|| {
+static PRIVATE: LazyLock<Vec<crate::common::ipnet::IpNet>> = LazyLock::new(|| {
     [
         "0.0.0.0/8",
         "0.0.0.0/32",

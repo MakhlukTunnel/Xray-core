@@ -1,4 +1,5 @@
 use super::config::{LimitFallbackConfig, RealityConfig};
+use crate::common::base64::Engine;
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use crate::transport::internet::tls::TlsServer;
@@ -7,7 +8,6 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
     aead::{Aead, KeyInit, Payload},
 };
-use base64::Engine;
 use hkdf::Hkdf;
 use sha2::Sha256;
 use std::collections::HashSet;
@@ -21,9 +21,9 @@ pub fn decode_reality_key32(raw: &str) -> Result<[u8; 32]> {
         crate::common::hex::decode(t)
             .map_err(|e| Error::Config(format!("Invalid REALITY hex key: {}", e)))?
     } else {
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
+        crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(t.trim_end_matches('='))
-            .or_else(|_| base64::engine::general_purpose::STANDARD.decode(t))
+            .or_else(|_| crate::common::base64::engine::general_purpose::STANDARD.decode(t))
             .map_err(|e| Error::Config(format!("Invalid REALITY key (base64url/hex): {}", e)))?
     };
     let len = bytes.len();
@@ -157,7 +157,7 @@ fn mldsa65_verify(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
 /// Decode a Go REALITY base64.RawURLEncoding value of an exact
 /// length; the error text matches infra/conf/transport_security.go.
 pub fn decode_reality_b64_exact(raw: &str, len: usize, field: &str) -> Result<Vec<u8>> {
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+    let bytes = crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(raw.trim())
         .map_err(|_| Error::Config(format!("invalid \"{field}\": {raw}")))?;
     if bytes.len() != len {

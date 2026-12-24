@@ -104,7 +104,7 @@ async fn peer(exe: &Path, mode: &str, path: &Path, address: &str) -> tokio::proc
 #[ignore = "requires primary read-only Go XHTTP baseline"]
 async fn independent_go_xhttp_modes_metadata_padding_and_http_versions() {
     tokio::time::timeout(Duration::from_secs(240),async {
-    let dir=std::env::temp_dir().join(format!("xray-xhttp-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+    let dir=std::env::temp_dir().join(format!("xray-xhttp-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
     let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
     let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.signing_key.serialize_pem()).unwrap();
     let mut total=0;
@@ -146,7 +146,7 @@ async fn independent_go_xhttp_protocols_both_directions() {
     }
     use crate::{common::protocol::SessionContext, features::outbound::OutboundHandler};
     tokio::time::timeout(Duration::from_secs(240), async {
-        let dir = std::env::temp_dir().join(format!("xray-xhttp-protocols-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("xray-xhttp-protocols-{}", crate::common::uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
         let exe = dir.join("peer");
         let output = tokio::process::Command::new("go").args(["build", "-mod=readonly", "-o"]).arg(&exe)
@@ -248,7 +248,10 @@ async fn independent_go_xhttp_config_ranges_defaults_and_rejections() {
         {"downloadSettings":{"network":"xhttp","security":"TLS"}},
         {"extra":{"downloadSettings":{"network":"xhttp"}}},
     ]).as_array().unwrap().iter().cloned());
-    let dir = std::env::temp_dir().join(format!("xray-xhttp-config-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!(
+        "xray-xhttp-config-{}",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::create_dir(&dir).unwrap();
     let exe = dir.join("peer");
     let path = dir.join("cases.json");
@@ -373,7 +376,7 @@ async fn independent_go_xhttp_config_ranges_defaults_and_rejections() {
 #[ignore = "requires primary read-only Go XHTTP inbound"]
 async fn independent_go_xhttp_inbound_rejections_and_preflight() {
     tokio::time::timeout(Duration::from_secs(60), async {
-        let dir=std::env::temp_dir().join(format!("xray-xhttp-inbound-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-xhttp-inbound-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let mut count=0;
         for (mode, placement) in [("packet-up","auto"),("stream-up","auto"),("stream-one","auto"),("packet-up","header"),("packet-up","cookie")] {
@@ -434,7 +437,7 @@ async fn independent_go_xhttp_physical_reuse_and_concurrent_flows() {
         (addr, count, task)
     }
     tokio::time::timeout(Duration::from_secs(120),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc52-reuse-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-inc52-reuse-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let cert=rcgen::generate_simple_self_signed(vec!["server.example".into()]).unwrap();let certificate=dir.join("cert.pem");let key=dir.join("key.pem");std::fs::write(&certificate,cert.cert.pem()).unwrap();std::fs::write(&key,cert.signing_key.serialize_pem()).unwrap();
         let mut total=0;
@@ -494,7 +497,7 @@ async fn independent_go_xhttp_stream_up_rejects_later_uploads() {
         (status, reader)
     }
     tokio::time::timeout(Duration::from_secs(30),async {
-        let dir=std::env::temp_dir().join(format!("xray-inc52-stream-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
+        let dir=std::env::temp_dir().join(format!("xray-inc52-stream-{}",crate::common::uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let exe=dir.join("peer");
         let output=tokio::process::Command::new("go").args(["build","-mod=readonly","-o"]).arg(&exe).arg(concat!(env!("CARGO_MANIFEST_DIR"),"/transport/internet/splithttp/testdata/peer.go")).current_dir("/root/Xray-core").kill_on_drop(true).output().await.unwrap();assert!(output.status.success(),"{}",String::from_utf8_lossy(&output.stderr));
         let settings=serde_json::json!({"host":"server.example","path":"/stream","mode":"auto","xPaddingBytes":128,"scStreamUpServerSecs":1});let cfg=serde_json::from_value(settings.clone()).unwrap();let file=dir.join("server.json");std::fs::write(&file,serde_json::to_vec(&serde_json::json!({"xhttpSettings":settings})).unwrap()).unwrap();
         let port=std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();let mut go=peer(&exe,"server",&file,&port.to_string()).await;let (addr,task)=rust_server(cfg,None).await;

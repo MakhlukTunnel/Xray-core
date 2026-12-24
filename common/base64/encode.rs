@@ -1,6 +1,6 @@
 use super::{GZIP_PREFIX, PREFIX};
+use crate::common::base64::{Engine, engine::general_purpose::STANDARD};
 use crate::common::errors::{Error, Result};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use std::io::Write;
 
 /// Encode arbitrary bytes, optionally using a best-compression gzip member.

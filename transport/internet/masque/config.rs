@@ -3,8 +3,8 @@
 //! `infra/conf/transport_method.go` (`MasqueConfig.Build`).
 
 use super::config_pb::{Config, RangeConfig, Warp, XmuxConfig};
+use crate::common::base64::Engine;
 use crate::common::errors::{Error, Result};
-use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -216,7 +216,7 @@ impl MasqueSettings {
             if self.user.contains(':') {
                 return Err(Error::Config(format!("invalid \"user\": {}", self.user)));
             }
-            let credentials = base64::engine::general_purpose::STANDARD
+            let credentials = crate::common::base64::engine::general_purpose::STANDARD
                 .encode(format!("{}:{}", self.user, self.pass));
             headers
                 .get_or_insert_with(HashMap::new)
@@ -362,7 +362,7 @@ fn decode_warp_key(value: &str) -> Result<Vec<u8>> {
     if let Some(der) = decode_pem(value) {
         return Ok(der);
     }
-    base64::engine::general_purpose::STANDARD
+    crate::common::base64::engine::general_purpose::STANDARD
         .decode(value)
         .map_err(|e| Error::Config(format!("neither PEM nor base64 > {e}")))
 }
@@ -379,7 +379,7 @@ fn decode_pem(value: &str) -> Option<Vec<u8>> {
         .filter(|line| !line.contains(':'))
         .collect::<Vec<_>>()
         .join("");
-    base64::engine::general_purpose::STANDARD
+    crate::common::base64::engine::general_purpose::STANDARD
         .decode(body.trim())
         .ok()
 }

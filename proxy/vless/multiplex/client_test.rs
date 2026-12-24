@@ -2,10 +2,10 @@ use super::client::open;
 use super::frame::{FrameMetadata, OPTION_DATA, SessionStatus, write_payload};
 use crate::common::net::{Address, BoxStream, Destination};
 use crate::common::protocol::RequestCommand;
+use crate::common::uuid::Uuid;
 use crate::proxy::vless::encoding::{RequestHeader, ResponseHeader};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use uuid::Uuid;
 
 #[tokio::test]
 async fn single_tcp_child_performs_mux_handshake_and_end_lifecycle() {

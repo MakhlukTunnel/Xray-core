@@ -1,11 +1,11 @@
 //! Primary common/geodata/ip_matcher.go (MPL-2.0). Positive and negative
 //! custom and asset rules each form one independent union, in that order.
+use crate::common::ipnet::IpNet;
 use crate::common::utils::weak_cache::WeakCacheMap;
 use crate::{
     common::errors::{Error, Result},
     core::wire::common::geodata::{Cidr, GeoIpRule, IpRule, ip_rule::Value},
 };
-use ipnet::IpNet;
 use std::{
     collections::{HashMap, HashSet},
     net::IpAddr,
@@ -260,7 +260,7 @@ impl IpMatcher {
 }
 type Buckets = HashMap<IpAddr, Vec<IpAddr>>;
 
-fn cidr(value: &Cidr) -> Result<ipnet::IpNet> {
+fn cidr(value: &Cidr) -> Result<crate::common::ipnet::IpNet> {
     let ip: IpAddr = match value.ip.as_slice() {
         [a, b, c, d] => IpAddr::V4([*a, *b, *c, *d].into()),
         bytes if bytes.len() == 16 => IpAddr::V6(<[u8; 16]>::try_from(bytes).unwrap().into()),
@@ -268,5 +268,5 @@ fn cidr(value: &Cidr) -> Result<ipnet::IpNet> {
     };
     let prefix =
         u8::try_from(value.prefix).map_err(|_| Error::Config("invalid CIDR prefix".into()))?;
-    ipnet::IpNet::new(ip, prefix).map_err(|e| Error::Config(e.to_string()))
+    crate::common::ipnet::IpNet::new(ip, prefix).map_err(|e| Error::Config(e.to_string()))
 }

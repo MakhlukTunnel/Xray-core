@@ -11,7 +11,10 @@ async fn independent_go_stream_up_padding_and_response_close() {
 }
 
 async fn compare_servers() {
-    let dir = std::env::temp_dir().join(format!("xray-inc57-stream-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!(
+        "xray-inc57-stream-{}",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::create_dir(&dir).unwrap();
     let exe = dir.join("peer");
     let output = tokio::process::Command::new("go")
@@ -144,7 +147,7 @@ async fn compare_servers() {
 
 #[tokio::test(start_paused = true)]
 async fn stream_up_interval_is_sampled_once_and_close_preempts_next_tick() {
-    use http_body_util::BodyExt;
+    use crate::common::http_body::BodyExt;
     use tokio::time::Instant;
     use tokio_util::sync::CancellationToken;
     let cfg: SplitHttpConfig = serde_json::from_value(json!({

@@ -6,13 +6,13 @@ use super::writer::{Offer, SessionWriter, end_frame};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxPacketConn, BoxStream, Destination};
 use crate::common::protocol::SessionContext;
+use crate::common::uuid::Uuid;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 /// Counterpart of Go `TestReaderWriter`: three sessions share one pipe,
 /// frames are decoded in wire order with their payloads.

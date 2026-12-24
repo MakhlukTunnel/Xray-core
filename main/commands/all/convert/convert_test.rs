@@ -760,9 +760,11 @@ mod tests {
 
     #[test]
     fn test_convert_pb_http_ws_tun_vless_encryption_roundtrip() {
-        use base64::Engine;
+        use crate::common::base64::Engine;
         use prost::Message;
-        let b64 = |bytes: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
+        let b64 = |bytes: &[u8]| {
+            crate::common::base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+        };
 
         // HTTP outbound over ws (plain and TLS): the pb builder
         // must consume the transport like the JSON runtime.

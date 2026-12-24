@@ -178,17 +178,17 @@ async fn independent_go_xhttp_download_settings_all_protocols_and_transports() {
         return;
     }
     if std::env::var_os("XRAY_XHTTP_RUST_DEBUG").is_some() {
-        let _ = tracing_subscriber::fmt()
-            .with_env_filter("debug")
-            .with_test_writer()
-            .try_init();
+        crate::app::log::tracing_fmt::init_test_writer_with_filter("debug");
     }
     tokio::time::timeout(Duration::from_secs(300), download_matrix())
         .await
         .expect("downloadSettings interop matrix timed out");
 }
 async fn download_matrix() {
-    let dir = std::env::temp_dir().join(format!("xray-inc56-download-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!(
+        "xray-inc56-download-{}",
+        crate::common::uuid::Uuid::new_v4()
+    ));
     std::fs::create_dir(&dir).unwrap();
     let exe = dir.join("peer");
     let bridge = dir.join("bridge");

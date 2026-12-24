@@ -2,6 +2,7 @@ use crate::app::bridge::{StreamPool, pool_key};
 use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxPacketConn, BoxStream, Destination, Network, PacketConn};
 use crate::common::protocol::{RequestCommand, SessionContext};
+use crate::common::uuid::Uuid;
 use crate::features::outbound::OutboundHandler;
 use crate::proxy::vless::encoding::{Addons, RequestHeader};
 use crate::proxy::vless::flow::{FLOW_VISION, VisionStream};
@@ -18,7 +19,6 @@ use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::{Notify, Semaphore};
-use uuid::Uuid;
 
 const DEFAULT_TESTPRE_IDLE_SECS: u32 = 45;
 

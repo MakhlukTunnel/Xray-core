@@ -643,7 +643,7 @@ mod tests {
 
         let dest = Destination::new(Address::Domain("echo.service".into()), 80);
         let user = User {
-            id: uuid::Uuid::new_v4(),
+            id: crate::common::uuid::Uuid::new_v4(),
             email: "alice@example.com".into(),
             level: 0,
         };
