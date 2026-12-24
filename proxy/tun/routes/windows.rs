@@ -4,6 +4,11 @@ use std::{io, net::SocketAddr};
 use super::super::config::TunConfig;
 use super::super::net::OutboundInterface;
 
+fn to_window_net(dest: &IpNet) -> ipnet::IpNet {
+    ipnet::IpNet::new(dest.addr(), dest.prefix_len())
+        .expect("prefix length already validated by common::ipnet")
+}
+
 pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
     crate::common::errors::do_log_package(
         crate::common::log::Severity::Warning,
@@ -26,7 +31,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
         )
             .into()
     };
-    match xray_rs_window::add_ip_forward_entry(via.index, dest, next_hop, 0) {
+    match xray_rs_window::add_ip_forward_entry(via.index, &to_window_net(dest), next_hop, 0) {
         Ok(true) => crate::common::errors::do_log_package(
             crate::common::log::Severity::Info,
             "proxy/tun",
@@ -79,7 +84,9 @@ pub fn delete_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
         };
         (v6, 0).into()
     };
-    if let Err(e) = xray_rs_window::delete_ip_forward_entry(via.index, dest, next_hop) {
+    if let Err(e) =
+        xray_rs_window::delete_ip_forward_entry(via.index, &to_window_net(dest), next_hop)
+    {
         crate::common::errors::do_log_package(
             crate::common::log::Severity::Debug,
             "proxy/tun",
@@ -95,7 +102,7 @@ pub fn delete_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
 
 #[allow(dead_code)]
 pub fn add_address(iface: &OutboundInterface, addr_net: IpNet) -> io::Result<()> {
-    xray_rs_window::add_unicast_ip_address(iface.index, addr_net)
+    xray_rs_window::add_unicast_ip_address(iface.index, to_window_net(&addr_net))
 }
 
 pub fn maybe_routes_clean_up(cfg: &TunConfig, tun_name: &str) -> io::Result<()> {

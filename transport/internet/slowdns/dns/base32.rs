@@ -31,7 +31,18 @@ pub fn encode(input: &[u8]) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-pub fn decode(input: &[u8]) -> Result<Vec<u8>, ()> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecodeError;
+
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "invalid base32")
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+pub fn decode(input: &[u8]) -> Result<Vec<u8>, DecodeError> {
     let mut buffer: u32 = 0;
     let mut bits = 0u32;
     let mut out = Vec::with_capacity(input.len() * 5 / 8);
@@ -39,7 +50,7 @@ pub fn decode(input: &[u8]) -> Result<Vec<u8>, ()> {
         let value = match c {
             b'A'..=b'Z' => c - b'A',
             b'2'..=b'7' => c - b'2' + 26,
-            _ => return Err(()),
+            _ => return Err(DecodeError),
         };
         buffer = (buffer << 5) | value as u32;
         bits += 5;
@@ -50,11 +61,11 @@ pub fn decode(input: &[u8]) -> Result<Vec<u8>, ()> {
     }
     // Trailing bits must be zero, as in data-encoding's canonical check.
     if bits > 0 && buffer & ((1u32 << bits) - 1) != 0 {
-        return Err(());
+        return Err(DecodeError);
     }
     // Reject lengths that cannot occur in unpadded base32.
     if matches!(input.len() % 8, 1 | 3 | 6) {
-        return Err(());
+        return Err(DecodeError);
     }
     Ok(out)
 }

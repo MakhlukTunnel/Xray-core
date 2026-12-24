@@ -224,7 +224,7 @@ pub async fn run() -> Result<()> {
                 exit_with(2);
             }
             super::version::print_version_lines();
-            return Ok(());
+            Ok(())
         }
         "help" => {
             let topic = args
@@ -244,47 +244,47 @@ pub async fn run() -> Result<()> {
             match topic.as_str() {
                 "" if args.len() == 1 => {
                     print!("{ROOT_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "run" if args.len() == 2 => {
                     print!("{}", super::run::RUN_HELP);
-                    return Ok(());
+                    Ok(())
                 }
                 "version" if args.len() == 2 => {
                     print!("{VERSION_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "wg" if args.len() == 2 => {
                     print!("{WG_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "mldsa65" if args.len() == 2 => {
                     print!("{MLDSA65_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "uuid" if args.len() == 2 => {
                     print!("{UUID_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "x25519" if args.len() == 2 => {
                     print!("{X25519_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "mlkem768" if args.len() == 2 => {
                     print!("{MLKEM768_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "vlessenc" if args.len() == 2 => {
                     print!("{VLESSENC_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "slowdns" if args.len() == 2 => {
                     print!("{SLOWDNS_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "tls" if args.len() == 2 => {
                     print!("{TLS_HELP}");
-                    return Ok(());
+                    Ok(())
                 }
                 "tls" if args.len() == 3 => {
                     let sub = args[2].to_string_lossy();
@@ -298,7 +298,7 @@ pub async fn run() -> Result<()> {
                             exit_with(2);
                         }
                     }
-                    return Ok(());
+                    Ok(())
                 }
                 "tls" => {
                     let sub = args[2].to_string_lossy();
@@ -385,7 +385,7 @@ pub async fn run() -> Result<()> {
             match command.execute(&rest_refs) {
                 Ok(output) => {
                     println!("{output}");
-                    return Ok(());
+                    Ok(())
                 }
                 Err(error) => {
                     eprintln!("{error}");
@@ -438,7 +438,7 @@ pub async fn run() -> Result<()> {
             match command.execute(&exec_refs) {
                 Ok(output) => {
                     println!("{output}");
-                    return Ok(());
+                    Ok(())
                 }
                 Err(error) => {
                     eprintln!("{error}");
@@ -545,7 +545,7 @@ pub async fn run() -> Result<()> {
             match crate::main::commands::all::tls::cmd_tls().execute(&exec_refs) {
                 Ok(output) => {
                     println!("{output}");
-                    return Ok(());
+                    Ok(())
                 }
                 Err(error) => {
                     eprintln!("{error}");

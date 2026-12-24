@@ -303,10 +303,10 @@ impl ControlledResolver {
                 Err(error) => last_error = Some(error),
             }
         }
-        if ips.is_empty() {
-            if let Some(error) = last_error {
-                return Err(error);
-            }
+        if ips.is_empty()
+            && let Some(error) = last_error
+        {
+            return Err(error);
         }
         Ok(ips)
     }
@@ -433,7 +433,7 @@ impl ControlledResolver {
         socket.set_nodelay(true)?;
         let socket = tokio::net::TcpSocket::from_std_stream(socket.into());
         let timeout = timeout.unwrap_or(DIAL_TIMEOUT).min(DIAL_TIMEOUT);
-        Ok(tokio::time::timeout(timeout, socket.connect(server)).await??)
+        tokio::time::timeout(timeout, socket.connect(server)).await?
     }
 
     pub(super) async fn bind_udp(

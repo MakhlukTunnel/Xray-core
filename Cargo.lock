@@ -23,6 +23,7 @@ dependencies = [
  "http",
  "hyper",
  "hyper-util",
+ "ipnet",
  "kcp-tokio",
  "ml-dsa",
  "ml-kem",

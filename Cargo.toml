@@ -137,6 +137,9 @@ rustls-native-certs = { version = "0.7.3", default-features = false }
 xray-rs-darwin-libproc = { path = "common/net/darwin_libproc", version = "0.1.0" }
 
 [target.'cfg(windows)'.dependencies]
+# Only to convert to the IpNet type xray-rs-window expects; already
+# in the lockfile as its dependency, so no new package.
+ipnet = "2"
 xray-rs-window = "0.1.0"
 xray-rs-windows-dns = { path = "common/net/windows_dns", version = "0.1.0" }
 wintun = { package = "wintun-rs", version = "0.0.6" }

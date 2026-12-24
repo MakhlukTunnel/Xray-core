@@ -141,7 +141,7 @@ fn decode_name_string(tag: u8, content: &[u8]) -> Option<String> {
         0x0c | 0x13 | 0x14 | 0x16 | 0x1a => std::str::from_utf8(content).ok().map(str::to_owned),
         // BMPString: UTF-16BE.
         0x1e => {
-            if content.len() % 2 != 0 {
+            if !content.len().is_multiple_of(2) {
                 return None;
             }
             let units: Vec<u16> = content
@@ -154,7 +154,7 @@ fn decode_name_string(tag: u8, content: &[u8]) -> Option<String> {
         }
         // UniversalString: UTF-32BE.
         0x1c => {
-            if content.len() % 4 != 0 {
+            if !content.len().is_multiple_of(4) {
                 return None;
             }
             content
@@ -316,9 +316,12 @@ pub(crate) struct KeyUsage {
 }
 
 impl KeyUsage {
+    // Asserted in certificate tests; production checks key_cert_sign.
+    #[allow(dead_code)]
     pub(crate) fn digital_signature(&self) -> bool {
         self.flags & 1 == 1
     }
+    #[allow(dead_code)]
     pub(crate) fn key_encipherment(&self) -> bool {
         (self.flags >> 2) & 1 == 1
     }
@@ -344,7 +347,10 @@ pub(crate) enum GeneralName<'a> {
 #[derive(Debug, Clone)]
 pub(crate) struct Certificate<'a> {
     serial: &'a [u8],
+    // Asserted in certificate tests.
+    #[allow(dead_code)]
     pub(crate) issuer_rdn_count: usize,
+    #[allow(dead_code)]
     pub(crate) subject_rdn_count: usize,
     pub(crate) common_name: Option<String>,
     pub(crate) not_before: i64,

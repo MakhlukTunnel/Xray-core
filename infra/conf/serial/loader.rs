@@ -945,7 +945,7 @@ mod yaml {
                 let name = name.split([' ', '\t', '#']).next().unwrap_or_default();
                 let trailing = strip_comment(rest[1 + name.len()..].trim_start());
                 if !trailing.is_empty() {
-                    return Err(format!("yaml: did not find expected node content"));
+                    return Err("yaml: did not find expected node content".to_string());
                 }
                 self.anchors
                     .get(name)
@@ -1094,7 +1094,9 @@ mod yaml {
                     '1'..='9' => explicit_indent = Some(c as usize - '0' as usize),
                     ' ' | '\t' => break,
                     '#' => break,
-                    _ => return Err(format!("yaml: did not find expected comment or line break")),
+                    _ => {
+                        return Err("yaml: did not find expected comment or line break".to_string());
+                    }
                 }
             }
             if !strip_comment(header[1..].trim_start_matches([
@@ -1633,10 +1635,8 @@ mod yaml {
             (rest, 10)
         };
         if digits.is_empty()
-            || !digits
-                .chars()
-                .all(|c| c == '_' || c.to_digit(radix).is_some())
-            || !digits.chars().any(|c| c.to_digit(radix).is_some())
+            || !digits.chars().all(|c| c == '_' || c.is_digit(radix))
+            || !digits.chars().any(|c| c.is_digit(radix))
         {
             return None;
         }
@@ -1931,11 +1931,10 @@ mod yaml {
                     self.pos += 1;
                 }
                 out.push_str(
-                    &self.chars[start..self.pos]
+                    self.chars[start..self.pos]
                         .iter()
                         .collect::<String>()
-                        .trim_end()
-                        .to_string(),
+                        .trim_end(),
                 );
                 if self.peek() != Some('\n') {
                     break;

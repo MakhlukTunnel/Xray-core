@@ -235,7 +235,7 @@ pub fn interfaces() -> Result<Vec<Interface>, String> {
             ) {
                 Some(IpAddr::V4(ip)) => {
                     let mut mask = 0u32;
-                    unsafe {
+                    let _ = unsafe {
                         ConvertLengthToIpv4Mask(u32::from(entry.OnLinkPrefixLength), &mut mask)
                     };
                     // The mask comes back in network byte order in
