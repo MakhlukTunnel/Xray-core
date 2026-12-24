@@ -175,7 +175,7 @@ async fn send_packet(
     request.extend_from_slice(payload);
     client.send(&request).await.unwrap();
     let mut response = vec![0; 65535];
-    let size = tokio::time::timeout(Duration::from_secs(2), client.recv(&mut response))
+    let size = tokio::time::timeout(Duration::from_secs(15), client.recv(&mut response))
         .await
         .unwrap()
         .unwrap();

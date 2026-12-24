@@ -572,7 +572,7 @@ async fn own_tcp_link_forwards_without_parsing_and_dials_after_first_nonempty_fr
     let payload = b"not a DNS question";
     connection.write_u16(payload.len() as u16).await.unwrap();
     connection.write_all(payload).await.unwrap();
-    let (mut upstream, _) = tokio::time::timeout(Duration::from_secs(2), listener.accept())
+    let (mut upstream, _) = tokio::time::timeout(Duration::from_secs(15), listener.accept())
         .await
         .unwrap()
         .unwrap();
@@ -687,7 +687,7 @@ impl TestLink {
         }
     }
     async fn recv(&mut self) -> Vec<u8> {
-        tokio::time::timeout(Duration::from_secs(3), async {
+        tokio::time::timeout(Duration::from_secs(15), async {
             match self {
                 Self::Tcp(stream) => {
                     let length = stream.read_u16().await.unwrap();

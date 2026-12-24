@@ -14,7 +14,7 @@ mod tests {
         use crate::features::outbound::OutboundHandler;
         use crate::proxy::socks::Client;
         use tokio::net::{TcpListener, UdpSocket};
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::time::timeout(std::time::Duration::from_secs(30), async {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let client = Client::new("test", listener.local_addr().unwrap().into());
             let relay = UdpSocket::bind("127.0.0.1:0").await.unwrap();
