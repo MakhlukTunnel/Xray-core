@@ -97,7 +97,10 @@ mod tests {
         assert_eq!(cfg.vnext[0].users.len(), 1);
         assert_eq!(cfg.vnext[0].users[0].flow, Some("xtls-rprx-vision".into()));
         let multiplex = cfg.multiplex.unwrap();
-        assert_eq!(multiplex.concurrency, 8);
+        // Legacy names land in the *_legacy fields; normalize()
+        // resolves them to the effective maxInnerConns values.
+        assert_eq!(multiplex.concurrency_legacy, 8);
+        assert_eq!(multiplex.normalize().unwrap().0, 8);
         assert_eq!(multiplex.xudp_concurrency, 0);
         assert_eq!(multiplex.xudp_proxy_udp443, "reject");
     }

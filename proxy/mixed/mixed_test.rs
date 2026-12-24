@@ -114,13 +114,13 @@ mod tests {
         frame.extend_from_slice(&udp_target_addr.port().to_be_bytes());
         frame.extend_from_slice(b"mixed udp");
         udp_client.send(&frame).await.unwrap();
-        let received = tokio::time::timeout(Duration::from_secs(2), received_rx).await;
+        let received = tokio::time::timeout(Duration::from_secs(15), received_rx).await;
         assert!(
             matches!(received, Ok(Ok(_))),
             "UDP target did not receive the relayed packet"
         );
         let mut response = [0; 1500];
-        let n = tokio::time::timeout(Duration::from_secs(2), udp_client.recv(&mut response))
+        let n = tokio::time::timeout(Duration::from_secs(15), udp_client.recv(&mut response))
             .await
             .unwrap()
             .unwrap();

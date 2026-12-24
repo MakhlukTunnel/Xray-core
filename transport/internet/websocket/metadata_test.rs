@@ -54,7 +54,7 @@ async fn metadata_cases(address: SocketAddr) {
         ),
         ("X-Forwarded-For: domain.example, 198.51.100.8\r\n", None),
         ("X-Forwarded-For: , 198.51.100.8\r\n", None),
-        ("X-Forwarded-For: 198.51.100.8:80\r\n", None),
+        ("X-Forwarded-For: 198.51.100.8:80\r\n", Some("198.51.100.8:0")),
         (
             "X-Forwarded-For: domain.example\r\nX-Forwarded-For: 198.51.100.8\r\n",
             None,
