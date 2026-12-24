@@ -2,7 +2,7 @@ use super::lua::lua::Failure;
 use crate::main::commands::base::command::Command;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::SigningKey;
-use rand::RngCore;
+use rand::TryRng;
 use std::ffi::OsString;
 use std::io::Write;
 
@@ -75,7 +75,9 @@ pub(super) fn execute_ed25519(
     }
     let seed: [u8; 32] = if input.is_empty() {
         let mut seed = [0u8; 32];
-        rand::rngs::OsRng.fill_bytes(&mut seed);
+        rand::rngs::SysRng
+            .try_fill_bytes(&mut seed)
+            .expect("unexpected failure from SysRng");
         seed
     } else {
         let decoded = URL_SAFE_NO_PAD.decode(&input).unwrap_or_default();

@@ -2,14 +2,14 @@ use crate::main::commands::base::command::Command;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ml_kem::{DecapsulationKey768, KeyExport, Seed};
-use rand::RngCore;
+use rand::Rng;
 
 pub fn gen_mlkem768(input_seed: Option<&[u8]>) -> ([u8; 64], Vec<u8>, [u8; 32]) {
     let mut seed = [0u8; 64];
     match input_seed {
         Some(s) if s.len() == 64 => seed.copy_from_slice(s),
         Some(_) => {}
-        None => rand::thread_rng().fill_bytes(&mut seed),
+        None => rand::rng().fill_bytes(&mut seed),
     }
     // Go genMLKEM768: decapsulation key from the 64-byte seed, the
     // client key is its 1184-byte encapsulation key.

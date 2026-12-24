@@ -7,15 +7,15 @@ mod tests {
         post_handshake_lens, proxy_protocol_header, rand_between, resolve_reality_dest,
         seal_session_id, spider_href_paths,
     };
-    use rand::RngCore;
-    use x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};
+    use rand::Rng;
+    use x25519_dalek::{PublicKey, StaticSecret};
 
     #[test]
     fn test_reality_ecdh_hkdf_session_id_roundtrip() {
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
 
-        let client_secret = EphemeralSecret::random_from_rng(rand::thread_rng());
+        let client_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let client_pub = PublicKey::from(&client_secret);
 
         let shared_client = client_secret.diffie_hellman(&server_pub);
@@ -23,7 +23,7 @@ mod tests {
         assert_eq!(shared_client.as_bytes(), shared_server.as_bytes());
 
         let mut client_random = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut client_random);
+        rand::rng().fill_bytes(&mut client_random);
 
         let auth_key_client = derive_auth_key(shared_client.as_bytes(), &client_random[..20]);
         let auth_key_server = derive_auth_key(shared_server.as_bytes(), &client_random[..20]);
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn test_reality_client_server_full_auth_flow() {
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
         let server_pub_hex = crate::common::hex::encode(server_pub.as_bytes());
         let server_priv_hex = crate::common::hex::encode(server_secret.to_bytes());
@@ -75,11 +75,11 @@ mod tests {
         let client =
             RealityClient::new("www.apple.com", &server_pub_hex, short_id).expect("Client new");
 
-        let client_secret = EphemeralSecret::random_from_rng(rand::thread_rng());
+        let client_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let client_pub = PublicKey::from(&client_secret);
 
         let mut client_random = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut client_random);
+        rand::rng().fill_bytes(&mut client_random);
 
         let client_hello_raw = b"full-client-hello-message";
         let session_id = client
@@ -103,9 +103,9 @@ mod tests {
 
     #[test]
     fn test_reality_tampered_aad_fails() {
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
-        let client_secret = EphemeralSecret::random_from_rng(rand::thread_rng());
+        let client_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let client_pub = PublicKey::from(&client_secret);
 
         let client = RealityClient::new(
@@ -116,7 +116,7 @@ mod tests {
         .unwrap();
 
         let mut client_random = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut client_random);
+        rand::rng().fill_bytes(&mut client_random);
 
         let original_aad = b"original-client-hello";
         let session_id = client
@@ -149,7 +149,7 @@ mod tests {
         use crate::transport::internet::tls::TlsClient;
         use std::sync::Arc;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
         let server = Arc::new(
             RealityServer::new(&RealityConfig {
@@ -222,7 +222,7 @@ mod tests {
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.verifying_key().encode())
         };
         for (verify_key, should_pass) in [(verify, true), (wrong_verify, false)] {
-            let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+            let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
             let server_pub = PublicKey::from(&server_secret);
             let server = Arc::new(
                 RealityServer::new(&RealityConfig {
@@ -510,7 +510,7 @@ mod tests {
             }
         });
         let (seed, verify) = mldsa65_seed_and_verify();
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
         let mut server = RealityServer::new(&RealityConfig {
             private_key: Some(crate::common::hex::encode(server_secret.to_bytes())),
@@ -637,7 +637,7 @@ mod tests {
         use crate::transport::internet::websocket::ws::PrefixedStream;
         use std::sync::Arc;
         use tokio::io::AsyncReadExt;
-        let server_secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let server_secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let server_pub = PublicKey::from(&server_secret);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();

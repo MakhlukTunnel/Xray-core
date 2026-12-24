@@ -1,6 +1,6 @@
 use super::{consts::AUTH_ID_SIZE, kdf::vmess_kdf_1};
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
-use rand::RngCore;
+use rand::Rng;
 pub const AUTH_TIME_TOLERANCE: u64 = 120;
 
 pub struct AuthIdGenerator {
@@ -15,7 +15,7 @@ impl AuthIdGenerator {
     }
     pub fn create_auth_id(&self, timestamp: u64) -> [u8; AUTH_ID_SIZE] {
         let mut random = [0; 4];
-        rand::thread_rng().fill_bytes(&mut random);
+        rand::rng().fill_bytes(&mut random);
         self.create_with_random(timestamp, random)
     }
     pub fn create_with_random(&self, timestamp: u64, random: [u8; 4]) -> [u8; AUTH_ID_SIZE] {

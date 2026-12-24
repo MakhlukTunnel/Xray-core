@@ -22,9 +22,9 @@ pub const TRANSACTION_ID_SIZE: usize = 12;
 /// Build a STUN Binding request like pion/stun `Build(TransactionID,
 /// BindingRequest)`: type 0x0001, length 0, magic cookie, random ID.
 pub fn build_binding_request() -> ([u8; TRANSACTION_ID_SIZE], Vec<u8>) {
-    use rand::RngCore;
+    use rand::Rng;
     let mut id = [0u8; TRANSACTION_ID_SIZE];
-    rand::thread_rng().fill_bytes(&mut id);
+    rand::rng().fill_bytes(&mut id);
     let mut raw = Vec::with_capacity(20);
     raw.extend_from_slice(&0x0001u16.to_be_bytes());
     raw.extend_from_slice(&0u16.to_be_bytes());

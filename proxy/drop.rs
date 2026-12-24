@@ -19,7 +19,7 @@ use crate::common::errors::{Error, Result};
 use crate::common::net::{BoxPacketConn, Destination, PacketConn};
 use crate::common::signal::{ActivityTimer, cancel_after_inactivity};
 use async_trait::async_trait;
-use rand::Rng;
+use rand::RngExt;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -29,7 +29,7 @@ use tokio_util::sync::CancellationToken;
 
 /// Go `time.Duration(30+rand.N(60)) * time.Second`.
 fn drop_timeout() -> Duration {
-    Duration::from_secs(30 + rand::thread_rng().gen_range(0..60))
+    Duration::from_secs(30 + rand::rng().random_range(0..60))
 }
 
 /// Go `DropUDP`: drain `reader` to discard until it ends, the

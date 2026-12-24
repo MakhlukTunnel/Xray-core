@@ -51,8 +51,8 @@ pub struct RequestHeader {
 }
 impl RequestHeader {
     pub fn new(user_id: Uuid, command: RequestCommand, destination: Destination) -> Self {
-        use rand::RngCore;
-        let mut rng = rand::thread_rng();
+        use rand::Rng;
+        let mut rng = rand::rng();
         let mut iv = [0u8; 16];
         let mut key = [0u8; 16];
         rng.fill_bytes(&mut iv);
@@ -96,7 +96,7 @@ impl RequestHeader {
 
     /// Encode the authenticated VMess AEAD header used by Xray-core.
     pub async fn encode_secure<W: AsyncWrite + Unpin>(&self, writer: &mut W) -> Result<()> {
-        use rand::RngCore;
+        use rand::Rng;
         let mut plain = Vec::with_capacity(256);
         plain.push(VMESS_VERSION);
         plain.extend_from_slice(&self.request_body_iv);
@@ -111,7 +111,7 @@ impl RequestHeader {
             append_address(&mut plain, &self.destination.address)?;
         }
         let mut padding = vec![0u8; padding_len];
-        rand::thread_rng().fill_bytes(&mut padding);
+        rand::rng().fill_bytes(&mut padding);
         plain.extend_from_slice(&padding);
         plain.extend_from_slice(&fnv1a_32(&plain).to_be_bytes());
         let key = command_key(&self.user_id);

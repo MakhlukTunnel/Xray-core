@@ -5,7 +5,7 @@
 //! its buffers between calls so polling does not allocate per DNS packet.
 
 use super::base32;
-use rand::RngCore;
+use rand::Rng;
 use std::io;
 
 pub const CLIENT_ID_LEN: usize = 8;
@@ -71,7 +71,7 @@ impl QueryEncoder {
         datagram: &[u8],
         padding: u8,
         edns: u16,
-        rng: &mut impl RngCore,
+        rng: &mut impl Rng,
     ) -> io::Result<&[u8]> {
         if datagram.len() > MAX_DATAGRAM || usize::from(padding) > MAX_PADDING {
             return Err(io::Error::new(

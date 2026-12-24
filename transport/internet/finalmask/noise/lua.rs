@@ -4,7 +4,7 @@
 use super::script::ScriptPacket;
 use crate::common::{crypto::rand_between, errors::Error};
 use mlua::{AnyUserData, Lua, MultiValue, Table, UserData, UserDataMethods, Value};
-use rand::RngCore;
+use rand::Rng;
 use std::time::Duration;
 
 pub(crate) const VALUE_LIMIT: f64 = 65535.0;
@@ -105,7 +105,7 @@ impl UserData for NoisePlan {
             let size = size as usize;
             plan.check(size)?;
             let mut packet = vec![0u8; size];
-            rand::thread_rng().fill_bytes(&mut packet);
+            rand::rng().fill_bytes(&mut packet);
             let delay = plan_delay(args.get(1))?;
             plan.bytes += size;
             plan.packets.push(ScriptPacket { packet, delay });
@@ -129,7 +129,7 @@ pub(crate) fn register(lua: &Lua, modules: &Table) -> mlua::Result<()> {
                 )));
             }
             let mut buf = vec![0u8; size as usize];
-            rand::thread_rng().fill_bytes(&mut buf);
+            rand::rng().fill_bytes(&mut buf);
             lua.create_string(&buf)
         })?,
     )?;

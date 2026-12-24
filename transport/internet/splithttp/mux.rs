@@ -130,8 +130,8 @@ impl XmuxManager {
             }
             return create.then(|| self.create());
         }
-        use rand::Rng;
-        let index = candidates[rand::thread_rng().gen_range(0..candidates.len())];
+        use rand::RngExt;
+        let index = candidates[rand::rng().random_range(0..candidates.len())];
         let result = self.clients[index].clone();
         if result.left_usage.load(Ordering::SeqCst) > 0 {
             result.left_usage.fetch_sub(1, Ordering::SeqCst);

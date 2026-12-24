@@ -90,10 +90,10 @@ impl TunConfig {
 
 fn available_tun_name() -> Result<String> {
     use network_interface::{NetworkInterface, NetworkInterfaceConfig};
-    use rand::Rng;
+    use rand::RngExt;
     let interfaces = NetworkInterface::show()
         .map_err(|e| Error::Config(format!("fail to get system interface information: {e}")))?;
-    let start = rand::rngs::OsRng.gen_range(0..1015);
+    let start = rand::rng().random_range(0..1015);
     for offset in 0..1015 {
         let name = format!("utun{}", 10 + (start + offset) % 1015);
         if !interfaces.iter().any(|iface| iface.name == name) {

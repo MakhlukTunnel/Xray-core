@@ -81,6 +81,7 @@ pub(super) struct NameServerConfig {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) enum Protocol {
     Udp,
     Tcp,
@@ -91,6 +92,7 @@ pub(super) enum Protocol {
 }
 
 impl NameServerConfig {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn tls(addr: SocketAddr, server_name: &str) -> Self {
         Self {
             addr,
@@ -98,6 +100,7 @@ impl NameServerConfig {
         }
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn https(addr: SocketAddr, server_name: &str, path: &str) -> Self {
         Self {
             addr,
@@ -124,6 +127,7 @@ pub(super) struct ResolverConfig {
 }
 
 impl ResolverConfig {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn from_name_servers(servers: Vec<NameServerConfig>) -> Self {
         Self {
             servers,

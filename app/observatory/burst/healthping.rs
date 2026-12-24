@@ -259,8 +259,8 @@ impl HealthPing {
                 let delay = if spread.is_zero() {
                     Duration::ZERO
                 } else {
-                    Duration::from_nanos(rand::Rng::gen_range(
-                        &mut rand::thread_rng(),
+                    Duration::from_nanos(rand::RngExt::random_range(
+                        &mut rand::rng(),
                         0..spread.as_nanos() as u64,
                     ))
                 };

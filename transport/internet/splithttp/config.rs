@@ -28,9 +28,9 @@ impl RangeConfig {
         if self.from >= self.to {
             return self.from;
         }
-        use rand::Rng;
+        use rand::RngExt;
         // Go crypto.RandBetween uses [from,to), with an equal-bound special case.
-        rand::thread_rng().gen_range(self.from..self.to)
+        rand::rng().random_range(self.from..self.to)
     }
 }
 
@@ -488,14 +488,14 @@ impl SplitHttpConfig {
         }
     }
     pub fn generate_session_id(&self) -> String {
-        use rand::Rng;
+        use rand::RngExt;
         if !self.session_id_table.is_empty() {
             let length = self.session_id_length.unwrap_or_default().rand();
             if length > 0 {
-                let mut rng = rand::thread_rng();
+                let mut rng = rand::rng();
                 let table = self.session_id_table.as_bytes();
                 return (0..length)
-                    .map(|_| table[rng.gen_range(0..table.len())] as char)
+                    .map(|_| table[rng.random_range(0..table.len())] as char)
                     .collect();
             }
         }

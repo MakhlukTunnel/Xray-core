@@ -5,7 +5,7 @@
 
 use super::http::PunchMetadata;
 use crate::common::errors::{Error, Result};
-use rand::{Rng, RngCore};
+use rand::{Rng, RngExt};
 use sha2::{Digest, Sha256};
 
 pub const MAX_PUNCH_PADDING: usize = 1024;
@@ -36,16 +36,16 @@ fn invalid(msg: &str) -> Error {
 
 pub fn encode_punch_packet(packet_type: PunchPacketType, meta: &PunchMetadata) -> Result<Vec<u8>> {
     let (nonce, obfs_key) = decode_punch_metadata(meta)?;
-    let padding_length = rand::thread_rng().gen_range(0..=MAX_PUNCH_PADDING);
+    let padding_length = rand::rng().random_range(0..=MAX_PUNCH_PADDING);
     let mut plain = vec![0u8; PUNCH_HEADER_LEN + padding_length];
     plain[..PUNCH_MAGIC.len()].copy_from_slice(&PUNCH_MAGIC);
     plain[PUNCH_MAGIC.len()] = packet_type as u8;
     plain[PUNCH_MAGIC.len() + 1..PUNCH_HEADER_LEN].copy_from_slice(&nonce);
     if padding_length > 0 {
-        rand::thread_rng().fill_bytes(&mut plain[PUNCH_HEADER_LEN..]);
+        rand::rng().fill_bytes(&mut plain[PUNCH_HEADER_LEN..]);
     }
     let mut packet = vec![0u8; PUNCH_SALT_LEN + plain.len()];
-    rand::thread_rng().fill_bytes(&mut packet[..PUNCH_SALT_LEN]);
+    rand::rng().fill_bytes(&mut packet[..PUNCH_SALT_LEN]);
     packet[PUNCH_SALT_LEN..].copy_from_slice(&plain);
     let (salt, body) = packet.split_at_mut(PUNCH_SALT_LEN);
     xor_punch_packet(body, &obfs_key, salt);

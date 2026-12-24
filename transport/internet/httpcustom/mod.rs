@@ -4,7 +4,7 @@ use crate::common::{
     net::BoxStream,
 };
 use crate::transport::internet::httpupgrade::UpgradedStream;
-use rand::Rng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use std::{
     fmt,
@@ -203,7 +203,7 @@ impl Config {
                     let index = if kind == "rotate" {
                         attempt % values.len()
                     } else {
-                        rand::thread_rng().gen_range(0..values.len())
+                        rand::rng().random_range(0..values.len())
                     };
                     values[index].to_owned()
                 };

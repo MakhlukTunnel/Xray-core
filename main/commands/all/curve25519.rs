@@ -2,7 +2,7 @@ use crate::common::errors::Result;
 use crate::main::commands::base::command::Command;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use rand::RngCore;
+use rand::Rng;
 use x25519_dalek::{PublicKey, StaticSecret};
 
 pub fn gen_curve25519(input_key: Option<&[u8]>) -> Result<([u8; 32], [u8; 32], [u8; 32])> {
@@ -14,7 +14,7 @@ pub fn gen_curve25519(input_key: Option<&[u8]>) -> Result<([u8; 32], [u8; 32], [
                 "Invalid length of X25519 private key".into(),
             ));
         }
-        None => rand::thread_rng().fill_bytes(&mut priv_bytes),
+        None => rand::rng().fill_bytes(&mut priv_bytes),
     }
     priv_bytes[0] &= 248;
     priv_bytes[31] = (priv_bytes[31] & 127) | 64;

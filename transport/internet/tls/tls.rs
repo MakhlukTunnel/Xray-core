@@ -121,7 +121,7 @@ struct EcActive {
 }
 
 fn ec_generate(group: u16) -> Option<(Vec<u8>, Vec<u8>)> {
-    use rand::RngCore;
+    use rand::Rng;
     let len = match group {
         0x0017 => 32,
         0x0018 => 48,
@@ -129,7 +129,7 @@ fn ec_generate(group: u16) -> Option<(Vec<u8>, Vec<u8>)> {
     };
     for _ in 0..64 {
         let mut scalar = vec![0u8; len];
-        rand::thread_rng().fill_bytes(&mut scalar);
+        rand::rng().fill_bytes(&mut scalar);
         if group == 0x0019 {
             scalar[0] &= 0x01;
         }

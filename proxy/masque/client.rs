@@ -415,7 +415,7 @@ impl Client {
         if usable.is_empty() {
             return None;
         }
-        let client = usable[rand::random::<usize>() % usable.len()].clone();
+        let client = usable[rand::random::<u64>() as usize % usable.len()].clone();
         {
             let mut left = client.left_usage.lock().unwrap();
             if *left > 0 {

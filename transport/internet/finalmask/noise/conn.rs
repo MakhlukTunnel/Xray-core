@@ -8,7 +8,7 @@ use crate::common::{
     crypto::{rand_between, rand_bytes_between},
     errors::Result,
 };
-use rand::RngCore;
+use rand::Rng;
 use std::{
     collections::HashMap,
     net::SocketAddr,
@@ -129,7 +129,7 @@ impl NoiseConn {
                 .to_vec(),
             Ok(SegmentKind::Nonce) => {
                 let mut b = vec![0u8; 8];
-                rand::thread_rng().fill_bytes(&mut b);
+                rand::rng().fill_bytes(&mut b);
                 b
             }
             Ok(kind) => {
@@ -138,7 +138,7 @@ impl NoiseConn {
                     return Vec::new();
                 }
                 let mut buf = vec![0u8; size as usize];
-                rand::thread_rng().fill_bytes(&mut buf);
+                rand::rng().fill_bytes(&mut buf);
                 match kind {
                     SegmentKind::RandomAscii => {
                         for b in &mut buf {
@@ -161,7 +161,7 @@ impl NoiseConn {
                     return Vec::new();
                 }
                 let mut buf = vec![0u8; size as usize];
-                rand::thread_rng().fill_bytes(&mut buf);
+                rand::rng().fill_bytes(&mut buf);
                 buf
             }
         }

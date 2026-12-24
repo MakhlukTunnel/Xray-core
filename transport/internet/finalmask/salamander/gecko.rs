@@ -11,7 +11,7 @@
 //! then padLen random padding bytes, then the chunk payload
 //! ```
 use crate::common::errors::{Error, Result};
-use rand::RngCore;
+use rand::Rng;
 
 pub const GECKO_FLAG_FRAGMENT: u8 = 0x80;
 pub const GECKO_HEADER_SIZE: usize = 5;
@@ -54,8 +54,7 @@ pub fn encode_frame(h: FrameHeader, payload: &[u8], out: &mut [u8]) -> Result<us
     out[1] = h.msg_id;
     out[2] = (h.chunk_idx << 4) | (h.total_chunks & 0x0f);
     out[3..5].copy_from_slice(&h.pad_len.to_be_bytes());
-    rand::thread_rng()
-        .fill_bytes(&mut out[GECKO_HEADER_SIZE..GECKO_HEADER_SIZE + h.pad_len as usize]);
+    rand::rng().fill_bytes(&mut out[GECKO_HEADER_SIZE..GECKO_HEADER_SIZE + h.pad_len as usize]);
     out[GECKO_HEADER_SIZE + h.pad_len as usize..needed].copy_from_slice(payload);
     Ok(needed)
 }

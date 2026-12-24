@@ -287,7 +287,7 @@ fn ensure_base_key() -> [u8; 32] {
         return key;
     }
     let mut key = [0u8; 32];
-    rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut key);
+    rand::Rng::fill_bytes(&mut rand::rng(), &mut key);
     let mut guard = BASE_KEY.write().unwrap_or_else(|e| e.into_inner());
     *guard.get_or_insert(key)
 }

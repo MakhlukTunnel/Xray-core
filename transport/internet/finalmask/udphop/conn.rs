@@ -9,7 +9,7 @@ use super::config_pb::Config;
 use crate::common::crypto::rand_between;
 use crate::common::errors::{Error, Result};
 use crate::transport::internet::finalmask::UDP_SIZE;
-use rand::RngCore;
+use rand::Rng;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -106,7 +106,7 @@ fn rand_prefix(p: Prefix) -> IpAddr {
         return p.addr;
     }
     let mut random = vec![0u8; bytes.len()];
-    rand::thread_rng().fill_bytes(&mut random);
+    rand::rng().fill_bytes(&mut random);
     let i = (p.bits / 8) as usize;
     let j = p.bits % 8;
     if i + 1 < bytes.len() {
@@ -126,7 +126,7 @@ fn rand_prefix(p: Prefix) -> IpAddr {
 }
 
 fn pick<T: Copy>(items: &[T]) -> T {
-    items[rand::thread_rng().next_u32() as usize % items.len()]
+    items[rand::rng().next_u32() as usize % items.len()]
 }
 
 struct Packet {

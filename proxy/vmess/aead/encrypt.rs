@@ -55,14 +55,14 @@ fn header_nonce(
 /// Seal only the AEAD envelope. Header field parsing/body records remain the
 /// encoding session's responsibility, as in Xray-core aead/encrypt.go.
 pub fn seal_header(key: &[u8; 16], payload: &[u8]) -> Result<Vec<u8>> {
-    use rand::RngCore;
+    use rand::Rng;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| Error::Protocol(e.to_string()))?
         .as_secs();
     let auth_id = super::authid::AuthIdGenerator::new(key).create_auth_id(now);
     let mut connection_nonce = [0; 8];
-    rand::thread_rng().fill_bytes(&mut connection_nonce);
+    rand::rng().fill_bytes(&mut connection_nonce);
     seal_header_with_nonce(key, &auth_id, &connection_nonce, payload)
 }
 pub fn seal_header_with_nonce(

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use async_trait::async_trait;
-use rand::Rng;
+use rand::RngExt;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 use crate::common::errors::{Error, Result};
@@ -104,7 +104,7 @@ impl UDPWriter {
         {
             // Go reacts to DatagramTooLargeError by
             // fragmenting with a random packet ID.
-            msg.packet_id = rand::thread_rng().gen_range(1..=0xFFFF);
+            msg.packet_id = rand::rng().random_range(1..=0xFFFF);
             for frag in frag_udp_message(&msg, max) {
                 self.send_message(&frag)?;
             }

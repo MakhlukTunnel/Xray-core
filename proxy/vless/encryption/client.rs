@@ -7,7 +7,7 @@ use crate::common::crypto::blake3;
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use ml_kem::{Decapsulate, Encapsulate, EncapsulationKey768, Kem, KeyExport, MlKem768};
-use rand::RngCore;
+use rand::Rng;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -114,7 +114,7 @@ impl ClientInstance {
 
         let iv: [u8; 16] = {
             let mut iv = [0u8; 16];
-            rand::thread_rng().fill_bytes(&mut iv);
+            rand::rng().fill_bytes(&mut iv);
             client_hello[..16].copy_from_slice(&iv);
             iv
         };
@@ -125,7 +125,7 @@ impl ClientInstance {
             let mut index = 32usize;
             match k {
                 NfsPKey::X25519(peer) => {
-                    let private_key = StaticSecret::random_from_rng(rand::thread_rng());
+                    let private_key = StaticSecret::from(rand::random::<[u8; 32]>());
                     client_hello[offset..offset + 32]
                         .copy_from_slice(PublicKey::from(&private_key).as_bytes());
                     let shared = private_key.diffie_hellman(&PublicKey::from(*peer));
@@ -202,7 +202,7 @@ impl ClientInstance {
         let sealed = nfs_aead.seal(None, &encode_length(pfs_key_exchange_length - 18), &[]);
         client_hello[pfs_start..pfs_start + 18].copy_from_slice(&sealed);
         let (mlkem768_d_key, mlkem768_e_key) = MlKem768::generate_keypair();
-        let x25519_s_key = StaticSecret::random_from_rng(rand::thread_rng());
+        let x25519_s_key = StaticSecret::from(rand::random::<[u8; 32]>());
         let mut pfs_public_key = mlkem768_e_key.to_bytes().to_vec();
         pfs_public_key.extend_from_slice(PublicKey::from(&x25519_s_key).as_bytes());
         let sealed = nfs_aead.seal(None, &pfs_public_key, &[]);

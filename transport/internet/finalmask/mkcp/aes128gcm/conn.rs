@@ -4,7 +4,7 @@ use aes_gcm::{
     Aes128Gcm, Nonce,
     aead::{Aead, KeyInit},
 };
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 
 pub const GCM_NONCE_SIZE: usize = 12;
@@ -38,7 +38,7 @@ impl Aes128GcmPacketConn {
     }
     pub fn wrap(&self, plaintext: &[u8]) -> Result<Vec<u8>> {
         let mut nonce = [0u8; GCM_NONCE_SIZE];
-        rand::thread_rng().fill_bytes(&mut nonce);
+        rand::rng().fill_bytes(&mut nonce);
         let ct = self
             .cipher
             .encrypt(

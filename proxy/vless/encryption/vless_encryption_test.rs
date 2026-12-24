@@ -7,7 +7,7 @@ mod tests {
     use x25519_dalek::{PublicKey, StaticSecret};
 
     fn x25519_pair() -> (Vec<u8>, Vec<u8>) {
-        let secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         (
             secret.to_bytes().to_vec(),
             PublicKey::from(&secret).as_bytes().to_vec(),
@@ -16,7 +16,7 @@ mod tests {
 
     fn mlkem_pair() -> (Vec<u8>, Vec<u8>) {
         let mut seed = [0u8; 64];
-        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut seed);
+        rand::Rng::fill_bytes(&mut rand::rng(), &mut seed);
         let dk = DecapsulationKey768::from_seed(Seed::from(seed));
         (seed.to_vec(), dk.encapsulation_key().to_bytes().to_vec())
     }

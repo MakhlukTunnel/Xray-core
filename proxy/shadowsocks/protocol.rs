@@ -3,7 +3,7 @@ use crate::common::{
     errors::{Error, Result},
     net::{Address, BoxStream, Destination},
 };
-use rand::RngCore;
+use rand::Rng;
 use std::{
     io,
     net::{Ipv4Addr, Ipv6Addr},
@@ -172,7 +172,7 @@ impl AsyncWrite for PrefixedStream {
 
 pub fn random_salt(account: &Account) -> Vec<u8> {
     let mut salt = vec![0; account.key_len()];
-    rand::thread_rng().fill_bytes(&mut salt);
+    rand::rng().fill_bytes(&mut salt);
     salt
 }
 pub fn make_udp_packet(

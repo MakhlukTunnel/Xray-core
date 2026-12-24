@@ -16,7 +16,7 @@
 
 use std::sync::OnceLock;
 
-use rand::Rng;
+use rand::RngExt;
 use rustls::client::{UtlsExtension, UtlsHelloProfile};
 
 enum E {
@@ -1602,8 +1602,7 @@ pub fn profile_for(name: &str, config_alpn: &[Vec<u8>]) -> Option<FingerprintPro
         "random" => {
             // Go picks one ModernFingerprints entry at init.
             static CHOICE: OnceLock<&'static str> = OnceLock::new();
-            let choice =
-                *CHOICE.get_or_init(|| MODERN[rand::thread_rng().gen_range(0..MODERN.len())]);
+            let choice = *CHOICE.get_or_init(|| MODERN[rand::rng().random_range(0..MODERN.len())]);
             spec_for(choice).map(|spec| spec.build(None))
         }
         "randomized" => Some(randomized_preset(true)),
@@ -1664,8 +1663,8 @@ fn randomized_preset(alpn: bool) -> FingerprintProfile {
 /// `tls13` override the weighted coins when set (the
 /// RandomizedALPN/NoALPN IDs and Xray's init weight changes).
 fn generate_randomized(alpn: Option<bool>, tls13: Option<bool>) -> FingerprintProfile {
-    let mut rng = rand::thread_rng();
-    let coin = |rng: &mut rand::rngs::ThreadRng, weight: f64| rng.r#gen::<f64>() < weight;
+    let mut rng = rand::rng();
+    let coin = |rng: &mut rand::rngs::ThreadRng, weight: f64| rng.random::<f64>() < weight;
 
     let tls13 = tls13.unwrap_or_else(|| coin(&mut rng, 0.4));
     let with_alpn = alpn.unwrap_or_else(|| coin(&mut rng, 0.7));
@@ -1810,7 +1809,7 @@ fn generate_randomized(alpn: Option<bool>, tls13: Option<bool>) -> FingerprintPr
 
 fn shuffle<T>(rng: &mut rand::rngs::ThreadRng, values: &mut [T]) {
     for i in (1..values.len()).rev() {
-        let j = rng.gen_range(0..=i);
+        let j = rng.random_range(0..=i);
         values.swap(i, j);
     }
 }

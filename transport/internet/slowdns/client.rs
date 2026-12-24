@@ -452,7 +452,7 @@ async fn send_loop(
             }
         }
         let query = {
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             match encoder.encode(
                 id,
                 qtype,

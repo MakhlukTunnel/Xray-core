@@ -38,9 +38,9 @@ impl Firewall {
         self.action == 1 && self.networks == [true; 8] && self.ports.is_empty() && self.ip.is_none()
     }
     pub fn block_duration(&self) -> std::time::Duration {
-        use rand::Rng;
+        use rand::RngExt;
         let (min, max) = self.delay.unwrap_or((30, 90));
-        let seconds = min.wrapping_add(rand::thread_rng().gen_range(0..=min.abs_diff(max)));
+        let seconds = min.wrapping_add(rand::rng().random_range(0..=min.abs_diff(max)));
         // Go converts to signed Duration and multiplies with wrapping overflow.
         let nanos = (seconds as i64).wrapping_mul(1_000_000_000);
         std::time::Duration::from_nanos(nanos.max(0) as u64)

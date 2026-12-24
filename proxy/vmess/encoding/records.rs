@@ -2,7 +2,7 @@
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes128Gcm, Nonce};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
-use rand::RngCore;
+use rand::Rng;
 use sha3::digest::{ExtendableOutput, Update, XofReader};
 use sha3::{Shake128, Shake128Reader};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -164,7 +164,7 @@ impl Records {
         writer.write_all(&encrypted).await?;
         if padding_len != 0 {
             let mut padding = vec![0u8; padding_len];
-            rand::thread_rng().fill_bytes(&mut padding);
+            rand::rng().fill_bytes(&mut padding);
             writer.write_all(&padding).await?;
         }
         Ok(())

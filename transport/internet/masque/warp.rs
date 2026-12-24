@@ -33,7 +33,7 @@ pub fn warp_certificate(private_key_pkcs8: &[u8]) -> Result<Vec<u8>> {
     )
     .map_err(|e| Error::Message(format!("invalid WARP private key > {e}")))?;
     let mut serial = [0u8; 16];
-    rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut serial);
+    rand::Rng::fill_bytes(&mut rand::rng(), &mut serial);
     serial[0] &= 0x7f; // keep the INTEGER positive, like Go's big.Int
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

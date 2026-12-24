@@ -2,7 +2,7 @@ use crate::main::commands::base::command::Command;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ml_dsa::{Keypair, MlDsa65, Seed, SigningKey};
-use rand::RngCore;
+use rand::Rng;
 
 /// Go `executeMLDSA65`: the 32-byte seed expands to a real ML-DSA-65
 /// key pair (FIPS 204); `Verify` is the 1952-byte public key.
@@ -11,7 +11,7 @@ pub fn gen_mldsa65(input_seed: Option<&[u8]>) -> ([u8; 32], Vec<u8>) {
     match input_seed {
         Some(s) if s.len() == 32 => seed.copy_from_slice(s),
         Some(_) => {}
-        None => rand::thread_rng().fill_bytes(&mut seed),
+        None => rand::rng().fill_bytes(&mut seed),
     }
     let key = SigningKey::<MlDsa65>::from_seed(&Seed::from(seed));
     let verify = key.verifying_key().encode().to_vec();

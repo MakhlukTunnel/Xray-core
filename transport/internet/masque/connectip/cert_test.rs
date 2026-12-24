@@ -28,7 +28,7 @@ pub struct TestCerts {
 
 fn rsa_key_pair() -> rcgen::KeyPair {
     use rsa::pkcs8::EncodePrivateKey;
-    let mut rng = rand010::rng();
+    let mut rng = rand::rng();
     let key = rsa::RsaPrivateKey::new(&mut rng, 2048).expect("generate RSA-2048 key");
     let der = key.to_pkcs8_der().expect("encode RSA key as PKCS#8");
     rcgen::KeyPair::from_pkcs8_der_and_sign_algo(

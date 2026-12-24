@@ -18,7 +18,7 @@ use super::gecko::{
 use super::salamander::{SM_KEY_LEN, SM_SALT_LEN, SalamanderObfuscator};
 use crate::common::errors::{Error, Result};
 use crate::transport::internet::finalmask::UDP_SIZE;
-use rand::RngCore;
+use rand::Rng;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -97,7 +97,7 @@ impl SalamanderConn {
         if p.len() <= SM_SALT_LEN {
             return 0;
         }
-        rand::thread_rng().fill_bytes(&mut p[..SM_SALT_LEN]);
+        rand::rng().fill_bytes(&mut p[..SM_SALT_LEN]);
         let key = self.obfs.key(&p[..SM_SALT_LEN]);
         for (i, b) in p[SM_SALT_LEN..].iter_mut().enumerate() {
             *b ^= key[i % SM_KEY_LEN];
@@ -423,6 +423,6 @@ fn rand_intn(n: i32) -> i32 {
         return 0;
     }
     let mut b = [0u8; 4];
-    rand::thread_rng().fill_bytes(&mut b);
+    rand::rng().fill_bytes(&mut b);
     (u32::from_be_bytes(b) % n as u32) as i32
 }

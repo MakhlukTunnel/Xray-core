@@ -1,6 +1,6 @@
 use super::config_pb::Control;
 use crate::common::net::{Address, Destination};
-use rand::RngCore;
+use rand::Rng;
 
 impl Control {
     /// Go `Control.FillInRandom`: 1..=64 random bytes
@@ -8,7 +8,7 @@ impl Control {
     pub fn fill_in_random(&mut self) {
         let length = crate::common::dice::roll(64) + 1;
         self.random = vec![0u8; length];
-        rand::thread_rng().fill_bytes(&mut self.random);
+        rand::rng().fill_bytes(&mut self.random);
     }
 }
 

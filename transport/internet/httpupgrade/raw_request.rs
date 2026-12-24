@@ -3,7 +3,7 @@ use crate::common::{
     net::BoxStream,
 };
 use base64::Engine;
-use rand::RngCore;
+use rand::Rng;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -44,7 +44,7 @@ pub async fn client_handshake(
 ) -> Result<BoxStream> {
     config.validate()?;
     let mut key = [0_u8; 16];
-    rand::thread_rng().fill_bytes(&mut key);
+    rand::rng().fill_bytes(&mut key);
     let key = base64::engine::general_purpose::STANDARD.encode(key);
     let path = go_escaped_path(path);
     let mut phase = "request preparation";

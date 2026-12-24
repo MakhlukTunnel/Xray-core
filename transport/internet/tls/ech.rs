@@ -9,7 +9,7 @@
 //! ECH termination (`ServerConfig::ech_keys`).
 
 use base64::Engine;
-use rand::RngCore;
+use rand::Rng;
 use rustls::crypto::hpke::{
     EncapsulatedSecret, Hpke, HpkeOpener, HpkePrivateKey, HpkePublicKey, HpkeSealer, HpkeSuite,
 };
@@ -312,7 +312,7 @@ fn hpke_error(message: &str) -> RustlsError {
 fn kem_generate(kem: u16) -> Result<(Vec<u8>, Vec<u8>), RustlsError> {
     for _ in 0..64 {
         let mut scalar = vec![0u8; kem_scalar_len(kem)];
-        rand::thread_rng().fill_bytes(&mut scalar);
+        rand::rng().fill_bytes(&mut scalar);
         if kem == 0x0012 {
             // P-521 scalars are 521 bits in a 66-byte field.
             scalar[0] &= 0x01;
@@ -824,7 +824,7 @@ fn dns_question(domain: &str, id: u16, doh: bool) -> Vec<u8> {
     msg.extend_from_slice(&1u16.to_be_bytes()); // IN
     if doh {
         // EDNS0 4096, no DNSSEC, random padding 100..300.
-        let padding = 100 + (rand::thread_rng().next_u32() % 200) as usize;
+        let padding = 100 + (rand::rng().next_u32() % 200) as usize;
         msg.push(0);
         msg.extend_from_slice(&41u16.to_be_bytes()); // OPT
         msg.extend_from_slice(&4096u16.to_be_bytes());
@@ -1004,7 +1004,7 @@ async fn udp_query(
         .await
         .map_err(|_| "i/o timeout".to_string())?
         .map_err(|err| err.to_string())?;
-    let id = rand::thread_rng().next_u32() as u16;
+    let id = rand::rng().next_u32() as u16;
     socket
         .send(&dns_question(domain, id, false))
         .await
@@ -1115,7 +1115,7 @@ async fn doh_query(
             .header(http::header::CONTENT_LENGTH, query.len())
             .header(
                 "X-Padding",
-                crate::common::h2_base62_pad(100 + (rand::thread_rng().next_u32() % 900) as usize),
+                crate::common::h2_base62_pad(100 + (rand::rng().next_u32() % 900) as usize),
             );
         for (name, value) in headers {
             request = request.header(name, value);

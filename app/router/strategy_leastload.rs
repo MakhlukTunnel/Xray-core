@@ -236,8 +236,8 @@ impl BalancingStrategy for LeastLoadStrategy {
         if selects.is_empty() {
             return None;
         }
-        use rand::Rng;
-        let index = rand::thread_rng().gen_range(0..selects.len());
+        use rand::RngExt;
+        let index = rand::rng().random_range(0..selects.len());
         Some(selects[index].tag.clone())
     }
 }

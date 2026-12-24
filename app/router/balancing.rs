@@ -273,6 +273,6 @@ impl Balancer {
 }
 
 fn rand_index(len: usize) -> usize {
-    use rand::Rng;
-    rand::thread_rng().gen_range(0..len)
+    use rand::RngExt;
+    rand::rng().random_range(0..len)
 }

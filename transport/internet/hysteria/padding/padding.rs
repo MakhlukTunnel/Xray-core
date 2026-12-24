@@ -1,4 +1,4 @@
-use rand::Rng;
+use rand::RngExt;
 
 pub const PADDING_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -16,11 +16,11 @@ impl Padding {
         if self.min >= self.max {
             return String::new();
         }
-        let mut rng = rand::thread_rng();
-        let n = rng.gen_range(self.min..self.max);
+        let mut rng = rand::rng();
+        let n = rng.random_range(self.min..self.max);
         let mut bs = Vec::with_capacity(n);
         for _ in 0..n {
-            let idx = rng.gen_range(0..PADDING_CHARS.len());
+            let idx = rng.random_range(0..PADDING_CHARS.len());
             bs.push(PADDING_CHARS[idx]);
         }
         String::from_utf8(bs).unwrap_or_default()
@@ -28,6 +28,6 @@ impl Padding {
 }
 
 pub fn generate_padding(len: usize) -> Vec<u8> {
-    let mut rng = rand::thread_rng();
-    (0..len).map(|_| rng.r#gen()).collect()
+    let mut rng = rand::rng();
+    (0..len).map(|_| rng.random()).collect()
 }

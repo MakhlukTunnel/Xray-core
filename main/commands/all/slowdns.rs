@@ -16,7 +16,7 @@ fn hex_string(bytes: &[u8]) -> String {
 /// server `slowdnsSettings.privateKey` (or `privateKeyFile`), and
 /// `pubkey` in the client `slowdnsSettings.publicKey`.
 pub fn gen_slowdns_keypair() -> (String, String) {
-    let secret = StaticSecret::random_from_rng(rand::thread_rng());
+    let secret = StaticSecret::from(rand::random::<[u8; 32]>());
     let public = PublicKey::from(&secret);
     (
         hex_string(&secret.to_bytes()),

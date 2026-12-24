@@ -1,13 +1,13 @@
 use super::firewall::{DefaultRule, Firewall, blocking_rule, default_rule};
 use async_trait::async_trait;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::net::lookup_host;
 
 pub fn generate_random_bytes(len: usize) -> Vec<u8> {
     let mut buf = vec![0u8; len];
-    rand::thread_rng().fill_bytes(&mut buf);
+    rand::rng().fill_bytes(&mut buf);
     buf
 }
 
@@ -658,8 +658,8 @@ impl FreedomPacketConn {
                 noise.packet.clone()
             } else {
                 let length = if noise.length_max > noise.length_min {
-                    use rand::Rng;
-                    rand::thread_rng().gen_range(noise.length_min..=noise.length_max)
+                    use rand::RngExt;
+                    rand::rng().random_range(noise.length_min..=noise.length_max)
                 } else {
                     noise.length_min
                 };
@@ -668,8 +668,8 @@ impl FreedomPacketConn {
             self.inner.send_to(&packet, target).await?;
             if noise.delay_min != 0 || noise.delay_max != 0 {
                 let delay = if noise.delay_max > noise.delay_min {
-                    use rand::Rng;
-                    rand::thread_rng().gen_range(noise.delay_min..=noise.delay_max)
+                    use rand::RngExt;
+                    rand::rng().random_range(noise.delay_min..=noise.delay_max)
                 } else {
                     noise.delay_min
                 };

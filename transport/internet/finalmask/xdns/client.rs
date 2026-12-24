@@ -7,7 +7,7 @@ use super::domain::{Domain, type_map};
 use super::resolver::{Resolver, new_resolver};
 use super::resp::Resp;
 use crate::common::errors::{Error, Result};
-use rand::RngCore;
+use rand::Rng;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -24,7 +24,7 @@ pub struct ClientId(pub [u8; 8]);
 impl ClientId {
     pub fn new_random() -> Self {
         let mut id = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut id);
+        rand::rng().fill_bytes(&mut id);
         id[0] &= 0xFC;
         Self(id)
     }
@@ -160,10 +160,10 @@ impl XdnsClient {
     }
 
     fn send(&self, p: &[u8]) {
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
-        let domain = &self.domains[rng.gen_range(0..self.domains.len())];
-        let qtype = domain.types[rng.gen_range(0..domain.types.len())];
+        use rand::RngExt;
+        let mut rng = rand::rng();
+        let domain = &self.domains[rng.random_range(0..self.domains.len())];
+        let qtype = domain.types[rng.random_range(0..domain.types.len())];
 
         let send_one = |data: &[u8]| {
             let mut msg = Message {
@@ -189,7 +189,7 @@ impl XdnsClient {
             }
             let mut pack = msg.to_wire_format().unwrap_or_default();
             if pack.len() >= 2 {
-                rand::thread_rng().fill_bytes(&mut pack[..2]);
+                rand::rng().fill_bytes(&mut pack[..2]);
             }
             let index = self.resolver_index.load(Ordering::SeqCst) as usize;
             let cur = self.resolver_sends[index].fetch_add(1, Ordering::SeqCst) + 1;
@@ -212,7 +212,7 @@ impl XdnsClient {
             data[..8].copy_from_slice(&self.client_id.0);
             data[0] |= type_map(qtype);
             data[8] = 8;
-            rand::thread_rng().fill_bytes(&mut data[9..17]);
+            rand::rng().fill_bytes(&mut data[9..17]);
             send_one(&data[..17]);
             return;
         }
@@ -220,7 +220,7 @@ impl XdnsClient {
             data[..8].copy_from_slice(&self.client_id.0);
             data[0] |= type_map(qtype);
             data[8] = 3;
-            rand::thread_rng().fill_bytes(&mut data[9..12]);
+            rand::rng().fill_bytes(&mut data[9..12]);
             data[12..12 + p.len()].copy_from_slice(p);
             send_one(&data[..12 + p.len()]);
             return;
@@ -229,7 +229,7 @@ impl XdnsClient {
             data[..8].copy_from_slice(&self.client_id.0);
             data[0] |= type_map(qtype);
             data[8] = 3 | 0xC0;
-            rand::thread_rng().fill_bytes(&mut data[9..12]);
+            rand::rng().fill_bytes(&mut data[9..12]);
             let frag_id = self.frag_id.fetch_add(1, Ordering::SeqCst) as u8;
             let unit = domain.cap - 15;
             let frag_n = p.len().div_ceil(unit);

@@ -1,7 +1,7 @@
 pub mod config;
 pub mod conn;
 
-use rand::Rng;
+use rand::RngExt;
 
 #[derive(Debug, Clone)]
 pub struct WeChatHeader {
@@ -10,9 +10,9 @@ pub struct WeChatHeader {
 
 impl WeChatHeader {
     pub fn new() -> Self {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         Self {
-            sn: rng.r#gen::<u16>() as u32,
+            sn: rng.random::<u16>() as u32,
         }
     }
     pub fn size(&self) -> usize {

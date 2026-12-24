@@ -13,7 +13,7 @@ use sha2::Sha256;
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};
+use x25519_dalek::{PublicKey, StaticSecret};
 
 pub fn decode_reality_key32(raw: &str) -> Result<[u8; 32]> {
     let t = raw.trim();
@@ -175,8 +175,8 @@ pub fn rand_between(from: i64, to: i64) -> i64 {
     if d == 0 || d == 1 {
         return from;
     }
-    use rand::Rng;
-    from + rand::thread_rng().gen_range(0..d)
+    use rand::RngExt;
+    from + rand::rng().random_range(0..d)
 }
 
 fn query_escape(value: &str) -> String {
@@ -2159,7 +2159,7 @@ impl RealityClient {
     }
     pub fn auth_client_hello(
         &self,
-        client_secret: EphemeralSecret,
+        client_secret: StaticSecret,
         client_random: &[u8; 32],
         client_hello_raw: &[u8],
     ) -> Result<[u8; 32]> {
@@ -2179,7 +2179,11 @@ impl RealityClient {
         )
     }
     pub fn generate_auth(&self) -> ([u8; 32], [u8; 32]) {
-        let secret = EphemeralSecret::random_from_rng(rand::thread_rng());
+        // x25519-dalek 2.0's random_from_rng takes a rand_core 0.6
+        // RNG, incompatible with rand 0.10, and EphemeralSecret has
+        // no byte constructor: fill manually into a StaticSecret
+        // that is used once here and dropped.
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let client_pub = PublicKey::from(&secret);
         let shared_secret = secret.diffie_hellman(&self.public_key);
         (*client_pub.as_bytes(), *shared_secret.as_bytes())
@@ -2465,7 +2469,7 @@ impl rustls::crypto::SupportedKxGroup for RecordingX25519 {
     fn start(
         &self,
     ) -> std::result::Result<Box<dyn rustls::crypto::ActiveKeyExchange>, rustls::Error> {
-        let secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let public = *PublicKey::from(&secret).as_bytes();
         if let Ok(mut keys) = self.keys.lock() {
             if keys.len() >= 64 {
@@ -2485,7 +2489,7 @@ impl rustls::crypto::SupportedKxGroup for RecordingX25519 {
         let peer: [u8; 32] = peer_pub_key
             .try_into()
             .map_err(|_| rustls::Error::PeerMisbehaved(rustls::PeerMisbehaved::InvalidKeyShare))?;
-        let secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let public = *PublicKey::from(&secret).as_bytes();
         let shared = secret.diffie_hellman(&PublicKey::from(peer));
         if !shared.was_contributory() {
@@ -2636,7 +2640,7 @@ impl rustls::crypto::SupportedKxGroup for RecordingX25519MlKem768 {
     ) -> std::result::Result<Box<dyn rustls::crypto::ActiveKeyExchange>, rustls::Error> {
         use ml_kem::{Kem, KeyExport};
         let (dk, ek) = ml_kem::MlKem768::generate_keypair();
-        let secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let x25519_public = *PublicKey::from(&secret).as_bytes();
         if let Ok(mut keys) = self.keys.lock() {
             if keys.len() >= 64 {
@@ -2674,7 +2678,7 @@ impl rustls::crypto::SupportedKxGroup for RecordingX25519MlKem768 {
         )
         .map_err(|_| invalid())?;
         let (ct, mlkem_secret) = ek.encapsulate();
-        let secret = StaticSecret::random_from_rng(rand::thread_rng());
+        let secret = StaticSecret::from(rand::random::<[u8; 32]>());
         let public = *PublicKey::from(&secret).as_bytes();
         let peer: [u8; 32] = peer_pub_key[1184..].try_into().unwrap();
         let shared = secret.diffie_hellman(&PublicKey::from(peer));

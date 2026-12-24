@@ -7,7 +7,7 @@ use crate::common::protocol::SessionContext;
 use crate::transport::internet::tls::{TlsClient, TrustRoots};
 use async_trait::async_trait;
 use bytes::Bytes;
-use rand::Rng;
+use rand::RngExt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
@@ -444,7 +444,7 @@ impl DohNameServer {
             .header(http::header::CONTENT_LENGTH, query.len())
             .header(
                 "X-Padding",
-                crate::common::h2_base62_pad(rand::thread_rng().gen_range(100..1000)),
+                crate::common::h2_base62_pad(rand::rng().random_range(100..1000)),
             );
         for (name, value) in headers {
             req = req.header(name, value);
@@ -470,7 +470,7 @@ impl DohNameServer {
                     drop(lease);
                     if retry != 0 {
                         let backoff = (1u64 << (retry - 1)) as f64;
-                        let seconds = backoff * rand::thread_rng().gen_range(1.0..1.1);
+                        let seconds = backoff * rand::rng().random_range(1.0..1.1);
                         tokio::time::sleep(Duration::from_secs(seconds as u64)).await;
                     }
                     retry += 1;
@@ -560,7 +560,7 @@ impl DohNameServer {
         let padding = if is_h2 {
             *batch
                 .doh_padding
-                .get_or_init(|| rand::thread_rng().gen_range(100..300))
+                .get_or_init(|| rand::rng().random_range(100..300))
         } else {
             0
         };

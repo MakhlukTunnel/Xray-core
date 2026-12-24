@@ -7,7 +7,7 @@ use crate::common::crypto::{blake3, rand_between};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use ml_kem::{Decapsulate, DecapsulationKey768, Encapsulate, EncapsulationKey768, KeyExport, Seed};
-use rand::RngCore;
+use rand::Rng;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -260,7 +260,7 @@ impl ServerInstance {
                 // though it is not important, just for example.
                 let mut noises = vec![0u8; rand_between(1279, 2279) as usize];
                 loop {
-                    rand::thread_rng().fill_bytes(&mut noises);
+                    rand::rng().fill_bytes(&mut noises);
                     if decode_header(&noises).is_err() {
                         break;
                     }
@@ -283,7 +283,7 @@ impl ServerInstance {
             // Always trust yourself, not the client (also prevents
             // being parsed as TLS thus causing false interruption
             // for "native" and "xorpub").
-            rand::thread_rng().fill_bytes(&mut pre_write);
+            rand::rng().fill_bytes(&mut pre_write);
             c.aead = AeadConn::new(&pre_write, &c.united_key, c.use_aes);
             // Unchangeable ctx (prevents server -> server), and
             // different ctx length for upload / download (prevents
@@ -319,7 +319,7 @@ impl ServerInstance {
             .map_err(|_| Error::Crypto("mlkem: invalid encapsulation key".into()))?;
         let (encapsulated_pfs_key, mlkem768_key) = mlkem768_e_key.encapsulate();
         let peer_x25519: [u8; 32] = pfs_public_key_peer[1184..1184 + 32].try_into().unwrap();
-        let x25519_s_key = StaticSecret::random_from_rng(rand::thread_rng());
+        let x25519_s_key = StaticSecret::from(rand::random::<[u8; 32]>());
         let x25519_key = x25519_s_key.diffie_hellman(&PublicKey::from(peer_x25519));
         if !x25519_key.was_contributory() {
             return Err(Error::Crypto(
@@ -339,7 +339,7 @@ impl ServerInstance {
         ));
 
         let mut ticket = [0u8; 16];
-        rand::thread_rng().fill_bytes(&mut ticket);
+        rand::rng().fill_bytes(&mut ticket);
         let seconds = if self.seconds_to == 0 {
             self.seconds_from * rand_between(50, 100) / 100
         } else {
