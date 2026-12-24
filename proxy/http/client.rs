@@ -22,19 +22,14 @@ use tokio_util::sync::CancellationToken;
 
 pub struct HttpClient {
     tag: String,
-    dialer_proxy: Arc<crate::transport::internet::dialer_proxy::DialerProxy>,
-    server: Destination,
     auth: Option<String>,
     level: u32,
     headers: Vec<(String, HeaderTemplate)>,
-    carrier: Option<std::sync::Arc<dyn crate::transport::internet::ByteStreamCarrier>>,
-    finalmask: Option<std::sync::Arc<crate::transport::internet::finalmask::FinalMask>>,
-    quic_params: Option<crate::transport::internet::config_pb::QuicParams>,
-    tls: Option<Arc<crate::transport::internet::TlsClient>>,
-    sni: Option<String>,
-    /// streamSettings transport (ws/httpupgrade/grpc/kcp/xhttp)
-    /// applied below the CONNECT handshake, like trojan/socks.
-    upgrade: crate::transport::internet::carrier::ClientUpgrade,
+    /// Shared byte-stream carrier below the CONNECT handshake:
+    /// TCP/TLS, streamSettings upgrade (ws/httpupgrade/grpc/
+    /// kcp/xhttp/tcp-header/httpcustom), SlowDNS/XDrive carrier,
+    /// finalmask and dialerProxy, like trojan/socks.
+    transport: crate::transport::internet::carrier::ClientTransport,
 }
 
 impl HttpClient {
@@ -102,9 +97,7 @@ impl HttpClient {
     }
 
     pub fn with_dialer_proxy(mut self, tag: impl Into<String>) -> Self {
-        self.dialer_proxy = Arc::new(crate::transport::internet::dialer_proxy::DialerProxy::new(
-            tag,
-        ));
+        self.transport = self.transport.with_proxy(tag);
         self
     }
 
@@ -112,31 +105,31 @@ impl HttpClient {
         mut self,
         upgrade: crate::transport::internet::carrier::ClientUpgrade,
     ) -> Self {
-        self.upgrade = upgrade;
+        self.transport = self.transport.with_upgrade(upgrade);
         self
     }
 
+    pub fn with_httpcustom(
+        mut self,
+        settings: crate::transport::internet::httpcustom::Settings,
+    ) -> Result<Self> {
+        self.transport = self.transport.with_httpcustom(settings)?;
+        Ok(self)
+    }
+
     pub fn has_upgrade(&self) -> bool {
-        !matches!(
-            self.upgrade,
-            crate::transport::internet::carrier::ClientUpgrade::None
-        )
+        self.transport.has_upgrade()
     }
 
     pub fn new(tag: impl Into<String>, server: Destination) -> Self {
         Self {
             tag: tag.into(),
-            dialer_proxy: Default::default(),
-            server,
             auth: None,
             headers: Vec::new(),
             level: 0,
-            carrier: None,
-            finalmask: None,
-            quic_params: None,
-            tls: None,
-            sni: None,
-            upgrade: Default::default(),
+            transport: crate::transport::internet::carrier::ClientTransport::new(
+                server, None, None,
+            ),
         }
     }
     pub fn with_auth(
@@ -149,17 +142,12 @@ impl HttpClient {
         let auth_header = format!("Basic {}", BASE64.encode(auth_str.as_bytes()));
         Self {
             tag: tag.into(),
-            dialer_proxy: Default::default(),
-            server,
             auth: Some(auth_header),
             headers: Vec::new(),
             level: 0,
-            carrier: None,
-            finalmask: None,
-            quic_params: None,
-            tls: None,
-            sni: None,
-            upgrade: Default::default(),
+            transport: crate::transport::internet::carrier::ClientTransport::new(
+                server, None, None,
+            ),
         }
     }
 
@@ -167,21 +155,21 @@ impl HttpClient {
         mut self,
         carrier: std::sync::Arc<dyn crate::transport::internet::ByteStreamCarrier>,
     ) -> Self {
-        self.carrier = Some(carrier);
+        self.transport = self.transport.with_carrier(carrier);
         self
     }
     pub fn with_finalmask(
         mut self,
         finalmask: std::sync::Arc<crate::transport::internet::finalmask::FinalMask>,
     ) -> Self {
-        self.finalmask = Some(finalmask);
+        self.transport = self.transport.with_finalmask(finalmask);
         self
     }
     pub fn with_quic_params(
         mut self,
         quic_params: Option<crate::transport::internet::config_pb::QuicParams>,
     ) -> Self {
-        self.quic_params = quic_params;
+        self.transport = self.transport.with_quic_params(quic_params);
         self
     }
 
@@ -190,8 +178,7 @@ impl HttpClient {
         tls: Option<crate::transport::internet::TlsClient>,
         sni: Option<String>,
     ) -> Self {
-        self.tls = tls.map(Arc::new);
-        self.sni = sni;
+        self.transport = self.transport.with_security(tls, sni);
         self
     }
 
@@ -319,7 +306,7 @@ impl HttpClient {
         let connection = Arc::new(Http2ClientConnection {
             sender,
             stop,
-            cacheable: self.carrier.is_none(),
+            cacheable: !self.transport.has_carrier(),
             active: AtomicUsize::new(1),
         });
         let slot = TunnelSlot(connection.clone());
@@ -330,7 +317,7 @@ impl HttpClient {
                     HTTP2_CONNECTIONS
                         .lock()
                         .await
-                        .insert(self.server.clone(), connection);
+                        .insert(self.transport.server().clone(), connection);
                 }
                 Ok(tunnel)
             }
@@ -358,7 +345,7 @@ impl HttpClient {
         let (response, mut send) = match sender.send_request(request, false) {
             Ok(result) => result,
             Err(error) => {
-                discard_h2_connection(&self.server, connection).await;
+                discard_h2_connection(self.transport.server(), connection).await;
                 return Err(H2ConnectFailure::Failed(Error::Protocol(format!(
                     "HTTP/2 CONNECT request failed: {error}"
                 ))));
@@ -369,7 +356,7 @@ impl HttpClient {
         if !first.is_empty()
             && let Err(error) = send.send_data(bytes::Bytes::copy_from_slice(first), false)
         {
-            discard_h2_connection(&self.server, connection).await;
+            discard_h2_connection(self.transport.server(), connection).await;
             return Err(H2ConnectFailure::Failed(Error::Protocol(format!(
                 "HTTP/2 initial DATA failed: {error}"
             ))));
@@ -379,7 +366,7 @@ impl HttpClient {
         let response = match response.await {
             Ok(response) => response,
             Err(error) => {
-                discard_h2_connection(&self.server, connection).await;
+                discard_h2_connection(self.transport.server(), connection).await;
                 return Err(H2ConnectFailure::Failed(Error::Protocol(format!(
                     "HTTP/2 CONNECT response failed: {error}"
                 ))));
@@ -387,7 +374,7 @@ impl HttpClient {
         };
         if response.status() != http::StatusCode::OK {
             let status = response.status();
-            discard_h2_connection(&self.server, connection).await;
+            discard_h2_connection(self.transport.server(), connection).await;
             return Err(H2ConnectFailure::Failed(Error::Protocol(format!(
                 "Proxy responded with non 200 code: {status}"
             ))));
@@ -411,10 +398,10 @@ impl HttpClient {
     ) -> Result<Option<BoxStream>> {
         let connection = {
             let mut cache = HTTP2_CONNECTIONS.lock().await;
-            match cache.get(&self.server) {
+            match cache.get(self.transport.server()) {
                 Some(connection) if !connection.stop.is_cancelled() => Some(connection.clone()),
                 Some(_) => {
-                    cache.remove(&self.server);
+                    cache.remove(self.transport.server());
                     None
                 }
                 None => None,
@@ -497,15 +484,13 @@ impl OutboundHandler for HttpClient {
         &self,
         manager: std::sync::Weak<dyn crate::features::outbound::OutboundManager>,
     ) {
-        self.dialer_proxy.attach(manager);
+        self.transport.attach(manager);
     }
     fn tag(&self) -> &str {
         &self.tag
     }
     fn shutdown(&self) {
-        if let Some(carrier) = &self.carrier {
-            carrier.shutdown();
-        }
+        self.transport.shutdown();
     }
     async fn close(&self) -> Result<()> {
         self.shutdown();
@@ -555,66 +540,19 @@ impl HttpClient {
     }
 
     async fn connect_once(&self, session: &SessionContext, first: &[u8]) -> Result<BoxStream> {
-        // A streamSettings transport owns the dial (finalmask ->
-        // TLS -> upgrade, Go internet.Dial) and the CONNECT runs
-        // HTTP/1.1 inside it; the h2 CONNECT cache/ALPN branch is
-        // only for the raw-TCP shape.
-        if self.has_upgrade() {
-            let mut transport = crate::transport::internet::carrier::ClientTransport::new(
-                self.server.clone(),
-                None,
-                None,
-            )
-            .with_security_arc(self.tls.clone(), self.sni.clone())
-            .with_proxy_arc(self.dialer_proxy.clone())
-            .with_upgrade(self.upgrade.clone());
-            if let Some(carrier) = &self.carrier {
-                transport = transport.with_carrier(carrier.clone());
-            }
-            if let Some(finalmask) = &self.finalmask {
-                transport = transport.with_finalmask(finalmask.clone());
-            }
-            transport = transport.with_quic_params(self.quic_params.clone());
-            let mut stream = transport.open(&self.tag, session).await?;
-            let req = self.connect_request(session)?;
-            stream.write_all(&req).await?;
-            stream.flush().await?;
-            let mut reader = BufReader::with_capacity(4096, stream);
-            read_connect_response(&mut reader).await?;
-            reader.get_mut().write_all(first).await?;
-            return if reader.buffer().is_empty() {
-                Ok(reader.into_inner())
-            } else {
-                Ok(Box::pin(reader))
-            };
-        }
-        if self.carrier.is_none()
+        // The shared carrier owns the dial (finalmask/proxy ->
+        // TLS -> upgrade, or a SlowDNS/XDrive carrier, Go
+        // internet.Dial) and the CONNECT runs HTTP/1.1 inside
+        // it; the h2 CONNECT cache/ALPN branch is only for the
+        // raw-TCP shape (no upgrade, no carrier).
+        if !self.has_upgrade()
+            && !self.transport.has_carrier()
             && let Some(tunnel) = self.connect_h2_if_cached(session, first).await?
         {
             return Ok(tunnel);
         }
-        let mut stream: BoxStream = match &self.carrier {
-            Some(carrier) => carrier.open_stream().await?,
-            None => match &self.finalmask {
-                Some(finalmask) if finalmask.has_tcp() => {
-                    finalmask
-                        .dial_tcp(&self.server, session.source, || {
-                            self.dialer_proxy.dial(&self.tag, session, &self.server)
-                        })
-                        .await?
-                }
-                _ => {
-                    self.dialer_proxy
-                        .dial(&self.tag, session, &self.server)
-                        .await?
-                }
-            },
-        };
-        if let Some(tls) = &self.tls {
-            let default_sni = self.server.address.to_string();
-            let sni = self.sni.as_deref().unwrap_or(&default_sni);
-            let (tls_stream, alpn) = tls.connect_with_alpn(sni, stream).await?;
-            stream = tls_stream;
+        let (stream, alpn) = self.transport.open_with_alpn(&self.tag, session).await?;
+        if !self.has_upgrade() {
             match alpn.as_deref() {
                 Some(b"h2") => return self.connect_h2(stream, session, first).await,
                 None | Some(b"http/1.1") => {}
@@ -626,6 +564,7 @@ impl HttpClient {
                 }
             }
         }
+        let mut stream = stream;
         let req = self.connect_request(session)?;
         stream.write_all(&req).await?;
         stream.flush().await?;

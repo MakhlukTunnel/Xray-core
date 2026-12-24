@@ -51,6 +51,14 @@ impl RoutingContext for SessionRouteContext {
             self.session.destination.port
         }
     }
+    fn get_original_target(&self) -> Option<(IpAddr, u16)> {
+        let dst = self
+            .session
+            .original_destination
+            .as_ref()
+            .unwrap_or(&self.session.destination);
+        dst.address.to_ip().map(|ip| (ip, dst.port))
+    }
     fn get_local_ips(&self) -> Vec<IpAddr> {
         self.session.local.map(|s| vec![s.ip()]).unwrap_or_default()
     }

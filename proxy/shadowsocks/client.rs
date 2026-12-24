@@ -46,6 +46,13 @@ impl Client {
         self.transport = self.transport.with_carrier(carrier);
         self
     }
+    pub fn with_httpcustom(
+        mut self,
+        settings: crate::transport::internet::httpcustom::Settings,
+    ) -> crate::common::errors::Result<Self> {
+        self.transport = self.transport.with_httpcustom(settings)?;
+        Ok(self)
+    }
     pub fn with_finalmask(
         mut self,
         finalmask: std::sync::Arc<crate::transport::internet::finalmask::FinalMask>,
@@ -92,7 +99,17 @@ impl Client {
         password: impl Into<String>,
     ) -> Result<Self> {
         let client = Self::new(tag, server_addr, method, password);
-        client.account()?;
+        if let Some(method) = crate::proxy::shadowsocks_2022::Method::parse(&client.method) {
+            let psk_list =
+                crate::proxy::shadowsocks_2022::parse_psk_list(&client.password, method.key_len())?;
+            if method.is_chacha() && psk_list.len() > 1 {
+                return Err(Error::Config(
+                    "multi-key is not supported for chacha20-poly1305".into(),
+                ));
+            }
+        } else {
+            client.account()?;
+        }
         Ok(client)
     }
     pub fn from_protobuf(
@@ -195,7 +212,6 @@ impl OutboundHandler for Client {
             let conn = self.connect_packet(session).await?;
             return Ok(crate::common::net::packet_conn_stream(conn));
         }
-        let account = self.account()?;
         // Go shadowsocks client dials under retry.ExponentialBackoff(5, 100).
         let transport = crate::common::retry::exponential_backoff(5, 100)
             .on_async(|| self.transport.open(&self.tag, session))
@@ -208,6 +224,18 @@ impl OutboundHandler for Client {
             session.destination.go_string(),
             self.server_addr.net_addr()
         ));
+        if let Some(method) = crate::proxy::shadowsocks_2022::Method::parse(&self.method) {
+            let psk_list =
+                crate::proxy::shadowsocks_2022::parse_psk_list(&self.password, method.key_len())?;
+            return crate::proxy::shadowsocks_2022::client_stream(
+                transport,
+                method,
+                psk_list,
+                session.destination.clone(),
+            )
+            .await;
+        }
+        let account = self.account()?;
         let mut stream = AeadStream::new(transport, account)?;
         write_target_address(&mut stream, &session.destination).await?;
         stream.flush().await?;
@@ -222,7 +250,6 @@ impl OutboundHandler for Client {
                 "Shadowsocks packet connector requires UDP".into(),
             ));
         }
-        let account = self.account()?;
         let mut endpoint = self.server_addr.clone();
         endpoint.network = Network::Udp;
         // Go shadowsocks client dials the UDP destination under the
@@ -248,6 +275,18 @@ impl OutboundHandler for Client {
             session.destination.go_string(),
             self.server_addr.net_addr()
         ));
+        if let Some(method) = crate::proxy::shadowsocks_2022::Method::parse(&self.method) {
+            let psk_list =
+                crate::proxy::shadowsocks_2022::parse_psk_list(&self.password, method.key_len())?;
+            return Ok(std::sync::Arc::new(PacketClient2022 {
+                carrier,
+                session: std::sync::Mutex::new(
+                    crate::proxy::shadowsocks_2022::ClientUdpSession::new(method, psk_list)?,
+                ),
+                destination: session.destination.clone(),
+            }));
+        }
+        let account = self.account()?;
         Ok(std::sync::Arc::new(PacketClient {
             carrier,
             account,
@@ -277,6 +316,37 @@ impl crate::common::net::PacketConn for PacketClient {
         let packet = self.carrier.recv().await?;
         let (source, payload) = super::protocol::parse_udp_packet(&self.account, &packet)?;
         Ok((payload, source))
+    }
+    fn close(&self) {
+        self.carrier.close();
+    }
+}
+
+struct PacketClient2022 {
+    carrier: crate::common::net::BoxPacketConn,
+    session: std::sync::Mutex<crate::proxy::shadowsocks_2022::ClientUdpSession>,
+    destination: Destination,
+}
+#[async_trait]
+impl crate::common::net::PacketConn for PacketClient2022 {
+    async fn send(&self, payload: &[u8]) -> Result<()> {
+        self.send_to(payload, &self.destination).await
+    }
+    async fn send_to(&self, payload: &[u8], destination: &Destination) -> Result<()> {
+        let packet = self.session.lock().unwrap().encode(destination, payload)?;
+        self.carrier.send(&packet).await
+    }
+    async fn recv(&self) -> Result<Vec<u8>> {
+        Ok(self.recv_from().await?.0)
+    }
+    async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
+        loop {
+            let packet = self.carrier.recv().await?;
+            // Go UDPReader skips undecodable packets.
+            if let Ok(decoded) = self.session.lock().unwrap().decode(&packet) {
+                return Ok((decoded.payload, decoded.destination));
+            }
+        }
     }
     fn close(&self) {
         self.carrier.close();

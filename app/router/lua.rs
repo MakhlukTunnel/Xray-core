@@ -26,6 +26,7 @@ pub(super) struct RouteSnapshot {
     pub source_port: u16,
     pub target_ips: Vec<IpAddr>,
     pub target_port: u16,
+    pub original_target: Option<(IpAddr, u16)>,
     pub local_ips: Vec<IpAddr>,
     pub local_port: u16,
     pub target_domain: String,
@@ -45,6 +46,7 @@ impl RouteSnapshot {
             source_port: ctx.get_source_port(),
             target_ips: ctx.get_target_ips(),
             target_port: ctx.get_target_port(),
+            original_target: ctx.get_original_target(),
             local_ips: ctx.get_local_ips(),
             local_port: ctx.get_local_port(),
             target_domain: ctx.get_target_domain().unwrap_or_default().to_owned(),
@@ -220,8 +222,9 @@ pub(super) fn find_process(
             return Err(Error::Message("process lookup requires TCP or UDP".into()));
         }
     };
-    let (target_ip, target_port) = match snapshot.target_ips.first() {
-        Some(ip) => (ip.to_string(), snapshot.target_port),
+    // Go #7623: process lookup uses the original target, not resolved IPs.
+    let (target_ip, target_port) = match snapshot.original_target {
+        Some((ip, port)) => (ip.to_string(), port),
         None => (String::new(), 0),
     };
     finder(

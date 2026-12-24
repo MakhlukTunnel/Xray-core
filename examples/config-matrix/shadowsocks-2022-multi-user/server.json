@@ -1,0 +1,37 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "ss-in",
+      "listen": "0.0.0.0",
+      "port": 8388,
+      "protocol": "shadowsocks",
+      "settings": {
+        "method": "2022-blake3-aes-128-gcm",
+        "password": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "network": "tcp,udp",
+        "clients": [
+          {
+            "password": "AAAAAAAAAAAAAAAAAAAAAA==",
+            "email": "user@example.com"
+          }
+        ]
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -9,8 +9,7 @@ use crate::app::dns::nameserver_quic::QuicNameServer;
 use crate::app::dns::nameserver_tcp::TcpNameServer;
 use crate::app::dns::nameserver_udp::UdpNameServer;
 use crate::common::errors::{
-    Error, MultiError, Result, error_is, log_debug, log_error, log_info, log_info_inner,
-    log_warning,
+    Error, Result, error_is, log_debug, log_error, log_info, log_info_inner, log_warning,
 };
 use crate::common::geodata::{
     domain_registry::{DOMAIN_REG, DynamicDomainMatcher},
@@ -1020,35 +1019,32 @@ fn log_sort_decision(domain: &str, domain_rules: &[String], client_names: &[Stri
     }
 }
 
-pub(super) fn merge_query_errors(domain: &str, errors: Vec<Error>) -> Error {
+pub(super) fn merge_query_errors(_domain: &str, errors: Vec<Error>) -> Error {
+    // Go mergeQueryErrors (#7639): record-not-found is ignored, a single
+    // consistent empty/RCode error survives, anything else is SERVFAIL.
     if errors.is_empty() {
         return Error::DnsEmptyResponse;
     }
-    let mut first = None;
-    for error in &errors {
-        if error_is(error, &Error::DnsRecordNotFound) {
+    let mut result: Option<Error> = None;
+    for error in errors {
+        if error_is(&error, &Error::DnsRecordNotFound) {
             continue;
         }
-        if let Some(prior) = first {
-            if !error_is(error, prior) {
-                let mut combined = MultiError::new();
-                for error in errors {
-                    combined.add(error);
-                }
-                return Error::Multi(combined)
-                    .context(format!("app/dns: returning nil for domain {domain}"));
+        if !error_is(&error, &Error::DnsEmptyResponse) {
+            match &error {
+                Error::DnsRCode(code) if *code != 0 => {}
+                _ => return Error::DnsRCode(2),
+            }
+        }
+        if let Some(prior) = &result {
+            if !error_is(&error, prior) {
+                return Error::DnsRCode(2);
             }
         } else {
-            first = Some(error);
+            result = Some(error);
         }
     }
-    if first.is_some_and(|error| error_is(error, &Error::DnsEmptyResponse)) {
-        return Error::DnsEmptyResponse;
-    }
-    first
-        .cloned()
-        .unwrap_or(Error::DnsRecordNotFound)
-        .context(format!("app/dns: returning nil for domain {domain}"))
+    result.unwrap_or(Error::DnsRCode(2))
 }
 
 #[cfg(test)]

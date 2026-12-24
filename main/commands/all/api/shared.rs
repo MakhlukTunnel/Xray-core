@@ -80,11 +80,20 @@ async fn fetch(target: &str) -> Result<Vec<u8>, String> {
             .await
             .map_err(|_| format!("failed to dial to {target}"))?;
         let stream: crate::common::net::BoxStream = if url.scheme() == "https" {
-            crate::transport::internet::TlsClient::new(host, false, vec![b"http/1.1".to_vec()])
-                .map_err(|error| error.to_string())?
-                .connect(host, Box::pin(tcp))
-                .await
-                .map_err(|_| format!("failed to dial to {target}"))?
+            // Native hello, not the Chrome fingerprint: its ALPN
+            // extension offers h2+http/1.1, an h2 server selects
+            // h2, and rustls aborts (UnexpectedMessage) because
+            // the config asked http/1.1 only.
+            crate::transport::internet::TlsClient::new_with_fingerprint(
+                host,
+                false,
+                vec![b"http/1.1".to_vec()],
+                "unsafe",
+            )
+            .map_err(|error| error.to_string())?
+            .connect(host, Box::pin(tcp))
+            .await
+            .map_err(|_| format!("failed to dial to {target}"))?
         } else {
             Box::pin(tcp)
         };

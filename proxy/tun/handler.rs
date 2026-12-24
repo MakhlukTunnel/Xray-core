@@ -56,6 +56,10 @@ impl TunInboundHandler {
     pub fn runner(&self) -> &Arc<TunRunner> {
         &self.runner
     }
+    /// Go `Handler.SetFlowAdmission` (#7528).
+    pub fn set_flow_admission(&self, admission: Option<super::runner::FlowAdmission>) {
+        self.runner.set_flow_admission(admission);
+    }
 }
 
 #[async_trait::async_trait]

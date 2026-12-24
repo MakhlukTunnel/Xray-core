@@ -106,7 +106,9 @@ impl ActivityTimer {
         state.armed = true;
         state.generation = state.generation.wrapping_add(1);
         let generation = state.generation;
-        // SetTimeout restarts the checker but preserves the activity token.
+        // Go #7519: drop stale activity so the new timeout is not
+        // extended by an update from before it was set.
+        state.updated = false;
         let mut next_check = Instant::now() + timeout;
         let shared = self.state.clone();
         let task = tokio::spawn(async move {

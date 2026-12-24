@@ -528,6 +528,14 @@ async fn remove_users(options: &Options, stream: bool) -> Result<String, Failure
     Ok(output.finish())
 }
 
+fn decode_settings<T: serde::de::DeserializeOwned>(
+    settings: serde_json::Value,
+    tag: &str,
+) -> Result<T, Failure> {
+    serde_json::from_value(settings)
+        .map_err(|error| Failure::fatal(format!("failed to decode {tag}: {error}")))
+}
+
 /// Add users extracted from JSON inbound definitions, matching Xray's `adu`
 /// command. Only protocols with an existing xray-rs UserManager and canonical
 /// protobuf account builder are accepted; unsupported protocols are reported
@@ -557,42 +565,28 @@ async fn add_users(options: &Options, stream: bool) -> Result<String, Failure> {
             }
             output.write(&format!("processing inbound: {tag}\n"))?;
             let settings = inbound.settings.unwrap_or_else(|| serde_json::json!({}));
-            let users = match inbound.protocol.to_ascii_lowercase().as_str() {
-                "trojan" => {
-                    let settings: crate::infra::conf::trojan::TrojanServerConfig =
-                        serde_json::from_value(settings).map_err(|error| {
-                            Failure::fatal(format!("failed to decode {tag}: {error}"))
-                        })?;
-                    match settings.build() {
-                        Ok(settings) => settings.users,
-                        Err(error) => {
-                            output.write(&format!("failed to build config: {error}\n"))?;
-                            continue;
-                        }
-                    }
-                }
-                "shadowsocks" => {
-                    let settings: crate::infra::conf::shadowsocks::ShadowsocksServerConfig =
-                        serde_json::from_value(settings).map_err(|error| {
-                            Failure::fatal(format!("failed to decode {tag}: {error}"))
-                        })?;
-                    match settings.build() {
-                        Ok(settings) => settings.users,
-                        Err(error) => {
-                            output.write(&format!("failed to build config: {error}\n"))?;
-                            continue;
-                        }
-                    }
-                }
-                "vless" => match super::config_build::vless_users(&settings) {
-                    Ok(users) => users,
-                    Err(error) => {
-                        output.write(&format!("failed to build config: {error}\n"))?;
-                        continue;
-                    }
-                },
+            let built = match inbound.protocol.to_ascii_lowercase().as_str() {
+                "trojan" => decode_settings::<crate::infra::conf::trojan::TrojanServerConfig>(
+                    settings, &tag,
+                )?
+                .build()
+                .map(|settings| settings.users),
+                "shadowsocks" => decode_settings::<
+                    crate::infra::conf::shadowsocks::ShadowsocksServerConfig,
+                >(settings, &tag)?
+                .build()
+                .map(|settings| settings.users),
+                "ssh" => super::config_build::ssh_users(&settings),
+                "vless" => super::config_build::vless_users(&settings),
                 _ => {
                     output.write("unsupported inbound type\n")?;
+                    continue;
+                }
+            };
+            let users = match built {
+                Ok(users) => users,
+                Err(error) => {
+                    output.write(&format!("failed to build config: {error}\n"))?;
                     continue;
                 }
             };

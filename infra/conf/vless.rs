@@ -345,12 +345,70 @@ pub type VlessInboundConfig = VlessServerConfig;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VlessMultiplexConfig {
-    #[serde(default)]
+    // Go v26.12.22 renamed (xudp)Concurrency to (xudp)MaxInnerConns and
+    // added (xudp)MaxReuseTimes (default 1024). Old names stay as aliases
+    // so existing configs keep working; the new name wins when both set.
+    #[serde(default, rename = "maxInnerConns")]
     pub concurrency: i32,
-    #[serde(default, rename = "xudpConcurrency")]
+    // Legacy name in its own field: a serde alias would make a config
+    // carrying both names a duplicate-field error instead of letting
+    // the new name win in normalize().
+    #[serde(default, rename = "concurrency", skip_serializing)]
+    pub concurrency_legacy: i32,
+    #[serde(default, rename = "xudpMaxInnerConns")]
     pub xudp_concurrency: i32,
+    #[serde(default, rename = "xudpConcurrency", skip_serializing)]
+    pub xudp_concurrency_legacy: i32,
     #[serde(default, rename = "xudpProxyUDP443")]
     pub xudp_proxy_udp443: String,
+    #[serde(default, rename = "maxReuseTimes")]
+    pub max_reuse_times: i32,
+    #[serde(default, rename = "xudpMaxReuseTimes")]
+    pub xudp_max_reuse_times: i32,
+}
+
+impl VlessMultiplexConfig {
+    /// Go `Multiplex.NormalizeConfig`: validate, default reuse to 1024.
+    /// Returns (maxInnerConns, xudpMaxInnerConns, maxReuseTimes,
+    /// xudpMaxReuseTimes, xudpProxyUDP443).
+    pub fn normalize(&self) -> crate::common::errors::Result<(usize, usize, usize, usize, String)> {
+        use crate::common::errors::Error;
+        let concurrency = if self.concurrency != 0 {
+            self.concurrency
+        } else {
+            self.concurrency_legacy
+        };
+        let xudp_concurrency = if self.xudp_concurrency != 0 {
+            self.xudp_concurrency
+        } else {
+            self.xudp_concurrency_legacy
+        };
+        if concurrency < 0
+            || xudp_concurrency < 0
+            || self.max_reuse_times < 0
+            || self.xudp_max_reuse_times < 0
+        {
+            return Err(Error::Config(
+                "multiplex \"maxInnerConns\", \"xudpMaxInnerConns\", \"maxReuseTimes\" and \"xudpMaxReuseTimes\" must be non-negative".into(),
+            ));
+        }
+        match self.xudp_proxy_udp443.as_str() {
+            "" | "reject" | "allow" | "skip" => {}
+            policy => {
+                return Err(Error::Config(format!(
+                    "unknown \"xudpProxyUDP443\": {policy}"
+                )));
+            }
+        }
+        let reuse = |v: i32| if v == 0 { 1024 } else { v as usize };
+        Ok((
+            concurrency as usize,
+            xudp_concurrency as usize,
+            reuse(self.max_reuse_times),
+            reuse(self.xudp_max_reuse_times),
+            self.xudp_proxy_udp443.clone(),
+        ))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

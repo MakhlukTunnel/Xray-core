@@ -1,7 +1,7 @@
 use crate::common::errors::Result;
 use crate::proxy::proxy::{
     COMMAND_PADDING_CONTINUE, COMMAND_PADDING_DIRECT, COMMAND_PADDING_END, TrafficState,
-    is_complete_record, xtls_filter_tls, xtls_padding, xtls_unpadding,
+    tls_record_end, xtls_filter_tls, xtls_padding, xtls_unpadding,
 };
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,6 +84,8 @@ pub struct VisionStream<S> {
     raw_read_buf: Vec<u8>,
     read_buf: Vec<u8>,
     write_buf: Vec<u8>,
+    record_remaining: i32,
+    record_type: u8,
 }
 
 impl<S> VisionStream<S> {
@@ -98,6 +100,8 @@ impl<S> VisionStream<S> {
             raw_read_buf: Vec::new(),
             read_buf: Vec::with_capacity(4096),
             write_buf: Vec::with_capacity(4096),
+            record_remaining: 0,
+            record_type: 0,
         }
     }
     pub fn into_inner(self) -> S {
@@ -241,15 +245,24 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
             return Pin::new(&mut this.inner).poll_write(cx, buf);
         }
         const MAX_VISION_CHUNK: usize = 2048 - 21;
-        let chunk = &buf[..buf.len().min(MAX_VISION_CHUNK)];
+        let mut chunk_len = buf.len().min(MAX_VISION_CHUNK);
+        // Go #7452: records can span writes; end padding on the last
+        // record boundary in this write, rest goes direct next write.
+        let (end, remaining, last_type) = tls_record_end(
+            &buf[..chunk_len],
+            this.record_remaining.max(0),
+            this.record_type,
+        );
+        this.record_remaining = remaining;
+        this.record_type = last_type;
+        if end > 0 && (end as usize) < chunk_len {
+            chunk_len = end as usize;
+        }
+        let chunk = &buf[..chunk_len];
         let (padded_frame, switch_direct) = {
             let mut state = this.context.traffic_state.lock().unwrap();
             xtls_filter_tls(chunk, &mut state);
-            let is_complete_app_data = chunk.len() >= 3
-                && chunk[0] == 0x17
-                && chunk[1] == 0x03
-                && chunk[2] == 0x03
-                && is_complete_record(chunk);
+            let is_complete_app_data = end > 0;
             let cmd = if (state.is_tls && is_complete_app_data)
                 || (!state.is_tls12_or_above && state.number_of_packet_to_filter <= 1)
             {

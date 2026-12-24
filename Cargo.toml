@@ -16,10 +16,10 @@ resolver = "2"
 
 [package]
 name = "Xray-core"
-version = "26.11.9"
+version = "26.12.22"
 edition = "2024"
 authors = ["MakhlukTunnel"]
-description = "Xray-core 26.11.9 ported 1:1 to Rust: no GC, REALITY/Vision/ECH/uTLS fingerprints, plus SSH/SlowDNS/HTTP-custom extensions"
+description = "Xray-core 26.12.22 ported 1:1 to Rust: no GC, REALITY/Vision/ECH/uTLS fingerprints, plus SSH/SlowDNS/HTTP-custom extensions"
 repository = "https://github.com/MakhlukTunnel/Xray-core"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
@@ -84,6 +84,9 @@ quinn-proto = { version = "=0.11.19", default-features = false }
 rand = { version = "=0.10.4", default-features = false, features = ["std", "std_rng", "sys_rng", "thread_rng"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 regex = { version = "1.10", default-features = false, features = ["std", "perf", "unicode"] }
+# XMC finalmask RSA-1024 login (password-derived key, PKCS#1 v1.5);
+# already in the tree via russh.
+rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }
 regex-syntax = "0.8"
 russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
 # russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
@@ -189,7 +192,3 @@ zombie_processes = "allow"
 
 [dev-dependencies]
 tokio = { version = "1.40", default-features = false, features = ["test-util"] }
-# connectip cert_test helper: Go generates RSA-2048 CA/leaf keys; ring
-# cannot generate RSA keys, so the test helper uses the rsa crate (already
-# in the tree via russh); the main rand 0.10 matches its rand_core.
-rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }

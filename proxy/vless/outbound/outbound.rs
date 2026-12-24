@@ -7,9 +7,9 @@ use crate::features::outbound::OutboundHandler;
 use crate::proxy::vless::encoding::{Addons, RequestHeader};
 use crate::proxy::vless::flow::{FLOW_VISION, VisionStream};
 use crate::proxy::vless::multiplex::client_pool::ClientPool;
+use crate::transport::internet::TlsClient;
 use crate::transport::internet::reality::RealityClient;
-use crate::transport::internet::websocket::{DelayDialConn, parse_ws_early_data};
-use crate::transport::internet::{TcpDialer, TlsClient, WebSocketStream};
+use crate::transport::internet::websocket::DelayDialConn;
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::pin::Pin;
@@ -48,34 +48,16 @@ impl Drop for PrePool {
     }
 }
 
+/// VLESS dial state: the shared `ClientTransport` carrier
+/// (TCP/TLS/REALITY/fragment, ws/httpupgrade/grpc/kcp/xhttp/
+/// tcp-header/httpcustom upgrade, SlowDNS/XDrive carrier,
+/// finalmask, dialerProxy) plus the VLESS-only ML-KEM
+/// encryption handshake above it.
 #[derive(Clone)]
 struct DialParams {
-    server_addr: Destination,
-    tls_client: Option<Arc<TlsClient>>,
-    tls_sni: Option<String>,
-    reality_client: Option<Arc<RealityClient>>,
-    ws_path: Option<String>,
-    ws_host: Option<String>,
-    ws_headers: HashMap<String, String>,
-    ws_heartbeat: u32,
-    ws_raw_request: Option<crate::transport::internet::httpupgrade::raw_request::RawRequest>,
-    ws_ed: usize,
-    httpupgrade_path: Option<String>,
-    httpupgrade_host: Option<String>,
-    httpupgrade_headers: HashMap<String, String>,
-    httpupgrade_raw_request:
-        Option<crate::transport::internet::httpupgrade::raw_request::RawRequest>,
-    splithttp_cfg: Option<crate::transport::internet::SplitHttpConfig>,
-    splithttp_manager:
-        Arc<OnceLock<crate::transport::internet::splithttp::download::ClientRuntime>>,
-    grpc_cfg: Option<crate::transport::internet::grpc::GrpcConfig>,
-    kcp_cfg: Option<crate::transport::internet::kcp::KcpConfig>,
-    fragment_cfg: Option<crate::transport::internet::finalmask::fragment::Config>,
-    finalmask: Option<Arc<crate::transport::internet::finalmask::FinalMask>>,
-    quic_params: Option<crate::transport::internet::config_pb::QuicParams>,
-    carrier: Option<Arc<dyn crate::transport::internet::ByteStreamCarrier>>,
+    owner: String,
+    transport: crate::transport::internet::carrier::ClientTransport,
     encryption: Option<Arc<crate::proxy::vless::encryption::ClientInstance>>,
-    tcp_header: Option<crate::transport::internet::headers::http::Config>,
 }
 
 impl DialParams {
@@ -89,6 +71,33 @@ impl DialParams {
                 .map_err(|e| Error::Protocol(format!("ML-KEM-768 handshake failed: {e}"))),
             None => Ok(stream),
         }
+    }
+
+    fn ws_early_data(&self) -> usize {
+        match self.transport.upgrade() {
+            crate::transport::internet::carrier::ClientUpgrade::WebSocket {
+                early_data, ..
+            } => *early_data,
+            _ => 0,
+        }
+    }
+
+    async fn dial_and_handshake(&self, session: &SessionContext) -> Result<BoxStream> {
+        self.dial_and_handshake_with_ed(session, None).await
+    }
+
+    async fn dial_and_handshake_with_ed(
+        &self,
+        session: &SessionContext,
+        early_data: Option<&[u8]>,
+    ) -> Result<BoxStream> {
+        tokio::time::timeout(
+            Duration::from_secs(15),
+            self.transport
+                .open_with_early_data(&self.owner, session, early_data),
+        )
+        .await
+        .map_err(|_| Error::Protocol("VLESS outbound dial/handshake timed out (15s)".into()))?
     }
 }
 
@@ -107,190 +116,6 @@ where
         .map_err(|err| err.context("proxy/vless/outbound: failed to find an available destination"))
 }
 
-impl DialParams {
-    async fn dial_and_handshake(&self) -> Result<BoxStream> {
-        self.dial_and_handshake_with_ed(None).await
-    }
-    async fn dial_and_handshake_with_ed(&self, early_data: Option<&[u8]>) -> Result<BoxStream> {
-        tokio::time::timeout(
-            Duration::from_secs(15),
-            self.dial_and_handshake_inner(early_data, None),
-        )
-        .await
-        .map_err(|_| Error::Protocol("VLESS outbound dial/handshake timed out (15s)".into()))?
-    }
-    async fn dial_and_handshake_inner(
-        &self,
-        early_data: Option<&[u8]>,
-        transport: Option<BoxStream>,
-    ) -> Result<BoxStream> {
-        if let Some(carrier) = &self.carrier {
-            return carrier.open_stream().await;
-        }
-        if let Some(ref xhttp_cfg) = self.splithttp_cfg {
-            if self.splithttp_manager.get().is_none() {
-                let runtime = crate::transport::internet::splithttp::download::ClientRuntime::new(
-                    xhttp_cfg.clone(),
-                    self.server_addr.clone(),
-                    self.tls_client.clone(),
-                    self.tls_sni.clone(),
-                    self.finalmask.clone(),
-                    self.quic_params.clone(),
-                )?;
-                let _ = self.splithttp_manager.set(runtime);
-            }
-            return self.splithttp_manager.get().unwrap().dial().await;
-        }
-        if let Some(kcp_cfg) = &self.kcp_cfg {
-            // Go kcp DialKCP: FinalMask.DialUDP below KCP, TLS above.
-            let remote = self.server_addr.to_socket_addr().ok_or_else(|| {
-                Error::Other(format!("cannot resolve destination: {}", self.server_addr))
-            })?;
-            let conn: crate::transport::internet::finalmask::BoxMaskPacketConn =
-                match &self.finalmask {
-                    Some(finalmask) if finalmask.has_udp() => {
-                        finalmask
-                            .dial_udp(
-                                remote,
-                                crate::transport::internet::finalmask::system_dial_udp(),
-                            )
-                            .await?
-                    }
-                    _ => {
-                        let bind: std::net::SocketAddr = if remote.is_ipv4() {
-                            ([0, 0, 0, 0], 0).into()
-                        } else {
-                            (std::net::Ipv6Addr::UNSPECIFIED, 0).into()
-                        };
-                        Arc::new(tokio::net::UdpSocket::bind(bind).await?)
-                    }
-                };
-            let stream = crate::transport::internet::kcp::client_stream(conn, remote, kcp_cfg);
-            let sni = self
-                .tls_sni
-                .as_deref()
-                .unwrap_or(match &self.server_addr.address {
-                    crate::common::net::Address::Domain(d) => d.as_str(),
-                    _ => "localhost",
-                });
-            return match &self.tls_client {
-                Some(tls) => tls.connect(sni, stream).await,
-                None => Ok(stream),
-            };
-        }
-        let tcp_stream = match &self.finalmask {
-            Some(finalmask) if finalmask.has_tcp() => {
-                finalmask
-                    .dial_tcp(&self.server_addr, None, || async {
-                        match transport {
-                            Some(stream) => Ok(stream),
-                            None => TcpDialer::dial(&self.server_addr).await,
-                        }
-                    })
-                    .await?
-            }
-            _ => match transport {
-                Some(stream) => stream,
-                None => TcpDialer::dial(&self.server_addr).await?,
-            },
-        };
-        let tcp_stream: BoxStream = match &self.fragment_cfg {
-            Some(f_cfg) => Box::pin(
-                crate::transport::internet::finalmask::fragment::FragmentConn::new_client(
-                    f_cfg.clone(),
-                    tcp_stream,
-                ),
-            ),
-            None => tcp_stream,
-        };
-        let sni = self
-            .tls_sni
-            .as_deref()
-            .unwrap_or(match &self.server_addr.address {
-                crate::common::net::Address::Domain(d) => d.as_str(),
-                _ => "localhost",
-            });
-        let stream = if let Some(tls) = &self.tls_client {
-            let target_sni = match &self.reality_client {
-                Some(r) => r.server_name.as_str(),
-                None => sni,
-            };
-            tls.connect(target_sni, tcp_stream).await?
-        } else {
-            tcp_stream
-        };
-        let stream = if let Some(grpc_cfg) = &self.grpc_cfg {
-            let authority = if !grpc_cfg.authority.is_empty() {
-                grpc_cfg.authority.clone()
-            } else {
-                sni.to_string()
-            };
-            crate::transport::internet::grpc::client_stream(stream, grpc_cfg, &authority).await?
-        } else if let Some(ref hu_path) = self.httpupgrade_path {
-            let host_hdr = self.httpupgrade_host.as_deref().unwrap_or(sni);
-            match &self.httpupgrade_raw_request {
-                Some(raw) => crate::transport::internet::httpupgrade::HttpUpgradeStream::client_handshake_with_raw_request(
-                    host_hdr,
-                    hu_path,
-                    stream,
-                    &self.httpupgrade_headers,
-                    raw,
-                )
-                .await?,
-                None => crate::transport::internet::httpupgrade::HttpUpgradeStream::client_handshake(
-                    host_hdr,
-                    hu_path,
-                    stream,
-                    &self.httpupgrade_headers,
-                )
-                .await?,
-            }
-        } else if let Some(path) = &self.ws_path {
-            let dest_host = match &self.server_addr.address {
-                crate::common::net::Address::Domain(d) => d.clone(),
-                crate::common::net::Address::Ipv4(ip) => ip.to_string(),
-                crate::common::net::Address::Ipv6(ip) => format!("[{}]", ip),
-            };
-            let host_hdr = self.ws_host.as_deref().unwrap_or(sni);
-            let scheme = if self.tls_client.is_some() || self.reality_client.is_some() {
-                "wss"
-            } else {
-                "ws"
-            };
-            let ws_url = format!("{}://{}{}", scheme, dest_host, path);
-            if let Some(raw) = &self.ws_raw_request {
-                crate::transport::internet::websocket::raw_request::client_handshake(
-                    &ws_url,
-                    Some(host_hdr),
-                    Some(&self.ws_headers),
-                    stream,
-                    self.ws_heartbeat,
-                    early_data,
-                    raw,
-                )
-                .await?
-            } else {
-                WebSocketStream::client_handshake_with_headers(
-                    &ws_url,
-                    Some(host_hdr),
-                    (!self.ws_headers.is_empty()).then_some(&self.ws_headers),
-                    stream,
-                    self.ws_heartbeat,
-                    early_data,
-                )
-                .await?
-            }
-        } else if let Some(header) = &self.tcp_header {
-            // Go tcp dialer: header authenticator inside TLS.
-            crate::transport::internet::headers::http::new_authenticator(header.clone())
-                .client_stream(stream)
-        } else {
-            stream
-        };
-        Ok(stream)
-    }
-}
-
 /// Go `vless.Reverse` on an outbound account: intranet tag plus optional
 /// sniffing for traffic arriving through the reverse carrier.
 #[derive(Clone)]
@@ -304,13 +129,14 @@ pub struct Client {
     reverse: Option<ReverseConfig>,
     intranet: std::sync::Mutex<Option<crate::proxy::vless::reverse::IntranetHandle>>,
     level: u32,
-    dialer_proxy: Arc<crate::transport::internet::dialer_proxy::DialerProxy>,
     user_id: Uuid,
     flow: Option<String>,
     dial_params: DialParams,
     multiplex_concurrency: usize,
+    multiplex_max_reuse_times: usize,
     multiplex_pool: OnceLock<Arc<ClientPool>>,
     multiplex_xudp_concurrency: usize,
+    multiplex_xudp_max_reuse_times: usize,
     multiplex_xudp_udp443: String,
     multiplex_xudp_pool: OnceLock<Arc<ClientPool>>,
     testpre: u32,
@@ -333,9 +159,7 @@ impl Client {
     }
 
     pub fn with_dialer_proxy(mut self, tag: impl Into<String>) -> Self {
-        self.dialer_proxy = Arc::new(crate::transport::internet::dialer_proxy::DialerProxy::new(
-            tag,
-        ));
+        self.dial_params.transport = self.dial_params.transport.with_proxy(tag);
         self
     }
 
@@ -348,47 +172,43 @@ impl Client {
         ws_path: Option<String>,
         ws_host: Option<String>,
     ) -> Self {
-        let (ws_path, ws_ed) = ws_path.map_or((None, 0), |p| {
-            let (c, ed) = parse_ws_early_data(&p);
-            (Some(c), ed)
-        });
+        let tag = tag.into();
+        let mut transport = crate::transport::internet::carrier::ClientTransport::new(
+            server_addr,
+            tls_client,
+            tls_sni,
+        );
+        if let Some(path) = ws_path {
+            // Preserve the historical host fallback (SNI/domain/
+            // localhost) instead of the carrier's address fallback.
+            let host = ws_host.or_else(|| Some(transport.effective_sni().to_string()));
+            transport = transport.with_upgrade(
+                crate::transport::internet::carrier::ClientUpgrade::websocket(
+                    &path,
+                    host,
+                    HashMap::new(),
+                    0,
+                    None,
+                ),
+            );
+        }
         Self {
-            tag: tag.into(),
+            dial_params: DialParams {
+                owner: tag.clone(),
+                transport,
+                encryption: None,
+            },
+            tag,
             reverse: None,
             intranet: std::sync::Mutex::new(None),
             level: 0,
-            dialer_proxy: Default::default(),
             user_id,
             flow: None,
-            dial_params: DialParams {
-                server_addr,
-                tls_client: tls_client.map(Arc::new),
-                tls_sni,
-                reality_client: None,
-                ws_path,
-                ws_host,
-                ws_headers: HashMap::new(),
-                ws_heartbeat: 0,
-                ws_raw_request: None,
-                ws_ed,
-                httpupgrade_path: None,
-                httpupgrade_host: None,
-                httpupgrade_headers: HashMap::new(),
-                httpupgrade_raw_request: None,
-                splithttp_cfg: None,
-                splithttp_manager: Default::default(),
-                grpc_cfg: None,
-                kcp_cfg: None,
-                fragment_cfg: None,
-                finalmask: None,
-                quic_params: None,
-                carrier: None,
-                encryption: None,
-                tcp_header: None,
-            },
             multiplex_concurrency: 0,
+            multiplex_max_reuse_times: 1024,
             multiplex_pool: OnceLock::new(),
             multiplex_xudp_concurrency: 0,
+            multiplex_xudp_max_reuse_times: 1024,
             multiplex_xudp_udp443: String::new(),
             multiplex_xudp_pool: OnceLock::new(),
             testpre: 0,
@@ -397,33 +217,57 @@ impl Client {
         }
     }
     pub fn has_ws_early_data(&self) -> bool {
-        self.dial_params.ws_ed > 0
+        self.dial_params.ws_early_data() > 0
     }
     pub fn with_ws_headers(mut self, headers: HashMap<String, String>) -> Self {
-        self.dial_params.ws_headers = headers;
+        if let crate::transport::internet::carrier::ClientUpgrade::WebSocket {
+            headers: slot, ..
+        } = self.dial_params.transport.upgrade_mut()
+        {
+            *slot = headers;
+        }
         self
     }
     pub fn with_ws_raw_request(
         mut self,
         raw: Option<crate::transport::internet::httpupgrade::raw_request::RawRequest>,
     ) -> Self {
-        self.dial_params.ws_raw_request = raw;
+        if let crate::transport::internet::carrier::ClientUpgrade::WebSocket {
+            raw_request, ..
+        } = self.dial_params.transport.upgrade_mut()
+        {
+            *raw_request = raw;
+        }
         self
     }
     pub fn with_ws_heartbeat(mut self, secs: u32) -> Self {
-        self.dial_params.ws_heartbeat = secs;
+        if let crate::transport::internet::carrier::ClientUpgrade::WebSocket { heartbeat, .. } =
+            self.dial_params.transport.upgrade_mut()
+        {
+            *heartbeat = secs;
+        }
         self
     }
     pub fn with_splithttp(mut self, cfg: crate::transport::internet::SplitHttpConfig) -> Self {
-        self.dial_params.splithttp_cfg = Some(cfg);
+        self.dial_params.transport = self.dial_params.transport.with_upgrade(
+            crate::transport::internet::carrier::ClientUpgrade::XHttp(cfg),
+        );
         self
     }
-    pub fn with_grpc(mut self, cfg: crate::transport::internet::grpc::GrpcConfig) -> Self {
-        self.dial_params.grpc_cfg = Some(cfg);
+    pub fn with_grpc(mut self, mut cfg: crate::transport::internet::grpc::GrpcConfig) -> Self {
+        if cfg.authority.is_empty() {
+            cfg.authority = self.dial_params.transport.effective_sni().to_string();
+        }
+        self.dial_params.transport = self.dial_params.transport.with_upgrade(
+            crate::transport::internet::carrier::ClientUpgrade::Grpc(cfg),
+        );
         self
     }
     pub fn with_kcp(mut self, cfg: crate::transport::internet::kcp::KcpConfig) -> Self {
-        self.dial_params.kcp_cfg = Some(cfg);
+        self.dial_params.transport = self
+            .dial_params
+            .transport
+            .with_upgrade(crate::transport::internet::carrier::ClientUpgrade::Kcp(cfg));
         self
     }
     pub fn with_httpupgrade(
@@ -432,51 +276,70 @@ impl Client {
         host: Option<String>,
         headers: HashMap<String, String>,
     ) -> Self {
-        self.dial_params.httpupgrade_path = Some(path);
-        self.dial_params.httpupgrade_host = host;
-        self.dial_params.httpupgrade_headers = headers;
+        let host = host.or_else(|| Some(self.dial_params.transport.effective_sni().to_string()));
+        self.dial_params.transport = self.dial_params.transport.with_upgrade(
+            crate::transport::internet::carrier::ClientUpgrade::http_upgrade(
+                path, host, headers, None,
+            ),
+        );
         self
     }
     pub fn with_httpupgrade_raw_request(
         mut self,
         raw_request: crate::transport::internet::httpupgrade::raw_request::RawRequest,
     ) -> Self {
-        self.dial_params.httpupgrade_raw_request = Some(raw_request);
+        if let crate::transport::internet::carrier::ClientUpgrade::HttpUpgrade {
+            raw_request: slot,
+            ..
+        } = self.dial_params.transport.upgrade_mut()
+        {
+            *slot = Some(raw_request);
+        }
         self
     }
     pub fn with_fragment(
         mut self,
         cfg: crate::transport::internet::finalmask::fragment::Config,
     ) -> Self {
-        self.dial_params.fragment_cfg = Some(cfg);
+        self.dial_params.transport = self.dial_params.transport.with_fragment(cfg);
         self
     }
     pub fn with_finalmask(
         mut self,
         finalmask: Arc<crate::transport::internet::finalmask::FinalMask>,
     ) -> Self {
-        self.dial_params.finalmask = Some(finalmask);
+        self.dial_params.transport = self.dial_params.transport.with_finalmask(finalmask);
         self
     }
     pub fn with_quic_params(
         mut self,
         quic_params: Option<crate::transport::internet::config_pb::QuicParams>,
     ) -> Self {
-        self.dial_params.quic_params = quic_params;
+        self.dial_params.transport = self.dial_params.transport.with_quic_params(quic_params);
         self
     }
     pub fn with_carrier(
         mut self,
         carrier: Arc<dyn crate::transport::internet::ByteStreamCarrier>,
     ) -> Self {
-        self.dial_params.carrier = Some(carrier);
+        self.dial_params.transport = self.dial_params.transport.with_carrier(carrier);
         self
+    }
+    pub fn with_httpcustom(
+        mut self,
+        settings: crate::transport::internet::httpcustom::Settings,
+    ) -> Result<Self> {
+        self.dial_params.transport = self.dial_params.transport.with_httpcustom(settings)?;
+        Ok(self)
     }
     pub fn with_tcp_header(
         mut self,
         config: crate::transport::internet::headers::http::Config,
     ) -> Self {
-        self.dial_params.tcp_header = Some(config);
+        self.dial_params.transport = self
+            .dial_params
+            .transport
+            .with_upgrade(crate::transport::internet::carrier::ClientUpgrade::TcpHeader(config));
         self
     }
     pub fn with_flow(mut self, flow: impl Into<String>) -> Self {
@@ -487,9 +350,17 @@ impl Client {
         self.multiplex_concurrency = concurrency;
         self
     }
+    pub fn with_multiplex_reuse(mut self, max_reuse_times: usize) -> Self {
+        self.multiplex_max_reuse_times = max_reuse_times;
+        self
+    }
     pub fn with_multiplex_xudp(mut self, concurrency: usize, udp443_policy: String) -> Self {
         self.multiplex_xudp_concurrency = concurrency;
         self.multiplex_xudp_udp443 = udp443_policy;
+        self
+    }
+    pub fn with_multiplex_xudp_reuse(mut self, max_reuse_times: usize) -> Self {
+        self.multiplex_xudp_max_reuse_times = max_reuse_times;
         self
     }
     pub fn with_reverse(mut self, reverse: ReverseConfig) -> Self {
@@ -564,8 +435,6 @@ impl Client {
             user_id: self.user_id,
             flow: self.flow.clone(),
             dial_params: self.dial_params.clone(),
-            dialer_proxy: self.dialer_proxy.clone(),
-            tag: self.tag.clone(),
             reverse_tag: reverse.tag.clone(),
         };
         let open: crate::proxy::vless::reverse::OpenCarrier =
@@ -580,8 +449,9 @@ impl Client {
 
     fn multiplex_pool(&self) -> &Arc<ClientPool> {
         self.multiplex_pool.get_or_init(|| {
-            Arc::new(ClientPool::new(
+            Arc::new(ClientPool::with_reuse(
                 self.multiplex_concurrency,
+                self.multiplex_max_reuse_times,
                 self.user_id,
                 self.flow.clone(),
             ))
@@ -589,8 +459,9 @@ impl Client {
     }
     fn multiplex_xudp_pool(&self) -> &Arc<ClientPool> {
         self.multiplex_xudp_pool.get_or_init(|| {
-            Arc::new(ClientPool::new(
+            Arc::new(ClientPool::with_reuse(
                 self.multiplex_xudp_concurrency,
+                self.multiplex_xudp_max_reuse_times,
                 self.user_id,
                 self.flow.clone(),
             ))
@@ -627,7 +498,7 @@ impl Client {
         self
     }
     pub fn with_reality(mut self, client: RealityClient) -> Self {
-        self.dial_params.reality_client = Some(Arc::new(client));
+        self.dial_params.transport = self.dial_params.transport.with_reality(client);
         self
     }
     pub fn with_testpre(self, count: u32) -> Self {
@@ -637,7 +508,7 @@ impl Client {
         self.testpre = count;
         self.testpre_idle_secs = idle_secs;
         if count > 0
-            && !self.dialer_proxy.enabled()
+            && !self.dial_params.transport.proxy_enabled()
             && tokio::runtime::Handle::try_current().is_ok()
         {
             let _ = self.init_pre_conns();
@@ -654,7 +525,11 @@ impl Client {
             };
             let idle_sleep_ms = (self.testpre_idle_secs as u64) * 1000;
             let pool = Arc::new(StreamPool::new(cap, Duration::from_secs(ttl_secs)));
-            let key = pool_key(&format!("{}:{}", self.tag, self.dial_params.server_addr));
+            let key = pool_key(&format!(
+                "{}:{}",
+                self.tag,
+                self.dial_params.transport.server()
+            ));
             let wake_refill = Arc::new(Notify::new());
             let refill_slots = Arc::new(Semaphore::new(cap));
             let closed = Arc::new(AtomicBool::new(false));
@@ -702,7 +577,11 @@ impl Client {
                             wake.notified().await;
                             continue;
                         }
-                        match params.dial_and_handshake().await {
+                        let session = SessionContext::new(
+                            params.owner.clone(),
+                            params.transport.server().clone(),
+                        );
+                        match params.dial_and_handshake(&session).await {
                             Ok(conn) if !closed.load(Ordering::Relaxed) => {
                                 pool.put_with_permit(key, conn, permit);
                                 tokio::time::sleep(Duration::from_millis(200)).await;
@@ -736,94 +615,29 @@ impl Client {
         self.dial_params.apply_encryption(stream).await
     }
     async fn take_or_dial_transport(&self, session: &SessionContext) -> Result<BoxStream> {
-        if self.dialer_proxy.enabled() {
-            if self.testpre > 0 {
-                return Err(Error::Unsupported("VLESS testpre with dialerProxy".into()));
-            }
-            if self.dial_params.ws_ed > 0 {
-                let (proxy, params, session, tag) = (
-                    self.dialer_proxy.clone(),
-                    self.dial_params.clone(),
-                    session.clone(),
-                    self.tag.clone(),
-                );
-                let dial_fn: crate::transport::internet::websocket::DialWsFn =
-                    Arc::new(move |ed| {
-                        let (proxy, params, session, tag) =
-                            (proxy.clone(), params.clone(), session.clone(), tag.clone());
-                        Box::pin(async move {
-                            retry_dial(|| {
-                                let (proxy, params, session, tag, ed) = (
-                                    proxy.clone(),
-                                    params.clone(),
-                                    session.clone(),
-                                    tag.clone(),
-                                    ed.clone(),
-                                );
-                                async move {
-                                    tokio::time::timeout(Duration::from_secs(15), async {
-                                        let stream =
-                                            proxy.dial(&tag, &session, &params.server_addr).await?;
-                                        params
-                                            .dial_and_handshake_inner(ed.as_deref(), Some(stream))
-                                            .await
-                                    })
-                                    .await
-                                    .map_err(|_| {
-                                        Error::Protocol(
-                                            "VLESS outbound dial/handshake timed out (15s)".into(),
-                                        )
-                                    })?
-                                }
-                            })
-                            .await
-                        })
-                    });
-                return Ok(Box::pin(DelayDialConn::new(
-                    dial_fn,
-                    self.dial_params.ws_ed,
-                )));
-            }
-            return retry_dial(|| async {
-                tokio::time::timeout(Duration::from_secs(15), async {
-                    let stream = self
-                        .dialer_proxy
-                        .dial(&self.tag, session, &self.dial_params.server_addr)
-                        .await?;
-                    self.dial_params
-                        .dial_and_handshake_inner(None, Some(stream))
-                        .await
-                })
-                .await
-                .map_err(|_| {
-                    Error::Protocol("VLESS outbound dial/handshake timed out (15s)".into())
-                })?
-            })
-            .await;
+        if self.testpre > 0 && self.dial_params.transport.proxy_enabled() {
+            return Err(Error::Unsupported("VLESS testpre with dialerProxy".into()));
         }
-
-        if self.dial_params.ws_ed > 0 && self.testpre == 0 {
+        let ws_ed = self.dial_params.ws_early_data();
+        if ws_ed > 0 && self.testpre == 0 {
             let params = self.dial_params.clone();
+            let session = session.clone();
             let dial_fn: crate::transport::internet::websocket::DialWsFn = Arc::new(move |ed| {
-                let p = params.clone();
-                Box::pin(
-                    async move { retry_dial(|| p.dial_and_handshake_with_ed(ed.as_deref())).await },
-                )
+                let (p, session) = (params.clone(), session.clone());
+                Box::pin(async move {
+                    retry_dial(|| p.dial_and_handshake_with_ed(&session, ed.as_deref())).await
+                })
             });
-            return Ok(Box::pin(DelayDialConn::new(
-                dial_fn,
-                self.dial_params.ws_ed,
-            )));
+            return Ok(Box::pin(DelayDialConn::new(dial_fn, ws_ed)));
         }
         if self.testpre > 0 {
             let pre_pool = self.init_pre_conns();
             pre_pool.touch_activity();
             if let Some(conn) = pre_pool.pool.get(pre_pool.key) {
-                let _ = session;
                 return Ok(conn);
             }
         }
-        retry_dial(|| self.dial_params.dial_and_handshake_with_ed(None)).await
+        retry_dial(|| self.dial_params.dial_and_handshake(session)).await
     }
 }
 
@@ -832,8 +646,6 @@ struct ReverseOpener {
     user_id: Uuid,
     flow: Option<String>,
     dial_params: DialParams,
-    dialer_proxy: Arc<crate::transport::internet::dialer_proxy::DialerProxy>,
-    tag: String,
     reverse_tag: String,
 }
 
@@ -843,30 +655,12 @@ impl ReverseOpener {
     async fn open(self) -> Result<BoxStream> {
         let session = SessionContext::new(
             self.reverse_tag.clone(),
-            self.dial_params.server_addr.clone(),
+            self.dial_params.transport.server().clone(),
         );
         let stream = retry_dial(|| {
             let this = self.clone();
             let session = session.clone();
-            async move {
-                if this.dialer_proxy.enabled() {
-                    tokio::time::timeout(Duration::from_secs(15), async {
-                        let stream = this
-                            .dialer_proxy
-                            .dial(&this.tag, &session, &this.dial_params.server_addr)
-                            .await?;
-                        this.dial_params
-                            .dial_and_handshake_inner(None, Some(stream))
-                            .await
-                    })
-                    .await
-                    .map_err(|_| {
-                        Error::Protocol("VLESS outbound dial/handshake timed out (15s)".into())
-                    })?
-                } else {
-                    this.dial_params.dial_and_handshake_with_ed(None).await
-                }
-            }
+            async move { this.dial_params.dial_and_handshake(&session).await }
         })
         .await?;
         let stream = self.dial_params.apply_encryption(stream).await?;
@@ -889,7 +683,7 @@ impl OutboundHandler for Client {
         &self,
         manager: std::sync::Weak<dyn crate::features::outbound::OutboundManager>,
     ) {
-        self.dialer_proxy.attach(manager);
+        self.dial_params.transport.attach(manager);
     }
     fn attach_dispatcher(
         &self,
@@ -909,9 +703,7 @@ impl OutboundHandler for Client {
         if let Some(intranet) = self.intranet.lock().unwrap().take() {
             intranet.close();
         }
-        if let Some(carrier) = &self.dial_params.carrier {
-            carrier.shutdown();
-        }
+        self.dial_params.transport.shutdown();
         if let Some(pool) = self.multiplex_pool.get() {
             pool.close();
         }
@@ -1032,7 +824,7 @@ impl Client {
         crate::common::errors::log_info(format!(
             "tunneling request to {} via {}",
             session.destination.go_string(),
-            self.dial_params.server_addr.net_addr()
+            self.dial_params.transport.server().net_addr()
         ));
     }
 

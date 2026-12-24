@@ -192,6 +192,12 @@ pub struct StreamSettingsConfig {
     pub kcp_settings: Option<super::transport_method::KcpConfig>,
     #[serde(default, rename = "hysteriaSettings")]
     pub hysteria_settings: Option<super::transport_method::HysteriaConfig>,
+    #[cfg(not(feature = "client-only"))]
+    #[serde(default, rename = "xdriveSettings")]
+    pub xdrive_settings: Option<super::transport_xdrive::XDriveConfig>,
+    #[cfg(feature = "client-only")]
+    #[serde(default, rename = "xdriveSettings")]
+    pub xdrive_settings: Option<serde_json::Value>,
     #[serde(default)]
     pub finalmask: Option<FinalmaskConfigJson>,
 }
@@ -444,6 +450,8 @@ pub struct UserConfig {
     #[serde(default)]
     pub id: String,
     #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
     pub password: Option<String>,
     #[serde(default)]
     pub level: Option<u32>,
@@ -488,6 +496,8 @@ pub struct MultiServerSettings {
     #[serde(default)]
     pub id: Option<String>,
     #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
     pub password: Option<String>,
     #[serde(default)]
     pub method: Option<String>,
@@ -531,6 +541,7 @@ impl MultiServerSettings {
         {
             self.vnext.push(base(vec![UserConfig {
                 reverse: self.reverse.clone(),
+                email: self.email.clone(),
                 id: id.clone(),
                 password: self.password.clone(),
                 level: self.level,
@@ -1183,13 +1194,6 @@ fn parse_sniffing(
             .unwrap_or(false),
     )?))
 }
-fn parse_client_uuids(clients: &[UserConfig]) -> Result<Vec<Uuid>> {
-    clients
-        .iter()
-        .map(|c| Uuid::from_str(&c.id).map_err(|e| Error::Config(format!("Invalid UUID: {}", e))))
-        .collect()
-}
-
 fn wrap_pooled_multi_outbound(
     tag: &str,
     handlers: Vec<Arc<dyn OutboundHandler>>,
@@ -1234,7 +1238,7 @@ impl Config {
             matches!(
                 normalized.as_str(),
                 "wireguard" | "shadowsocks2022" | "ss2022"
-            )
+            ) && cfg!(feature = "client-only")
         }
 
         fn validate_stream(
@@ -1420,11 +1424,23 @@ impl Config {
                 )));
             }
             if custom || stream.httpcustom_settings.is_some() {
-                let ssh_inbound = !is_outbound && protocol.eq_ignore_ascii_case("ssh");
-                if !ssh_outbound && !ssh_inbound {
+                // Inbound: every stream protocol (generic
+                // worker prelude hub). Outbound: SSH only.
+                if is_outbound && !ssh_outbound {
                     return Err(Error::Unsupported(format!(
-                        "{}: HTTP Custom is only supported on SSH inbounds/outbounds",
+                        "{}: HTTP Custom outbound is only supported on SSH outbounds",
                         path
+                    )));
+                }
+                if !is_outbound
+                    && matches!(
+                        protocol.to_ascii_lowercase().as_str(),
+                        "hysteria" | "masque" | "wireguard" | "tun" | "tproxy"
+                    )
+                {
+                    return Err(Error::Unsupported(format!(
+                        "{}: HTTP Custom inbound requires a stream protocol, not {}",
+                        path, protocol
                     )));
                 }
                 if !custom {
@@ -1451,10 +1467,18 @@ impl Config {
                 }
             }
             if stream.effective_network().eq_ignore_ascii_case("xdrive") {
+                #[cfg(feature = "client-only")]
                 return Err(Error::Unsupported(format!(
-                    "{} selects the excluded XDrive transport",
+                    "{} selects the xdrive transport, which is not available in the client-only build",
                     path
                 )));
+                #[cfg(not(feature = "client-only"))]
+                {
+                    let settings = stream.xdrive_settings.as_ref().ok_or_else(|| {
+                        Error::Config(format!("{}.xdriveSettings is required", path))
+                    })?;
+                    settings.build()?;
+                }
             }
             // Go builds masqueSettings whenever present and only
             // allows the masque transport on the masque
@@ -1492,6 +1516,7 @@ impl Config {
             if let Some(finalmask) = &stream.finalmask {
                 // Excluded masks fail as Unsupported even when an
                 // earlier layer would fail Go-style validation.
+                #[cfg(feature = "client-only")]
                 for (network, layers) in [
                     ("tcp", finalmask.tcp.as_deref()),
                     ("udp", finalmask.udp.as_deref()),
@@ -1499,10 +1524,10 @@ impl Config {
                     for layer in layers.unwrap_or_default() {
                         if matches!(
                             layer.mask_type.to_ascii_lowercase().as_str(),
-                            "sudoku" | "xicmp" | "xmc"
+                            "sudoku" | "xdns" | "xicmp" | "xmc" | "turn"
                         ) {
                             return Err(Error::Unsupported(format!(
-                                "{}.finalmask.{}.{} is excluded from xray-rs",
+                                "{}.finalmask.{}.{} is not available in the client-only build",
                                 path, network, layer.mask_type
                             )));
                         }
@@ -1531,6 +1556,16 @@ impl Config {
                     }
                 }
                 if let Some(quic_params) = &finalmask.quic_params {
+                    if matches!(
+                        stream.effective_network().to_ascii_lowercase().as_str(),
+                        "xhttp" | "splithttp"
+                    ) && quic_params.congestion.eq_ignore_ascii_case("brutal")
+                    {
+                        return Err(Error::Config(
+                            "XHTTP: \"brutal\" is for Hysteria, use \"force-brutal\", \"bbr\" or \"reno\""
+                                .into(),
+                        ));
+                    }
                     quic_params.build()?;
                 }
             }
@@ -1538,12 +1573,25 @@ impl Config {
         }
 
         for (index, inbound) in self.inbounds.iter().enumerate() {
+            // Compile-time client-only gate: shadowsocks,
+            // shadowsocks2022 and wireguard modules are not
+            // compiled into that build at all.
+            #[cfg(feature = "client-only")]
+            if is_excluded_proxy(&inbound.protocol)
+                || inbound.protocol.eq_ignore_ascii_case("shadowsocks")
+            {
+                return Err(Error::Unsupported(format!(
+                    "inbounds[{}].protocol `{}` is not available in the client-only build",
+                    index, inbound.protocol
+                )));
+            }
             if is_excluded_proxy(&inbound.protocol) {
                 return Err(Error::Unsupported(format!(
                     "inbounds[{}].protocol `{}` is excluded from xray-rs",
                     index, inbound.protocol
                 )));
             }
+            #[cfg(not(feature = "client-only"))]
             if inbound.protocol.eq_ignore_ascii_case("shadowsocks") {
                 let settings: super::shadowsocks::ShadowsocksServerConfig = serde_json::from_value(
                     inbound
@@ -1552,7 +1600,11 @@ impl Config {
                         .unwrap_or_else(|| serde_json::json!({})),
                 )
                 .map_err(|e| Error::Config(format!("Invalid Shadowsocks inbound settings: {e}")))?;
-                settings.build()?;
+                if settings.is_2022() {
+                    settings.build_2022()?;
+                } else {
+                    settings.build()?;
+                }
             }
             validate_stream(
                 inbound.stream_settings.as_ref(),
@@ -1575,6 +1627,15 @@ impl Config {
             )?;
         }
         for (index, outbound) in self.outbounds.iter().enumerate() {
+            #[cfg(feature = "client-only")]
+            if is_excluded_proxy(&outbound.protocol)
+                || outbound.protocol.eq_ignore_ascii_case("shadowsocks")
+            {
+                return Err(Error::Unsupported(format!(
+                    "outbounds[{}].protocol `{}` is not available in the client-only build",
+                    index, outbound.protocol
+                )));
+            }
             if is_excluded_proxy(&outbound.protocol) {
                 return Err(Error::Unsupported(format!(
                     "outbounds[{}].protocol `{}` is excluded from xray-rs",
@@ -1895,7 +1956,7 @@ impl Config {
                     if let Some(header) = tcp_header {
                         client = client.with_tcp_header(header);
                     }
-                    // WS/httpupgrade upgrade after TLS, below
+                    // WS/httpupgrade/gRPC upgrade after TLS, below
                     // russh; other networks return None here
                     // and validate_outbound_stream already
                     // rejected unsupported ones. Header+ws was
@@ -1904,7 +1965,7 @@ impl Config {
                     if out_cfg.stream_settings.as_ref().is_some_and(|stream| {
                         matches!(
                             stream.effective_network().to_ascii_lowercase().as_str(),
-                            "ws" | "websocket" | "httpupgrade"
+                            "ws" | "websocket" | "httpupgrade" | "grpc"
                         )
                     }) && let Some(upgrade) =
                         build_http_client_upgrade(out_cfg.stream_settings.as_ref())?
@@ -1949,6 +2010,14 @@ impl Config {
                         client.with_quic_params(quic_params(out_cfg.stream_settings.as_ref())?);
                     Arc::new(client.with_dialer_proxy(dialer_proxy.clone()))
                 }
+                #[cfg(feature = "client-only")]
+                "shadowsocks" | "wireguard" => {
+                    return Err(Error::Unsupported(format!(
+                        "outbound protocol '{}' is not available in the client-only build",
+                        out_cfg.protocol
+                    )));
+                }
+                #[cfg(not(feature = "client-only"))]
                 "shadowsocks" => {
                     let settings: super::shadowsocks::ShadowsocksClientConfig =
                         serde_json::from_value(
@@ -1957,7 +2026,36 @@ impl Config {
                         .map_err(|e| {
                             Error::Config(format!("Invalid Shadowsocks outbound settings: {e}"))
                         })?;
-                    let client = p::shadowsocks::Client::from_protobuf(&tag, settings.build()?)?;
+                    let client = if settings
+                        .method
+                        .as_deref()
+                        .is_some_and(|m| p::shadowsocks_2022::Method::parse(m).is_some())
+                    {
+                        let address = settings.address.clone().ok_or_else(|| {
+                            Error::Config("Shadowsocks server address is not set.".into())
+                        })?;
+                        let port = settings.port.unwrap_or_default();
+                        if port == 0 {
+                            return Err(Error::Config("Invalid Shadowsocks port.".into()));
+                        }
+                        let password = settings.password.clone().unwrap_or_default();
+                        if password.is_empty() {
+                            return Err(Error::Config(
+                                "Shadowsocks password is not specified.".into(),
+                            ));
+                        }
+                        p::shadowsocks::Client::try_new(
+                            &tag,
+                            crate::common::net::Destination::tcp(
+                                crate::common::net::parse_address(&address),
+                                port,
+                            ),
+                            settings.method.clone().unwrap_or_default(),
+                            password,
+                        )?
+                    } else {
+                        p::shadowsocks::Client::from_protobuf(&tag, settings.build()?)?
+                    };
                     let (tls, sni) = build_optional_tls(
                         out_cfg.stream_settings.as_ref(),
                         &client.server_address().address.to_string(),
@@ -2107,14 +2205,22 @@ impl Config {
                         client.with_quic_params(quic_params(out_cfg.stream_settings.as_ref())?);
                     Arc::new(client.with_dialer_proxy(dialer_proxy)) as Arc<dyn OutboundHandler>
                 }
+                #[cfg(not(feature = "client-only"))]
                 "wireguard" => {
-                    let wg_cfg: p::wireguard::WireGuardConfig = serde_json::from_value(
-                        out_cfg.settings.unwrap_or_default(),
+                    if out_cfg.stream_settings.is_none() {
+                        return Err(Error::Config("missing WireGuard transport settings".into()));
+                    }
+                    let settings: super::wireguard::WireGuardConfig = serde_json::from_value(
+                        out_cfg.settings.unwrap_or_else(|| serde_json::json!({})),
                     )
                     .map_err(|e| {
                         Error::Config(format!("Invalid WireGuard outbound settings: {}", e))
                     })?;
-                    Arc::new(p::wireguard::Client::new(&tag, wg_cfg))
+                    let mut client = p::wireguard::Client::new(&tag, settings.build(true)?);
+                    if let Some(manager) = finalmask_manager(out_cfg.stream_settings.as_ref())? {
+                        client = client.with_finalmask(manager);
+                    }
+                    Arc::new(client)
                 }
                 "hysteria" => {
                     let config: super::hysteria::HysteriaClientConfig = serde_json::from_value(
@@ -2538,9 +2644,27 @@ impl Config {
                         .map_err(|e| {
                             Error::Config(format!("Invalid Shadowsocks inbound settings: {e}"))
                         })?;
-                    let config = settings.build()?;
-                    p::shadowsocks::Server::validate_listener_networks(&config)?;
-                    Arc::new(p::shadowsocks::Server::from_protobuf(&tag, config)?)
+                    if settings.is_2022() {
+                        let built = settings.build_2022()?;
+                        Arc::new(
+                            p::shadowsocks::Server::new(
+                                &tag,
+                                built.method.name(),
+                                settings.password.clone(),
+                            )
+                            .with_ss2022(
+                                built.method,
+                                built.master_psk,
+                                built.users,
+                                built.relay,
+                                built.udp,
+                            ),
+                        )
+                    } else {
+                        let config = settings.build()?;
+                        p::shadowsocks::Server::validate_listener_networks(&config)?;
+                        Arc::new(p::shadowsocks::Server::from_protobuf(&tag, config)?)
+                    }
                 }
                 "dokodemo-door" | "dokodemo" => {
                     let settings: super::dokodemo::DokodemoDoorConfig = serde_json::from_value(
@@ -2552,10 +2676,22 @@ impl Config {
                 #[cfg(not(feature = "client-only"))]
                 "vmess" => {
                     let s = parse_multi_settings(in_cfg.settings, "VMess")?;
-                    Arc::new(p::vmess::InboundServer::new(
-                        &tag,
-                        parse_client_uuids(&s.clients)?,
-                    ))
+                    // Keep email/level: the HandlerService user
+                    // manager removes by email and force-closes
+                    // that user's live connections.
+                    let users = s
+                        .clients
+                        .iter()
+                        .map(|client| {
+                            Ok(crate::common::protocol::User::with_email(
+                                Uuid::from_str(&client.id)
+                                    .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?,
+                                client.email.clone().unwrap_or_default(),
+                                client.level.unwrap_or_default(),
+                            ))
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    Arc::new(p::vmess::InboundServer::with_users(&tag, users))
                 }
                 #[cfg(not(feature = "client-only"))]
                 "hysteria" => {
@@ -2625,6 +2761,22 @@ impl Config {
                     )?;
                     server.register_arc();
                     server as Arc<dyn InboundHandler>
+                }
+                #[cfg(not(feature = "client-only"))]
+                "wireguard" => {
+                    let settings: super::wireguard::WireGuardConfig = serde_json::from_value(
+                        in_cfg.settings.unwrap_or_else(|| serde_json::json!({})),
+                    )
+                    .map_err(|e| {
+                        Error::Config(format!("Invalid WireGuard inbound settings: {e}"))
+                    })?;
+                    let mut server =
+                        p::wireguard::WireGuardServer::new(&tag, settings.build(false)?)
+                            .with_sniffing(parse_sniffing(in_cfg.sniffing.as_ref(), true)?);
+                    if let Some(manager) = finalmask_manager(in_cfg.stream_settings.as_ref())? {
+                        server = server.with_finalmask(manager);
+                    }
+                    Arc::new(server) as Arc<dyn InboundHandler>
                 }
                 #[cfg(not(feature = "client-only"))]
                 "masque" => {
@@ -2702,8 +2854,9 @@ impl Config {
             let sniffing_req = parse_sniffing(in_cfg.sniffing.as_ref(), true)?;
             let handler: Arc<dyn InboundHandler> = if handler.masque_server().is_some()
                 || handler.hysteria_server().is_some()
+                || in_cfg.protocol.eq_ignore_ascii_case("wireguard")
             {
-                // MASQUE/Hysteria own their hub listener and TLS; no stream wrap.
+                // MASQUE/Hysteria/WireGuard own their UDP listener; no stream wrap.
                 handler
             } else if let Some(ref stream_cfg) = in_cfg.stream_settings {
                 let security = stream_cfg
@@ -2864,6 +3017,7 @@ impl Config {
                             .as_ref()
                             .is_some_and(|hu| hu.accept_proxy_protocol);
                 let is_grpc = network == "grpc";
+                let is_httpcustom = network == "httpcustom";
                 let is_kcp = network == "kcp";
                 // Go splithttp hub: H3 iff TLS ALPN is exactly ["h3"].
                 let is_xhttp_h3 = is_xhttp
@@ -2881,6 +3035,7 @@ impl Config {
                     || httpupgrade_pair.is_some()
                     || splithttp_server.is_some()
                     || is_grpc
+                    || is_httpcustom
                     || is_kcp
                     || tcp_header.is_some()
                     || accept_proxy
@@ -2925,6 +3080,20 @@ impl Config {
                     if is_grpc {
                         wrapped = wrapped.with_grpc(grpc_config(stream_cfg)?);
                     }
+                    if is_httpcustom {
+                        let response = stream_cfg
+                            .httpcustom_settings
+                            .as_ref()
+                            .map(|settings| {
+                                settings.validate_inbound()?;
+                                Ok::<_, Error>(
+                                    settings.response.clone().unwrap_or_default().into_bytes(),
+                                )
+                            })
+                            .transpose()?
+                            .unwrap_or_default();
+                        wrapped = wrapped.with_httpcustom_hub(response, proto != "ssh");
+                    }
                     if is_kcp {
                         wrapped = wrapped.with_kcp(kcp_config(stream_cfg)?);
                     }
@@ -2951,6 +3120,26 @@ impl Config {
                     )
                     .with_sniffing(sniff),
                 )
+            } else {
+                handler
+            };
+            #[cfg(not(feature = "client-only"))]
+            let handler: Arc<dyn InboundHandler> = if in_cfg
+                .stream_settings
+                .as_ref()
+                .is_some_and(|stream| stream.effective_network().eq_ignore_ascii_case("xdrive"))
+            {
+                let settings = in_cfg
+                    .stream_settings
+                    .as_ref()
+                    .and_then(|stream| stream.xdrive_settings.as_ref())
+                    .ok_or_else(|| {
+                        Error::Config("streamSettings.xdriveSettings is required".into())
+                    })?;
+                Arc::new(crate::transport::internet::xdrive::XDriveInbound::new(
+                    handler,
+                    settings.build()?,
+                ))
             } else {
                 handler
             };
@@ -3115,29 +3304,17 @@ fn build_vless_outbound(
     };
     // Go multiplex.NormalizeConfig: negative concurrency or an unknown
     // xudpProxyUDP443 policy fails the build; both pools off means no mux.
-    let (multiplex_concurrency, multiplex_xudp_concurrency, multiplex_xudp_udp443) =
-        if let Some(multiplex) = &settings.multiplex {
-            if multiplex.concurrency < 0 || multiplex.xudp_concurrency < 0 {
-                return Err(Error::Config(
-                    "multiplex \"concurrency\" and \"xudpConcurrency\" must be non-negative".into(),
-                ));
-            }
-            match multiplex.xudp_proxy_udp443.as_str() {
-                "" | "reject" | "allow" | "skip" => {}
-                policy => {
-                    return Err(Error::Config(format!(
-                        "unknown \"xudpProxyUDP443\": {policy}"
-                    )));
-                }
-            }
-            (
-                multiplex.concurrency as usize,
-                multiplex.xudp_concurrency as usize,
-                multiplex.xudp_proxy_udp443.clone(),
-            )
-        } else {
-            (0, 0, String::new())
-        };
+    let (
+        multiplex_concurrency,
+        multiplex_xudp_concurrency,
+        multiplex_max_reuse,
+        multiplex_xudp_max_reuse,
+        multiplex_xudp_udp443,
+    ) = if let Some(multiplex) = &settings.multiplex {
+        multiplex.normalize()?
+    } else {
+        (0, 0, 1024, 1024, String::new())
+    };
     let (mut handlers, mut lbs) = (
         Vec::with_capacity(settings.vnext.len()),
         Vec::with_capacity(settings.vnext.len()),
@@ -3327,11 +3504,14 @@ fn build_vless_outbound(
         .with_ws_raw_request(ws_raw_request)
         .with_dialer_proxy(dialer_proxy);
         if multiplex_concurrency > 0 {
-            client = client.with_multiplex(multiplex_concurrency);
+            client = client
+                .with_multiplex(multiplex_concurrency)
+                .with_multiplex_reuse(multiplex_max_reuse);
         }
         if multiplex_xudp_concurrency > 0 {
             client = client
-                .with_multiplex_xudp(multiplex_xudp_concurrency, multiplex_xudp_udp443.clone());
+                .with_multiplex_xudp(multiplex_xudp_concurrency, multiplex_xudp_udp443.clone())
+                .with_multiplex_xudp_reuse(multiplex_xudp_max_reuse);
         }
         if let Some(carrier) = carrier.clone() {
             client = client.with_carrier(carrier);
@@ -3412,6 +3592,19 @@ fn build_vless_outbound(
 fn build_stream_carrier(
     stream: Option<&StreamSettingsConfig>,
 ) -> Result<Option<Arc<dyn crate::transport::internet::ByteStreamCarrier>>> {
+    #[cfg(not(feature = "client-only"))]
+    if let Some(stream) =
+        stream.filter(|stream| stream.effective_network().eq_ignore_ascii_case("xdrive"))
+    {
+        let settings = stream
+            .xdrive_settings
+            .as_ref()
+            .ok_or_else(|| Error::Config("streamSettings.xdriveSettings is required".into()))?;
+        return Ok(Some(
+            crate::transport::internet::xdrive::XDriveCarrier::new(settings.build()?)
+                as Arc<dyn crate::transport::internet::ByteStreamCarrier>,
+        ));
+    }
     let Some(stream) =
         stream.filter(|stream| stream.effective_network().eq_ignore_ascii_case("slowdns"))
     else {

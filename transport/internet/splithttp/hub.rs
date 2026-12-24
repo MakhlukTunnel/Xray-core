@@ -42,11 +42,20 @@ impl HttpSession {
 }
 type Sessions = Arc<Mutex<HashMap<String, Arc<HttpSession>>>>;
 pub struct Requests {
-    rx: mpsc::Receiver<Option<BoxStream>>,
+    rx: mpsc::Receiver<Option<(BoxStream, SocketAddr)>>,
     stop: CancellationToken,
 }
 impl Requests {
     pub async fn recv(&mut self) -> Option<Option<BoxStream>> {
+        self.rx
+            .recv()
+            .await
+            .map(|item| item.map(|(stream, _remote)| stream))
+    }
+    /// Like `recv`, keeping each logical stream's resolved
+    /// client address (forwarded headers believed only from a
+    /// loopback peer or with a trusted CDN marker).
+    pub async fn recv_with_remote(&mut self) -> Option<Option<(BoxStream, SocketAddr)>> {
         self.rx.recv().await
     }
 }
@@ -70,6 +79,17 @@ impl SplitHttpServer {
         &self.config
     }
     pub fn requests(&self, stream: BoxStream, remote: SocketAddr) -> Requests {
+        self.requests_with_trusted(stream, remote, Vec::new())
+    }
+    /// Like `requests`, with the `sockopt.trustedXForwardedFor`
+    /// marker list for resolving the real client IP behind a
+    /// CDN (without it, only a loopback peer is believed).
+    pub fn requests_with_trusted(
+        &self,
+        stream: BoxStream,
+        remote: SocketAddr,
+        trusted_x_forwarded_for: Vec<String>,
+    ) -> Requests {
         let (tx, rx) = mpsc::channel(64);
         let stop = CancellationToken::new();
         let cancel = stop.clone();
@@ -122,12 +142,14 @@ impl SplitHttpServer {
             } else {
                 stream
             };
+            let trusted = std::sync::Arc::new(trusted_x_forwarded_for);
             let service = hyper::service::service_fn(move |req| {
                 let (cfg, sessions, tx) = (cfg.clone(), sessions.clone(), tx.clone());
+                let trusted = trusted.clone();
                 let flush = flush.clone();
                 async move {
                     let req = req.map(http::reader);
-                    let response = serve(req, remote, &cfg, &sessions, &tx, flush).await;
+                    let response = serve(req, remote, &trusted, &cfg, &sessions, &tx, flush).await;
                     let response = response.unwrap_or_else(|_| {
                         Response::builder().status(500).body(http::empty()).unwrap()
                     });
@@ -154,15 +176,31 @@ impl SplitHttpServer {
         stream: BoxStream,
         remote: SocketAddr,
     ) -> Result<Option<BoxStream>> {
-        let mut requests = self.requests(stream, remote);
-        let result = requests.recv().await.flatten();
+        Ok(self
+            .accept_stream_with_remote(stream, remote, Vec::new())
+            .await?
+            .map(|(stream, _remote)| stream))
+    }
+    /// Like `accept_stream`, also returning the resolved
+    /// client address of the logical stream.
+    pub async fn accept_stream_with_remote(
+        &self,
+        stream: BoxStream,
+        remote: SocketAddr,
+        trusted_x_forwarded_for: Vec<String>,
+    ) -> Result<Option<(BoxStream, SocketAddr)>> {
+        let mut requests = self.requests_with_trusted(stream, remote, trusted_x_forwarded_for);
+        let result = requests.recv_with_remote().await.flatten();
         // Retain the driver until this logical stream is dropped. Core runtime
         // uses requests() instead, so multiplexed sessions are all dispatched.
-        if let Some(stream) = result {
-            Ok(Some(Box::pin(DriverStream {
-                inner: stream,
-                _driver: requests,
-            })))
+        if let Some((stream, remote)) = result {
+            Ok(Some((
+                Box::pin(DriverStream {
+                    inner: stream,
+                    _driver: requests,
+                }),
+                remote,
+            )))
         } else {
             Ok(None)
         }
@@ -174,6 +212,15 @@ impl SplitHttpServer {
     /// stream through the same session logic as TCP. Dropping the
     /// returned `Requests` stops accepting and closes the endpoint.
     pub fn serve_h3(&self, endpoint: quinn::Endpoint, remote_fallback: SocketAddr) -> Requests {
+        self.serve_h3_with_trusted(endpoint, remote_fallback, Vec::new())
+    }
+    /// Like `serve_h3`, with the trusted CDN marker list.
+    pub fn serve_h3_with_trusted(
+        &self,
+        endpoint: quinn::Endpoint,
+        remote_fallback: SocketAddr,
+        trusted_x_forwarded_for: Vec<String>,
+    ) -> Requests {
         if let Ok(addr) = endpoint.local_addr() {
             crate::common::errors::log_info(format!(
                 "listening QUIC for XHTTP/3 on {}:{}",
@@ -200,11 +247,12 @@ impl SplitHttpServer {
                 };
                 let (cfg, sessions, tx, cancel) =
                     (cfg.clone(), sessions.clone(), tx.clone(), cancel.clone());
+                let trusted = trusted_x_forwarded_for.clone();
                 tokio::spawn(async move {
                     let Ok(conn) = incoming.await else {
                         return;
                     };
-                    serve_h3_conn(conn, remote_fallback, cfg, sessions, tx, cancel).await;
+                    serve_h3_conn(conn, remote_fallback, &trusted, cfg, sessions, tx, cancel).await;
                 });
             }
             endpoint.close(quinn::VarInt::from_u32(0x100), b"");
@@ -216,9 +264,10 @@ impl SplitHttpServer {
 async fn serve_h3_conn(
     conn: quinn::Connection,
     remote_fallback: SocketAddr,
+    trusted_x_forwarded_for: &[String],
     cfg: SplitHttpConfig,
     sessions: Sessions,
-    accepted: mpsc::Sender<Option<BoxStream>>,
+    accepted: mpsc::Sender<Option<(BoxStream, SocketAddr)>>,
     cancel: CancellationToken,
 ) {
     let remote = conn.remote_address();
@@ -243,13 +292,14 @@ async fn serve_h3_conn(
             _ => break,
         };
         let (cfg, sessions, accepted) = (cfg.clone(), sessions.clone(), accepted.clone());
+        let trusted = trusted_x_forwarded_for.to_vec();
         tokio::spawn(async move {
             let Ok((request, stream)) = resolver.resolve_request().await else {
                 return;
             };
             let (reader, send) = super::h3_conn::split_server(stream);
             let request = request.map(|()| reader);
-            let response = serve(request, remote, &cfg, &sessions, &accepted, None)
+            let response = serve(request, remote, &trusted, &cfg, &sessions, &accepted, None)
                 .await
                 .unwrap_or_else(|_| Response::builder().status(500).body(http::empty()).unwrap());
             super::h3_conn::respond(send, response).await;
@@ -333,12 +383,24 @@ async fn session(id: &str, cfg: &SplitHttpConfig, sessions: &Sessions) -> Arc<Ht
 async fn serve(
     mut req: Request<Reader>,
     remote: SocketAddr,
+    trusted_x_forwarded_for: &[String],
     cfg: &SplitHttpConfig,
     sessions: &Sessions,
-    accepted: &mpsc::Sender<Option<BoxStream>>,
+    accepted: &mpsc::Sender<Option<(BoxStream, SocketAddr)>>,
     flush: Option<Arc<super::response_writer::FlushAcks>>,
 ) -> Result<Response<Body>> {
     let headers = req.headers().clone();
+    // Real client IP behind a localhost proxy / CDN; the
+    // download (GET) request carries it for packet-up sessions.
+    let header_refs: Vec<(&str, &str)> = headers
+        .iter()
+        .filter_map(|(name, value)| value.to_str().ok().map(|value| (name.as_str(), value)))
+        .collect();
+    let remote = crate::common::protocol::http::resolve_client_addr(
+        &header_refs,
+        trusted_x_forwarded_for,
+        remote,
+    );
     let path = cfg.get_normalized_path();
     let options = req.method() == "OPTIONS";
     let respond = |status, body, stream| {
@@ -563,7 +625,9 @@ async fn serve(
     } else {
         let entry = session(&id, cfg, sessions).await;
         if entry.connected.swap(true, Ordering::SeqCst) {
-            return respond(StatusCode::CONFLICT, http::empty(), false);
+            // Go #7579: duplicate GET on an active session -> 403
+            crate::common::errors::log_info("duplicate GET request on session");
+            return respond(StatusCode::FORBIDDEN, http::empty(), false);
         }
         stop = entry.stop.clone();
         reader = entry.upload_queue.reader();
@@ -592,7 +656,7 @@ async fn serve(
         .keep_response_open_until_close(),
     );
     accepted
-        .send(Some(logical))
+        .send(Some((logical, remote)))
         .await
         .map_err(|_| Error::Closed)?;
     respond(StatusCode::OK, down_body, true)
@@ -639,10 +703,9 @@ impl SplitHttpHub {
                 let stop = cancel.clone();
                 tokio::spawn(async move {
                     loop {
-                        let next =
-                            tokio::select! {_ = stop.cancelled()=>break,next=requests.recv()=>next};
+                        let next = tokio::select! {_ = stop.cancelled()=>break,next=requests.recv_with_remote()=>next};
                         match next {
-                            Some(Some(stream)) => {
+                            Some(Some((stream, remote))) => {
                                 if tx.send((stream, remote)).await.is_err() {
                                     break;
                                 }

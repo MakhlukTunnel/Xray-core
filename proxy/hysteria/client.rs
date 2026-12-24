@@ -177,6 +177,8 @@ pub struct UdpPacketConn {
     writer: UDPWriter,
     reader: UDPReader,
     inter: Arc<InterConn>,
+    /// Host stream-limit permit (client UDP sessions only).
+    _permit: Option<tokio::sync::OwnedSemaphorePermit>,
 }
 
 impl UdpPacketConn {
@@ -187,6 +189,7 @@ impl UdpPacketConn {
             writer: UDPWriter::new(conn.clone(), default_addr),
             reader: UDPReader::new(conn),
             inter,
+            _permit: None,
         })
     }
     pub fn set_first(&self, packet: (Vec<u8>, Destination)) {
@@ -217,6 +220,7 @@ impl PacketConn for UdpPacketConn {
 /// the TCP response before any downlink bytes (Go runs both
 /// directions concurrently; ordering on the wire is the same).
 struct TcpConnStream {
+    _permit: Option<tokio::sync::OwnedSemaphorePermit>,
     inner: BoxStream,
     request: Option<Vec<u8>>,
     request_written: usize,
@@ -226,6 +230,7 @@ struct TcpConnStream {
 impl TcpConnStream {
     fn new(inner: BoxStream, target: &Destination) -> Self {
         Self {
+            _permit: None,
             inner,
             request: Some(write_tcp_request(&target.net_addr())),
             request_written: 0,
@@ -349,20 +354,36 @@ impl AsyncWrite for TcpConnStream {
     }
 }
 
+/// Host-set concurrent flow limits per Hysteria outbound
+/// (Android FFI `HysteriaStreamLimits`); unset means the
+/// QUIC transport limits alone apply, as in Go. Clients built
+/// after registration capture the limits; excess flows wait
+/// for a slot instead of opening more streams/sessions.
+static STREAM_LIMITS: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+
+pub fn register_stream_limits(limits: Option<(usize, usize)>) {
+    *STREAM_LIMITS.lock().unwrap() = limits;
+}
+
 pub struct HysteriaClient {
     pub tag: String,
     pub server: Destination,
     settings: DialSettings,
     cached: tokio::sync::Mutex<Option<Arc<TransportClient>>>,
+    tcp_limit: Option<Arc<tokio::sync::Semaphore>>,
+    udp_limit: Option<Arc<tokio::sync::Semaphore>>,
 }
 
 impl HysteriaClient {
     pub fn new(tag: impl Into<String>, server: Destination, settings: DialSettings) -> Self {
+        let limits = *STREAM_LIMITS.lock().unwrap();
         Self {
             tag: tag.into(),
             server,
             settings,
             cached: tokio::sync::Mutex::new(None),
+            tcp_limit: limits.map(|(tcp, _)| Arc::new(tokio::sync::Semaphore::new(tcp.max(1)))),
+            udp_limit: limits.map(|(_, udp)| Arc::new(tokio::sync::Semaphore::new(udp.max(1)))),
         }
     }
     async fn client(&self) -> Result<Arc<TransportClient>> {
@@ -388,6 +409,16 @@ impl OutboundHandler for HysteriaClient {
             let conn = self.connect_packet(session).await?;
             return Ok(crate::common::net::packet_conn_stream(conn));
         }
+        let permit = match &self.tcp_limit {
+            Some(limit) => Some(
+                limit
+                    .clone()
+                    .acquire_owned()
+                    .await
+                    .map_err(|_| Error::Message("hysteria stream limit closed".into()))?,
+            ),
+            None => None,
+        };
         let client = self.client().await?;
         crate::common::errors::log_info(format!(
             "tunneling request to {} via TCP:{}",
@@ -396,11 +427,22 @@ impl OutboundHandler for HysteriaClient {
         ));
         let stream = client.tcp().await?;
         let mut wrapped = TcpConnStream::new(stream, &session.destination);
+        wrapped._permit = permit;
         // Flush the TCP request eagerly like Go's buffered writer.
         wrapped.write_all(&[]).await.map_err(Error::Io)?;
         Ok(Box::pin(wrapped))
     }
     async fn connect_packet(&self, session: &SessionContext) -> Result<BoxPacketConn> {
+        let permit = match &self.udp_limit {
+            Some(limit) => Some(
+                limit
+                    .clone()
+                    .acquire_owned()
+                    .await
+                    .map_err(|_| Error::Message("hysteria stream limit closed".into()))?,
+            ),
+            None => None,
+        };
         let client = self.client().await?;
         crate::common::errors::log_info(format!(
             "tunneling request to {} via UDP:{}",
@@ -411,6 +453,10 @@ impl OutboundHandler for HysteriaClient {
             return Err(Error::Message("udp requires hysteria udp transport".into()));
         }
         let inter = client.udp();
-        Ok(UdpPacketConn::new(inter, session.destination.net_addr()) as BoxPacketConn)
+        let mut conn = UdpPacketConn::new(inter, session.destination.net_addr());
+        if let Some(conn) = Arc::get_mut(&mut conn) {
+            conn._permit = permit;
+        }
+        Ok(conn as BoxPacketConn)
     }
 }

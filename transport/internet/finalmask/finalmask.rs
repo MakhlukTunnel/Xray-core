@@ -288,6 +288,7 @@ use super::proxyprotocol;
 use super::realm;
 use super::salamander;
 use super::udphop;
+#[cfg(not(feature = "client-only"))]
 use super::xdns;
 use crate::common::net::{BoxStream, Destination};
 use std::future::Future;
@@ -302,6 +303,10 @@ pub enum TcpMaskLayer {
     ProxyProtocol(proxyprotocol::Config),
     Fragment(fragment::Config),
     HeaderCustom(custom::TCPConfig),
+    #[cfg(not(feature = "client-only"))]
+    Sudoku(super::sudoku::SudokuConfig),
+    #[cfg(not(feature = "client-only"))]
+    Xmc(super::xmc::Config),
 }
 
 /// Go `mkcp-legacy` builds one of three header conns.
@@ -324,7 +329,14 @@ pub enum UdpMaskLayer {
     HeaderCustom(custom::UDPConfig),
     HeaderCustomStandalone(custom::UDPStandaloneConfig),
     Realm(realm::Config),
+    #[cfg(not(feature = "client-only"))]
     Xdns(xdns::Config),
+    #[cfg(not(feature = "client-only"))]
+    Sudoku(super::sudoku::SudokuConfig),
+    #[cfg(not(feature = "client-only"))]
+    Xicmp(super::xicmp::conn::Config),
+    #[cfg(not(feature = "client-only"))]
+    Turn(super::turn::Config),
 }
 
 impl UdpMaskLayer {
@@ -341,7 +353,14 @@ impl UdpMaskLayer {
             Self::HeaderCustom(_) => "*custom.UDPConfig",
             Self::HeaderCustomStandalone(_) => "*custom.UDPStandaloneConfig",
             Self::Realm(_) => "*realm.Config",
+            #[cfg(not(feature = "client-only"))]
             Self::Xdns(_) => "*xdns.Config",
+            #[cfg(not(feature = "client-only"))]
+            Self::Sudoku(_) => "*sudoku.Config",
+            #[cfg(not(feature = "client-only"))]
+            Self::Xicmp(_) => "*xicmp.Config",
+            #[cfg(not(feature = "client-only"))]
+            Self::Turn(_) => "*turn.Config",
         }
     }
     /// Go `HeaderConn()` marker: in-place header writers managed by the
@@ -351,7 +370,17 @@ impl UdpMaskLayer {
     }
     /// Go `HandleDial()` marker: the mask owns the dial itself.
     fn handles_dial(&self) -> bool {
+        #[cfg(not(feature = "client-only"))]
+        if matches!(self, Self::Xicmp(_) | Self::Turn(_)) {
+            return true;
+        }
         matches!(self, Self::UdpHop(_))
+    }
+    /// Go `HandleListen` marker (xicmp server owns its socket).
+    #[allow(dead_code)]
+    fn handles_listen(&self) -> bool {
+        #[cfg(not(feature = "client-only"))]
+        matches!(self, Self::Xicmp(_))
     }
 }
 
@@ -498,6 +527,7 @@ impl MaskPacketConn for RealmServerConn {
     }
 }
 
+#[cfg(not(feature = "client-only"))]
 #[async_trait::async_trait]
 impl MaskPacketConn for xdns::XdnsClient {
     async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
@@ -514,6 +544,7 @@ impl MaskPacketConn for xdns::XdnsClient {
     }
 }
 
+#[cfg(not(feature = "client-only"))]
 #[async_trait::async_trait]
 impl MaskPacketConn for xdns::XdnsServer {
     async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
@@ -634,6 +665,18 @@ struct CustomUdpConn {
 #[async_trait::async_trait]
 impl MaskPacketConn for CustomUdpConn {
     async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
+        // Go #7723: drop UDP packets that do not fit the mask buffer.
+        let header_size = match &self.state {
+            CustomUdpState::Client(c) => c.size(),
+            CustomUdpState::Server(c) => c.size(),
+        };
+        if header_size + payload.len() > UDP_SIZE {
+            crate::common::errors::log_error(format!(
+                "[mask] drop packet to {addr} with size {}",
+                payload.len()
+            ));
+            return Ok(0);
+        }
         let local = self.inner.local_addr().ok();
         let wrapped = match &self.state {
             CustomUdpState::Client(c) => c.wrap_payload_to(payload, local, Some(addr)),
@@ -1056,6 +1099,12 @@ impl FinalMask {
                 }
                 TcpMaskLayer::Fragment(config) => Box::pin(config.wrap_conn_client(conn)?),
                 TcpMaskLayer::HeaderCustom(config) => sync_stream(config.wrap_conn_client(conn)),
+                #[cfg(not(feature = "client-only"))]
+                TcpMaskLayer::Sudoku(config) => sudoku_tcp_stream(conn, config, true)?,
+                #[cfg(not(feature = "client-only"))]
+                TcpMaskLayer::Xmc(config) => {
+                    super::xmc::wrap_conn_client(conn, config, dest).await?
+                }
             };
         }
         Ok(conn)
@@ -1086,6 +1135,10 @@ impl FinalMask {
                 }
                 TcpMaskLayer::Fragment(config) => Box::pin(config.wrap_conn_server(conn)?),
                 TcpMaskLayer::HeaderCustom(config) => sync_stream(config.wrap_conn_server(conn)),
+                #[cfg(not(feature = "client-only"))]
+                TcpMaskLayer::Sudoku(config) => sudoku_tcp_stream(conn, config, false)?,
+                #[cfg(not(feature = "client-only"))]
+                TcpMaskLayer::Xmc(config) => super::xmc::wrap_conn_server(conn, config)?,
             };
         }
         Ok(conn)
@@ -1215,6 +1268,7 @@ impl FinalMask {
                     )))))
                 }
             }
+            #[cfg(not(feature = "client-only"))]
             UdpMaskLayer::Xdns(config) => {
                 if client {
                     // Go NewClient ignores the passed conn and dials its
@@ -1228,6 +1282,35 @@ impl FinalMask {
                     })?;
                     config.wrap_packet_conn_server(socket).await?
                 }
+            }
+            #[cfg(not(feature = "client-only"))]
+            UdpMaskLayer::Sudoku(config) => {
+                let inner = need_inner(inner)?;
+                Arc::new(SudokuUdpMaskConn {
+                    inner,
+                    conn: super::sudoku::SudokuUdpConn::new(config)?,
+                })
+            }
+            #[cfg(not(feature = "client-only"))]
+            UdpMaskLayer::Xicmp(config) => {
+                if client {
+                    super::xicmp::conn::ClientConn::new(config, *dest)?
+                } else {
+                    super::xicmp::conn::ServerConn::new(config)?
+                }
+            }
+            #[cfg(not(feature = "client-only"))]
+            UdpMaskLayer::Turn(config) => {
+                if !client {
+                    return Err(Error::Message("turn: client only".into()));
+                }
+                let dial = dial_udp.clone();
+                let alloc = super::turn::acquire(config, move |server| {
+                    let dial = dial.clone();
+                    async move { dial(server).await }
+                })
+                .await?;
+                Arc::new(alloc.new_conn(*dest))
             }
             UdpMaskLayer::MkcpLegacy(_) | UdpMaskLayer::Salamander(_) => {
                 unreachable!("header masks are grouped by the manager")
@@ -1381,6 +1464,143 @@ impl crate::common::net::packet::DatagramSocket for MaskDatagramSocket {
         self.0
             .local_addr()
             .map_err(|e| std::io::Error::other(e.to_string()))
+    }
+}
+
+/// Sudoku TCP stream: plaintext duplex relayed through the sudoku
+/// codec (client pure-up/packed-down, server packed-down/pure-up).
+#[cfg(not(feature = "client-only"))]
+fn sudoku_tcp_stream(
+    stream: BoxStream,
+    config: &super::sudoku::SudokuConfig,
+    is_client: bool,
+) -> Result<BoxStream> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut encoder = super::sudoku::SudokuTcpConn::new(config, is_client)?;
+    let mut decoder = super::sudoku::SudokuTcpConn::new(config, is_client)?;
+    let (plain, plain_peer) = tokio::io::duplex(64 * 1024);
+    let (mut read_half, mut write_half) = tokio::io::split(stream);
+    tokio::spawn(async move {
+        let (mut plain_read, mut plain_write) = tokio::io::split(plain_peer);
+        let reader = async {
+            let mut buf = vec![0u8; 32 * 1024];
+            loop {
+                let n = read_half.read(&mut buf).await?;
+                if n == 0 {
+                    break;
+                }
+                let decoded = decoder.decode_stream(&buf[..n])?;
+                if !decoded.is_empty() {
+                    plain_write.write_all(&decoded).await?;
+                }
+            }
+            plain_write.shutdown().await?;
+            Ok::<(), Error>(())
+        };
+        let writer = async {
+            let mut buf = vec![0u8; 32 * 1024];
+            loop {
+                let n = plain_read.read(&mut buf).await?;
+                if n == 0 {
+                    break;
+                }
+                let encoded = encoder.encode_stream(&buf[..n])?;
+                write_half.write_all(&encoded).await?;
+            }
+            write_half.shutdown().await?;
+            Ok::<(), Error>(())
+        };
+        tokio::select! {
+            _ = reader => {}
+            _ = writer => {}
+        }
+    });
+    Ok(Box::pin(plain))
+}
+
+#[cfg(not(feature = "client-only"))]
+struct SudokuUdpMaskConn {
+    inner: BoxMaskPacketConn,
+    conn: super::sudoku::SudokuUdpConn,
+}
+#[cfg(not(feature = "client-only"))]
+#[async_trait::async_trait]
+impl MaskPacketConn for SudokuUdpMaskConn {
+    async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
+        let wire = self.conn.mask(payload)?;
+        self.inner.send_to(&wire, addr).await?;
+        Ok(payload.len())
+    }
+    async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+        let mut packet = vec![0u8; UDP_SIZE.max(buf.len()) * 4];
+        loop {
+            let (n, addr) = self.inner.recv_from(&mut packet).await?;
+            match self.conn.unmask(&packet[..n]) {
+                Ok(payload) => {
+                    let n = payload.len().min(buf.len());
+                    buf[..n].copy_from_slice(&payload[..n]);
+                    return Ok((n, addr));
+                }
+                Err(_) => continue,
+            }
+        }
+    }
+    fn local_addr(&self) -> Result<SocketAddr> {
+        self.inner.local_addr()
+    }
+    fn close(&self) {
+        self.inner.close();
+    }
+}
+
+#[cfg(not(feature = "client-only"))]
+#[async_trait::async_trait]
+impl MaskPacketConn for super::xicmp::conn::ClientConn {
+    async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
+        super::xicmp::conn::ClientConn::send_to(self, payload, addr).await
+    }
+    async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+        super::xicmp::conn::ClientConn::recv_from(self, buf).await
+    }
+    fn local_addr(&self) -> Result<SocketAddr> {
+        Ok(super::xicmp::conn::ClientConn::local_addr(self))
+    }
+    fn close(&self) {
+        super::xicmp::conn::ClientConn::close(self);
+    }
+}
+
+#[cfg(not(feature = "client-only"))]
+#[async_trait::async_trait]
+impl MaskPacketConn for super::xicmp::conn::ServerConn {
+    async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
+        super::xicmp::conn::ServerConn::send_to(self, payload, addr).await
+    }
+    async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+        super::xicmp::conn::ServerConn::recv_from(self, buf).await
+    }
+    fn local_addr(&self) -> Result<SocketAddr> {
+        Ok(super::xicmp::conn::ServerConn::local_addr(self))
+    }
+    fn close(&self) {
+        super::xicmp::conn::ServerConn::close(self);
+    }
+}
+
+#[cfg(not(feature = "client-only"))]
+#[async_trait::async_trait]
+impl MaskPacketConn for super::turn::TurnConn {
+    async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
+        super::turn::TurnConn::send_to(self, payload, addr).await
+    }
+    async fn recv_from(&self, buf: &mut [u8]) -> Result<(usize, SocketAddr)> {
+        super::turn::TurnConn::recv_from(self, buf).await
+    }
+    fn local_addr(&self) -> Result<SocketAddr> {
+        Ok(super::turn::TurnConn::local_addr(self))
+    }
+    fn close(&self) {
+        super::turn::TurnConn::close(self);
     }
 }
 

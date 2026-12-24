@@ -17,7 +17,7 @@ fn config(v: Value) -> Config {
 fn outbound(protocol: &str, id: &str) -> Value {
     match protocol {
         "ssh" => {
-            json!({"address":"127.0.0.1","username":"tester","password":id,"connectTimeout":15})
+            json!({"address":"127.0.0.1","username":"tester@example.com","password":id,"connectTimeout":15})
         }
         "socks" | "http" => json!({"servers":[{"address":"127.0.0.1","port":443}]}),
         "trojan" => json!({"servers":[{"address":"127.0.0.1","port":443,"password":id}]}),
@@ -32,7 +32,7 @@ fn outbound(protocol: &str, id: &str) -> Value {
 fn inbound(protocol: &str, id: &str) -> Value {
     match protocol {
         "ssh" => {
-            json!({"clients":[{"username":"tester","password":id}]})
+            json!({"clients":[{"email":"tester@example.com","password":id}]})
         }
         "trojan" => json!({"clients":[{"password":id}]}),
         "shadowsocks" => {

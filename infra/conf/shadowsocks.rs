@@ -79,9 +79,9 @@ pub fn cipher_from_string(method: &str) -> config_pb::CipherType {
 }
 fn account(method: &str, password: &str) -> Result<TypedMessage> {
     if method.to_ascii_lowercase().starts_with("2022-") {
-        return Err(Error::Unsupported(
-            "Shadowsocks 2022 is excluded from xray-rs".into(),
-        ));
+        // Per-user 2022 methods are not a legacy account; the
+        // top-level method selects SS2022 (build_2022 below).
+        return Err(Error::Config(format!("unknown cipher method: {method}")));
     }
     if password.is_empty() {
         return Err(Error::Config(
@@ -102,14 +102,116 @@ fn account(method: &str, password: &str) -> Result<TypedMessage> {
         .encode_to_vec(),
     ))
 }
+pub struct Shadowsocks2022Server {
+    pub method: crate::proxy::shadowsocks_2022::Method,
+    pub master_psk: Vec<u8>,
+    pub users: Vec<(String, u32, Vec<u8>)>,
+    pub relay: Vec<(String, u32, Vec<u8>, crate::common::net::Destination)>,
+    pub udp: bool,
+}
 impl ShadowsocksServerConfig {
-    pub fn build(&self) -> Result<config_pb::ServerConfig> {
-        // Top-level method can select SS-2022 even when clients are present.
-        if self.method.to_ascii_lowercase().starts_with("2022-") {
-            return Err(Error::Unsupported(
-                "Shadowsocks 2022 is excluded from xray-rs".into(),
-            ));
+    pub fn is_2022(&self) -> bool {
+        crate::proxy::shadowsocks_2022::Method::parse(&self.method).is_some()
+    }
+    /// Go `buildShadowsocks2022`: single / multi-user (EIH) / relay.
+    pub fn build_2022(&self) -> Result<Shadowsocks2022Server> {
+        use crate::proxy::shadowsocks_2022::{Method, parse_key};
+        let method = Method::parse(&self.method)
+            .ok_or_else(|| Error::Config(format!("unknown cipher method: {}", self.method)))?;
+        let master_psk = parse_key(&self.password, method.key_len())?;
+        let users = self.clients.as_ref().or(self.users.as_ref());
+        let network = self.network.clone();
+        let udp = network
+            .as_ref()
+            .is_none_or(|list| list.iter().any(|n| n.eq_ignore_ascii_case("udp")));
+        match users {
+            None => Ok(Shadowsocks2022Server {
+                method,
+                master_psk: master_psk.clone(),
+                users: vec![(
+                    self.email.clone().unwrap_or_default(),
+                    self.level.unwrap_or_default() as u32,
+                    master_psk,
+                )],
+                relay: Vec::new(),
+                udp,
+            }),
+            Some(users) if users.is_empty() => Ok(Shadowsocks2022Server {
+                method,
+                master_psk: master_psk.clone(),
+                users: vec![(
+                    self.email.clone().unwrap_or_default(),
+                    self.level.unwrap_or_default() as u32,
+                    master_psk,
+                )],
+                relay: Vec::new(),
+                udp,
+            }),
+            Some(users) => {
+                if method.is_chacha() {
+                    return Err(Error::Config(
+                        "shadowsocks 2022 (multi-user): only blake3-aes-*-gcm methods are supported"
+                            .into(),
+                    ));
+                }
+                if users[0].address.is_none() {
+                    let mut resolved = Vec::new();
+                    for user in users {
+                        if !user.method.is_empty() {
+                            return Err(Error::Config(
+                                "shadowsocks 2022 (multi-user): users must have empty method"
+                                    .into(),
+                            ));
+                        }
+                        resolved.push((
+                            user.email.clone(),
+                            user.level as u32,
+                            parse_key(&user.password, method.key_len())?,
+                        ));
+                    }
+                    Ok(Shadowsocks2022Server {
+                        method,
+                        master_psk,
+                        users: resolved,
+                        relay: Vec::new(),
+                        udp,
+                    })
+                } else {
+                    let mut relay = Vec::new();
+                    for user in users {
+                        if !user.method.is_empty() {
+                            return Err(Error::Config(
+                                "shadowsocks 2022 (relay): users must have empty method".into(),
+                            ));
+                        }
+                        let address = user.address.as_deref().ok_or_else(|| {
+                            Error::Config(
+                                "shadowsocks 2022 (relay): all users must have relay address"
+                                    .into(),
+                            )
+                        })?;
+                        relay.push((
+                            user.email.clone(),
+                            user.level as u32,
+                            parse_key(&user.password, method.key_len())?,
+                            crate::common::net::Destination::tcp(
+                                crate::common::net::parse_address(address),
+                                user.port,
+                            ),
+                        ));
+                    }
+                    Ok(Shadowsocks2022Server {
+                        method,
+                        master_psk,
+                        users: Vec::new(),
+                        relay,
+                        udp,
+                    })
+                }
+            }
         }
+    }
+    pub fn build(&self) -> Result<config_pb::ServerConfig> {
         let users = if let Some(users) = self.clients.as_ref().or(self.users.as_ref()) {
             // Go processes users with task.ParallelForN into indexed
             // config.Users slots.

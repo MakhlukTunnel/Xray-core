@@ -310,9 +310,28 @@ impl Client {
     }
 
     async fn establish(&self) -> Result<Arc<Tunnel>> {
-        let conn = tokio::time::timeout(ESTABLISH_TIMEOUT, dial(&self.server, &self.settings))
-            .await
-            .map_err(|_| Error::Timeout)??;
+        // Go #7705: retry transient dial errors, exponential backoff
+        // 5 attempts from 100ms, bounded by the establish timeout.
+        let conn = tokio::time::timeout(ESTABLISH_TIMEOUT, async {
+            let mut attempt = 0u32;
+            loop {
+                match dial(&self.server, &self.settings).await {
+                    Ok(conn) => return Ok(conn),
+                    Err(e) => {
+                        attempt += 1;
+                        if attempt >= 5 || self.closed.load(Ordering::SeqCst) {
+                            return Err(e);
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(
+                            100u64 << (attempt - 1),
+                        ))
+                        .await;
+                    }
+                }
+            }
+        })
+        .await
+        .map_err(|_| Error::Timeout)??;
         let local = conn.local_addrs().to_vec();
         // Go newTunnel: keep DNS servers reachable from the
         // assigned families; warn and keep all if none match.

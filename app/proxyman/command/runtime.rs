@@ -64,10 +64,44 @@ impl HandlerService {
             .user_manager()
             .ok_or_else(|| Error::Config("proxy is not a UserManager".into()))?;
         match operation {
-            Operation::Add(user) => manager
-                .add_user(user)
-                .map_err(|error| error.context("failed to parse user"))?,
-            Operation::Remove(email) => manager.remove_user(&email)?,
+            Operation::Add(user) => {
+                let email = user.email.clone();
+                manager
+                    .add_user(user)
+                    .map_err(|error| error.context("failed to parse user"))?;
+                // A re-added user may dispatch again; lift the
+                // removal tombstone for this inbound.
+                if let Some(dispatcher) = &self.dispatcher {
+                    dispatcher
+                        .connection_registry()
+                        .clear_removed_user(&req.tag, &email);
+                }
+            }
+            Operation::Remove(email) => {
+                // Session user emails carry the stored casing;
+                // resolve it before removal so the force-close
+                // matches live connections even when the RPC
+                // email differs in case (trojan/vless/ss).
+                let canonical = manager
+                    .get_user(&email)
+                    .map(|user| user.email)
+                    .unwrap_or_else(|| email.clone());
+                manager.remove_user(&email)?;
+                // Go #7545: close the removed user's live
+                // connections on this inbound, every protocol:
+                // dispatched streams/packets register in the
+                // connection registry under (inbound, email),
+                // and the removal tombstone pre-cancels new
+                // child dispatches from carriers that outlive
+                // the removal (mux/SSH/QUIC sessions).
+                if let Some(dispatcher) = &self.dispatcher {
+                    let registry = dispatcher.connection_registry();
+                    registry.close_by_user(&req.tag, &canonical);
+                    if canonical != email {
+                        registry.close_by_user(&req.tag, &email);
+                    }
+                }
+            }
         }
         Ok(AlterInboundResponse {})
     }
@@ -134,6 +168,7 @@ impl HandlerService {
         let config = req
             .inbound
             .ok_or_else(|| Error::Config("missing inbound config".into()))?;
+        let config_tag = config.tag.clone();
         let (addresses, handler) = super::builder::inbound(config)?;
         manager
             .add_handler(std::sync::Arc::new(
@@ -144,6 +179,11 @@ impl HandlerService {
                 ),
             ))
             .await?;
+        // A fresh handler under this tag starts without the
+        // previous handler's user-removal tombstones.
+        dispatcher
+            .connection_registry()
+            .clear_removed_inbound(&config_tag);
         Ok(AddInboundResponse {})
     }
     pub async fn add_outbound_rpc(&self, req: AddOutboundRequest) -> Result<AddOutboundResponse> {
@@ -230,6 +270,12 @@ impl HandlerService {
             .ok_or_else(|| Error::NotFound("inbound manager".into()))?
             .remove_handler(&req.tag)
             .await?;
+        // Go #7545: close the removed inbound's live connections.
+        if let Some(dispatcher) = &self.dispatcher {
+            let registry = dispatcher.connection_registry();
+            registry.close_by_inbound(&req.tag);
+            registry.clear_removed_inbound(&req.tag);
+        }
         Ok(RemoveInboundResponse {})
     }
 

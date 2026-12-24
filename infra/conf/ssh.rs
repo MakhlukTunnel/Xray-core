@@ -17,10 +17,11 @@ pub fn build_inbound(
     let network = network.unwrap_or("tcp").to_ascii_lowercase();
     if !matches!(
         network.as_str(),
-        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade"
+        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade" | "grpc"
     ) {
         return Err(Error::Unsupported(
-            "SSH inbound accepts raw/tcp/websocket/httpupgrade/httpcustom/slowdns carriers".into(),
+            "SSH inbound accepts raw/tcp/websocket/httpupgrade/grpc/httpcustom/slowdns carriers"
+                .into(),
         ));
     }
     let settings: p::ssh::InboundSettings = serde_json::from_value(
@@ -29,22 +30,14 @@ pub fn build_inbound(
             .unwrap_or_else(|| serde_json::json!({})),
     )
     .map_err(|error| Error::Config(format!("Invalid SSH inbound settings: {error}")))?;
-    let server = p::ssh::InboundServer::new(tag, settings)?;
-    // User/clients stay per inbound/transport like every other
-    // protocol; only the prelude layer differs by network.
-    let server = if network == "httpcustom" {
-        let custom = match httpcustom {
-            Some(settings) => {
-                settings.validate_inbound()?;
-                settings.response.clone().unwrap_or_default()
-            }
-            None => String::new(),
-        };
-        server.with_httpcustom_prelude(custom.into_bytes())
-    } else {
-        server
-    };
-    Ok(Arc::new(server))
+    // The httpcustom prelude hub is a generic inbound worker
+    // layer now (all protocols); settings only validated here.
+    if network == "httpcustom"
+        && let Some(settings) = httpcustom
+    {
+        settings.validate_inbound()?;
+    }
+    Ok(Arc::new(p::ssh::InboundServer::new(tag, settings)?))
 }
 
 pub fn build_outbound_settings(settings: Option<serde_json::Value>) -> Result<p::ssh::Settings> {
@@ -55,10 +48,10 @@ pub fn build_outbound_settings(settings: Option<serde_json::Value>) -> Result<p:
 pub fn validate_outbound_stream(network: &str, security: Option<&str>) -> Result<()> {
     if !matches!(
         network.to_ascii_lowercase().as_str(),
-        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade"
+        "tcp" | "raw" | "httpcustom" | "slowdns" | "ws" | "websocket" | "httpupgrade" | "grpc"
     ) {
         return Err(Error::Unsupported(
-            "SSH currently supports raw/tcp, websocket, httpupgrade, HTTP Custom and SlowDNS carriers".into(),
+            "SSH currently supports raw/tcp, websocket, httpupgrade, gRPC, HTTP Custom and SlowDNS carriers".into(),
         ));
     }
     if !matches!(security.unwrap_or("none"), "" | "none" | "tls") {

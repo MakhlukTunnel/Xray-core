@@ -129,7 +129,7 @@ async fn slowdns_ssh_outbound_interoperates_with_rust_proxy_across_concurrent_se
         "inbounds": [
             {
                 "tag":"ssh-raw", "protocol":"ssh", "listen":"127.0.0.1", "port":ssh_port,
-                "settings":{"clients":[{"username":"tester", "password":"testpass", "expiresAt":"2999-12-31 23:59:59"}]},
+                "settings":{"clients":[{"email":"tester@example.com", "password":"testpass", "expiresAt":"2999-12-31 23:59:59"}]},
                 "streamSettings":{"network":"raw"}
             },
             {
@@ -179,7 +179,7 @@ async fn slowdns_ssh_outbound_interoperates_with_rust_proxy_across_concurrent_se
     assert!(ready, "rust_proxy raw SSH listener did not start");
 
     let settings: ssh::Settings = serde_json::from_value(json!({
-        "address":"127.0.0.1", "port":ssh_port, "username":"tester", "password":"testpass",
+        "address":"127.0.0.1", "port":ssh_port, "username":"tester@example.com", "password":"testpass",
         "connectTimeout":45
     }))
     .unwrap();
@@ -196,7 +196,7 @@ async fn slowdns_ssh_outbound_interoperates_with_rust_proxy_across_concurrent_se
         .unwrap()
         .with_carrier(carrier);
     let second_settings: ssh::Settings = serde_json::from_value(json!({
-        "address":"127.0.0.1", "port":ssh_port, "username":"tester", "password":"testpass",
+        "address":"127.0.0.1", "port":ssh_port, "username":"tester@example.com", "password":"testpass",
         "connectTimeout":45
     }))
     .unwrap();

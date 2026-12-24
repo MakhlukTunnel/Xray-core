@@ -115,26 +115,26 @@ mod tests {
 
     #[test]
     fn test_convert_pb_unsupported_is_honest_error() {
-        // Sudoku/XICMP/XMC stay excluded; ws rawRequest has no
+        // Sudoku encodes to protobuf now; ws rawRequest has no
         // websocket.Config proto field in Go or the fork.
-        for stream in [
-            serde_json::json!({"network": "tcp",
-                "finalmask": {"udp": [{"type": "sudoku",
-                    "settings": {"password": "x"}}]}}),
-            serde_json::json!({"network": "ws",
-                "wsSettings": {"path": "/", "rawRequest": "GET / HTTP/1.1\r\n\r\n"}}),
-        ] {
-            let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
-                "outbounds": [{"tag": "x", "protocol": "freedom",
-                    "streamSettings": stream}]
-            }))
-            .unwrap();
-            let error = encode_proto_config(&config).unwrap_err();
-            assert!(
-                error.to_string().contains("sudoku") || error.to_string().contains("rawRequest"),
-                "{error}"
-            );
-        }
+        let sudoku_config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
+            "outbounds": [{"tag": "x", "protocol": "freedom",
+                "streamSettings": {"network": "tcp",
+                    "finalmask": {"udp": [{"type": "sudoku",
+                        "settings": {"password": "x"}}]}}}]
+        }))
+        .unwrap();
+        #[cfg(not(feature = "client-only"))]
+        assert!(encode_proto_config(&sudoku_config).is_ok());
+        let stream = serde_json::json!({"network": "ws",
+            "wsSettings": {"path": "/", "rawRequest": "GET / HTTP/1.1\r\n\r\n"}});
+        let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
+            "outbounds": [{"tag": "x", "protocol": "freedom",
+                "streamSettings": stream}]
+        }))
+        .unwrap();
+        let error = encode_proto_config(&config).unwrap_err();
+        assert!(error.to_string().contains("rawRequest"), "{error}");
     }
 
     fn encode_json(value: serde_json::Value) -> Vec<u8> {
@@ -156,14 +156,14 @@ mod tests {
             "inbounds": [{
                 "tag": "ssh-in", "listen": "127.0.0.1", "port": 2222,
                 "protocol": "ssh",
-                "settings": {"clients": [{"username": "alice", "password": "pw"}],
+                "settings": {"clients": [{"email": "alice@example.com", "password": "pw"}],
                              "maxChannels": 128},
                 "streamSettings": {"network": "tcp", "security": "none"}
             }],
             "outbounds": [{
                 "tag": "ssh-out", "protocol": "ssh",
                 "settings": {"address": "203.0.113.10", "port": 2222,
-                             "username": "alice", "password": "pw",
+                             "username": "alice@example.com", "password": "pw",
                              "udpGatewayPorts": [7300, 7200]},
                 "streamSettings": {"network": "httpcustom", "security": "none",
                     "httpcustomSettings": {"host": "example.com", "path": "/tunnel",
@@ -177,7 +177,11 @@ mod tests {
         assert_eq!(inbound.type_name(), "xray.proxy.ssh.InboundConfig");
         let inbound_cfg =
             crate::proxy::ssh::config_pb::InboundConfig::decode(inbound.value.as_slice()).unwrap();
-        assert_eq!(inbound_cfg.clients[0].username, "alice");
+        assert_eq!(inbound_cfg.users[0].email, "alice@example.com");
+        assert_eq!(
+            inbound_cfg.users[0].account.as_ref().unwrap().type_name(),
+            "xray.proxy.ssh.Account"
+        );
         assert_eq!(inbound_cfg.max_channels, Some(128));
         // JSON defaults ride along; no host key is invented.
         assert_eq!(inbound_cfg.authentication_timeout, Some(60));
@@ -702,13 +706,13 @@ mod tests {
         let config: crate::infra::conf::Config = serde_json::from_value(serde_json::json!({
             "inbounds": [{"tag": "ssh-in", "listen": "127.0.0.1", "port": 2222,
                 "protocol": "ssh",
-                "settings": {"clients": [{"username": "tester",
+                "settings": {"clients": [{"email": "tester@example.com",
                                           "password": "test-password"}]},
                 "streamSettings": {"network": "tcp", "security": "none",
                                    "tcpSettings": header}}],
             "outbounds": [{"tag": "ssh-out", "protocol": "ssh",
                 "settings": {"address": "127.0.0.1", "port": 2222,
-                             "username": "tester", "password": "test-password"},
+                             "username": "tester@example.com", "password": "test-password"},
                 "streamSettings": {"network": "raw", "security": "none",
                                    "rawSettings": header}}]
         }))
@@ -724,7 +728,7 @@ mod tests {
                 "outbound httpcustom",
                 serde_json::json!({"outbounds": [{"tag": "ssh-out", "protocol": "ssh",
                     "settings": {"address": "127.0.0.1", "port": 22,
-                                 "username": "tester", "password": "test-password"},
+                                 "username": "tester@example.com", "password": "test-password"},
                     "streamSettings": {"network": "httpcustom", "security": "none",
                         "httpcustomSettings": {"host": "ssh.example", "path": "/tunnel",
                             "rawRequest": "GET / HTTP/1.1[crlf*2][real_raw]"},
@@ -734,7 +738,7 @@ mod tests {
                 "outbound slowdns",
                 serde_json::json!({"outbounds": [{"tag": "ssh-out", "protocol": "ssh",
                     "settings": {"address": "127.0.0.1", "port": 22,
-                                 "username": "tester", "password": "test-password"},
+                                 "username": "tester@example.com", "password": "test-password"},
                     "streamSettings": {"network": "slowdns", "security": "none",
                         "slowdnsSettings": {"domain": "t.example.com",
                             "publicKey": "00".repeat(32), "resolver": "127.0.0.1"},
@@ -744,7 +748,7 @@ mod tests {
                 "inbound httpcustom",
                 serde_json::json!({"inbounds": [{"tag": "ssh-in", "listen": "127.0.0.1",
                     "port": 2222, "protocol": "ssh",
-                    "settings": {"clients": [{"username": "tester",
+                    "settings": {"clients": [{"email": "tester@example.com",
                                               "password": "test-password"}]},
                     "streamSettings": {"network": "httpcustom", "security": "none",
                                        "tcpSettings": header}}],

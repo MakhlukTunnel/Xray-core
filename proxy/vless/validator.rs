@@ -1,6 +1,5 @@
 use crate::common::errors::{Error, Result};
 use crate::common::protocol::{User, user_pb};
-use crate::common::serial::TypedMessage;
 use crate::common::uuid::Uuid;
 use crate::common::uuid::process_uuid;
 use prost::Message;
@@ -50,26 +49,12 @@ impl MemoryValidator {
             id: user.id.to_string(),
             ..Default::default()
         };
-        user_pb::User {
-            level: user.level,
-            email: user.email.clone(),
-            account: Some(TypedMessage::new(ACCOUNT_TYPE, account.encode_to_vec())),
-        }
+        user_pb::User::with_account(user.email.clone(), user.level, ACCOUNT_TYPE, &account)
     }
 
     fn decode_api_user(proto: &user_pb::User) -> Result<User> {
-        let account = proto
-            .account
-            .as_ref()
-            .ok_or_else(|| Error::Config("Account is missing".into()))?;
-        if account.type_name() != ACCOUNT_TYPE {
-            return Err(Error::Config(format!(
-                "Unknown account type: {}",
-                account.type_name()
-            )));
-        }
-        let account = crate::proxy::vless::account::AccountProto::decode(account.value.as_slice())
-            .map_err(|error| Error::Config(format!("invalid VLESS account: {error}")))?;
+        let account: crate::proxy::vless::account::AccountProto =
+            proto.decode_account(ACCOUNT_TYPE, "VLESS")?;
         if !matches!(account.flow.as_str(), "" | "xtls-rprx-vision") {
             return Err(Error::Config(format!(
                 "unsupported VLESS user flow: {}",

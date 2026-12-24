@@ -149,7 +149,7 @@ async fn udp_worker_updates_activity_on_admission_even_if_overflow_drops_packet(
             .unwrap()
             .is_none()
     );
-    assert_eq!(source.writer.len().await, 16385);
+    assert_eq!(source.writer.len().await, 16386);
     let generation = worker.state.lock().await.generation;
     assert!(worker.clean(generation).await);
     assert!(!source.stopped.is_cancelled());

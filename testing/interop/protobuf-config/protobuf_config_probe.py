@@ -368,7 +368,7 @@ def scenarios(server_port, client_port):
             "port": server_port,
             "protocol": "ssh",
             "settings": {
-                "clients": [{"username": "alice", "password": "pb-secret"}],
+                "clients": [{"email": "alice@example.com", "password": "pb-secret"}],
                 "maxChannels": 256,
             },
         }
@@ -383,7 +383,7 @@ def scenarios(server_port, client_port):
             "settings": {
                 "address": "127.0.0.1",
                 "port": server_port,
-                "username": "alice",
+                "username": "alice@example.com",
                 "password": "pb-secret",
             },
         }

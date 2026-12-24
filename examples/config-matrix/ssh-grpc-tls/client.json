@@ -1,0 +1,52 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "ssh",
+      "settings": {
+        "address": "203.0.113.10",
+        "port": 2222,
+        "username": "alice@example.com",
+        "password": "example-password-change-me",
+        "connectTimeout": 15,
+        "keepAlive": 30,
+        "udpEnabled": true,
+        "dnsOverTcp": true,
+        "udpGatewayHost": "127.0.0.1",
+        "udpGatewayPorts": [
+          7300,
+          7200
+        ]
+      },
+      "streamSettings": {
+        "network": "grpc",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "example.com",
+          "pinnedPeerCertSha256": "af722d7e9b34d07ea4c4426e37ae6797266834478b66819a1b2d342d494812b6"
+        },
+        "grpcSettings": {
+          "serviceName": "ssh"
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ]
+}

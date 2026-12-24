@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "Xray-core"
-version = "26.11.9"
+version = "26.12.22"
 dependencies = [
  "aes",
  "aes-gcm",

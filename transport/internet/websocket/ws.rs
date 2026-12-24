@@ -113,15 +113,38 @@ impl WebSocketStream {
         remote_addr: std::net::SocketAddr,
         heartbeat_period: u32,
     ) -> Result<(BoxStream, std::net::SocketAddr)> {
-        let accepted = super::server::handshake(stream, heartbeat_period).await?;
-        let remote = accepted
-            .forwarded_ip
-            .map(|ip| std::net::SocketAddr::new(ip, 0))
-            .unwrap_or(remote_addr);
-        Ok((accepted.stream, remote))
+        Self::server_handshake_with_trusted(stream, remote_addr, heartbeat_period, &[]).await
+    }
+    /// Like `server_handshake_with_metadata`, with the
+    /// `sockopt.trustedXForwardedFor` marker list: the returned
+    /// remote address is the real client IP from
+    /// CF-Connecting-IP / X-Real-IP / X-Forwarded-For when the
+    /// peer is loopback (localhost listen behind a proxy) or a
+    /// configured CDN marker header is present.
+    pub async fn server_handshake_with_trusted(
+        stream: BoxStream,
+        remote_addr: std::net::SocketAddr,
+        heartbeat_period: u32,
+        trusted_x_forwarded_for: &[String],
+    ) -> Result<(BoxStream, std::net::SocketAddr)> {
+        let accepted = super::server::handshake(
+            stream,
+            heartbeat_period,
+            remote_addr,
+            trusted_x_forwarded_for,
+        )
+        .await?;
+        Ok((accepted.stream, accepted.remote_addr))
     }
     pub async fn server_handshake(stream: BoxStream) -> Result<BoxStream> {
-        Ok(super::server::handshake(stream, 0).await?.stream)
+        Ok(super::server::handshake(
+            stream,
+            0,
+            std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+            &[],
+        )
+        .await?
+        .stream)
     }
     pub async fn server_handshake_with_config(
         stream: BoxStream,
@@ -130,7 +153,14 @@ impl WebSocketStream {
     ) -> Result<BoxStream> {
         // The supplemental Go hub deliberately disables host/path filtering.
         // Keep the public signature while applying that same server contract.
-        Ok(super::server::handshake(stream, 0).await?.stream)
+        Ok(super::server::handshake(
+            stream,
+            0,
+            std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+            &[],
+        )
+        .await?
+        .stream)
     }
 }
 

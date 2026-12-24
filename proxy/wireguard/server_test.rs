@@ -6,18 +6,19 @@ mod tests {
     #[test]
     fn test_wireguard_config_construction() {
         let peer = WireGuardPeer {
-            public_key: "abc".into(),
+            public_key: [3; 32],
             endpoint: "1.2.3.4:51820".into(),
-            keepalive: 25,
+            keep_alive: 25,
+            ..Default::default()
         };
         let cfg = WireGuardConfig {
-            secret_key: "def".into(),
-            address: vec!["10.0.0.2/32".into()],
+            secret_key: [4; 32],
+            address: vec!["10.0.0.2".parse().unwrap()],
             peers: vec![peer],
-            mtu: Some(DEFAULT_MTU),
-            reserved: None,
+            mtu: DEFAULT_MTU as i32,
+            ..Default::default()
         };
         assert_eq!(cfg.peers.len(), 1);
-        assert_eq!(cfg.mtu, Some(1420));
+        assert_eq!(cfg.mtu, 1420);
     }
 }

@@ -1,7 +1,7 @@
 //! Mirrors Go infra/conf/transport_finalmask.go: JSON build layer for
 //! finalmask layers (`finalmask.tcp` / `finalmask.udp` / `quicParams`).
 //!
-//! Sudoku/XMC/XICMP are excluded from xray-rs by project decision and
+//! Sudoku/XMC/XICMP/TURN are core finalmasks, gated out of the client-only build, and
 //! fail as Unsupported instead of building like Go. Built layers are
 //! consumed by the finalmask manager (increment 196).
 
@@ -190,7 +190,16 @@ pub enum BuiltMask {
     HeaderCustomTcp(HeaderCustomTcpConfig),
     HeaderCustomUdp(HeaderCustomUdpConfig),
     Realm(crate::transport::internet::finalmask::realm::Config),
+    #[cfg(not(feature = "client-only"))]
     Xdns(crate::transport::internet::finalmask::xdns::Config),
+    #[cfg(not(feature = "client-only"))]
+    Sudoku(crate::transport::internet::finalmask::sudoku::SudokuConfig),
+    #[cfg(not(feature = "client-only"))]
+    Xicmp(crate::transport::internet::finalmask::xicmp::conn::Config),
+    #[cfg(not(feature = "client-only"))]
+    Turn(crate::transport::internet::finalmask::turn::Config),
+    #[cfg(not(feature = "client-only"))]
+    Xmc(crate::transport::internet::finalmask::xmc::Config),
 }
 
 /// Runtime filter config (increment 184): built masks hold the
@@ -457,6 +466,7 @@ struct RealmJson {
     port_mapping: Option<crate::transport::internet::finalmask::realm::PortMapping>,
 }
 
+#[cfg(not(feature = "client-only"))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct XdnsDomainJson {
     #[serde(default)]
@@ -473,6 +483,7 @@ struct XdnsDomainJson {
     alphabet: String,
 }
 
+#[cfg(not(feature = "client-only"))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct XdnsResolverJson {
     #[serde(default)]
@@ -485,6 +496,7 @@ struct XdnsResolverJson {
     quic_config: Option<QuicParamsConfig>,
 }
 
+#[cfg(not(feature = "client-only"))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct XdnsJson {
     #[serde(default)]
@@ -1136,6 +1148,7 @@ fn build_realm(settings: &Value) -> Result<BuiltMask> {
     ))
 }
 
+#[cfg(not(feature = "client-only"))]
 fn build_xdns(settings: &Value) -> Result<BuiltMask> {
     use crate::transport::internet::finalmask::xdns::config_pb::{
         Config as XdnsConfig, DomainProto, QuicParams, ResolverProto,
@@ -1195,6 +1208,12 @@ fn build_xdns(settings: &Value) -> Result<BuiltMask> {
             .quic_config
             .as_ref()
             .map(|q| {
+                if q.congestion.eq_ignore_ascii_case("brutal") {
+                    return Err(Error::Config(
+                        "XDNS: \"brutal\" is for Hysteria, use \"force-brutal\", \"bbr\" or \"reno\""
+                            .into(),
+                    ));
+                }
                 q.build().map(|b| QuicParams {
                     congestion: b.congestion,
                     bbr_profile: b.bbr_profile,
@@ -1274,14 +1293,111 @@ fn build_xdns(settings: &Value) -> Result<BuiltMask> {
 }
 
 /// Go Mask.Build: dispatch by type for the tcp/udp loader tables.
+#[cfg(not(feature = "client-only"))]
+fn build_sudoku(settings: &Value) -> Result<BuiltMask> {
+    let config: crate::transport::internet::finalmask::sudoku::SudokuConfig = de(settings)?;
+    // Validate tables/ascii/padding at config time like Go use.
+    crate::transport::internet::finalmask::sudoku::SudokuTcpConn::new_client(&config)?;
+    Ok(BuiltMask::Sudoku(config))
+}
+
+#[cfg(not(feature = "client-only"))]
+fn build_xicmp(settings: &Value) -> Result<BuiltMask> {
+    #[derive(serde::Deserialize, Default)]
+    struct Json {
+        #[serde(default)]
+        dgram: bool,
+        #[serde(default)]
+        ips: Vec<String>,
+    }
+    let json: Json = de(settings)?;
+    for ip in &json.ips {
+        ip.parse::<std::net::IpAddr>()
+            .map_err(|e| Error::Message(e.to_string()))?;
+    }
+    Ok(BuiltMask::Xicmp(
+        crate::transport::internet::finalmask::xicmp::conn::Config {
+            dgram: json.dgram,
+            ips: json.ips,
+        },
+    ))
+}
+
+#[cfg(not(feature = "client-only"))]
+fn build_turn(settings: &Value) -> Result<BuiltMask> {
+    #[derive(serde::Deserialize, Default)]
+    struct ServerJson {
+        #[serde(default)]
+        server: String,
+        #[serde(default)]
+        username: String,
+        #[serde(default)]
+        password: String,
+    }
+    #[derive(serde::Deserialize, Default)]
+    struct Json {
+        #[serde(default)]
+        servers: Vec<Option<ServerJson>>,
+        #[serde(default)]
+        timeout: i64,
+        #[serde(default)]
+        lifetime: i64,
+        #[serde(default)]
+        idle: i64,
+        #[serde(default, rename = "noChannelBind")]
+        no_channel_bind: bool,
+    }
+    let json: Json = de(settings)?;
+    if json.servers.is_empty() {
+        return Err(Error::Message("\"servers\" cannot be empty".into()));
+    }
+    let mut servers = Vec::new();
+    for entry in json.servers {
+        let entry = entry.ok_or_else(|| Error::Message("empty entry in \"servers\"".into()))?;
+        let server = crate::transport::internet::finalmask::turn::parse_server(&entry.server)
+            .map_err(|e| {
+                Error::Message(format!("invalid \"servers\" entry: {}: {e}", entry.server))
+            })?;
+        if entry.username.is_empty() || entry.password.is_empty() {
+            return Err(Error::Message(format!(
+                "\"username\" and \"password\" are required for {}",
+                entry.server
+            )));
+        }
+        servers.push(crate::transport::internet::finalmask::turn::Server {
+            server,
+            username: entry.username,
+            password: entry.password,
+        });
+    }
+    Ok(BuiltMask::Turn(
+        crate::transport::internet::finalmask::turn::Config {
+            servers,
+            timeout: json.timeout,
+            lifetime: json.lifetime,
+            idle: json.idle,
+            disable_channel_bind: json.no_channel_bind,
+        },
+    ))
+}
+
 pub fn build_mask(mask_type: &str, settings: Option<&Value>, tcp: bool) -> Result<BuiltMask> {
     let empty = Value::Object(Default::default());
     let settings = settings.unwrap_or(&empty);
     let typ = mask_type.to_ascii_lowercase();
     match typ.as_str() {
-        "sudoku" | "xmc" | "xicmp" => Err(Error::Unsupported(format!(
-            "finalmask {typ} is excluded from xray-rs"
+        #[cfg(feature = "client-only")]
+        "sudoku" | "xdns" | "xmc" | "xicmp" | "turn" => Err(Error::Unsupported(format!(
+            "finalmask {typ} is not available in the client-only build"
         ))),
+        #[cfg(not(feature = "client-only"))]
+        "sudoku" => build_sudoku(settings),
+        #[cfg(not(feature = "client-only"))]
+        "xicmp" if !tcp => build_xicmp(settings),
+        #[cfg(not(feature = "client-only"))]
+        "turn" if !tcp => build_turn(settings),
+        #[cfg(not(feature = "client-only"))]
+        "xmc" if tcp => super::transport_finalmask_xmc::build_xmc(settings),
         "filter" => build_filter(settings),
         "proxy-protocol" if tcp => build_proxy_protocol(settings),
         "fragment" if tcp => build_fragment(settings),
@@ -1293,6 +1409,7 @@ pub fn build_mask(mask_type: &str, settings: Option<&Value>, tcp: bool) -> Resul
         }
         "noise" if !tcp => build_noise(settings),
         "salamander" if !tcp => build_salamander(settings),
+        #[cfg(not(feature = "client-only"))]
         "xdns" if !tcp => build_xdns(settings),
         "realm" if !tcp => build_realm(settings),
         "udphop" if !tcp => build_udphop(settings),
@@ -1337,6 +1454,10 @@ fn manager_from_built(
             BuiltMask::ProxyProtocol(config) => TcpMaskLayer::ProxyProtocol(config),
             BuiltMask::Fragment(config) => TcpMaskLayer::Fragment(config),
             BuiltMask::HeaderCustomTcp(config) => TcpMaskLayer::HeaderCustom(config),
+            #[cfg(not(feature = "client-only"))]
+            BuiltMask::Sudoku(config) => TcpMaskLayer::Sudoku(config),
+            #[cfg(not(feature = "client-only"))]
+            BuiltMask::Xmc(config) => TcpMaskLayer::Xmc(config),
             _ => {
                 return Err(Error::NotFound(
                     "unknown config id: finalmask tcp layer".into(),
@@ -1367,7 +1488,14 @@ fn manager_from_built(
                 }
             }
             BuiltMask::Realm(config) => UdpMaskLayer::Realm(config),
+            #[cfg(not(feature = "client-only"))]
             BuiltMask::Xdns(config) => UdpMaskLayer::Xdns(config),
+            #[cfg(not(feature = "client-only"))]
+            BuiltMask::Sudoku(config) => UdpMaskLayer::Sudoku(config),
+            #[cfg(not(feature = "client-only"))]
+            BuiltMask::Xicmp(config) => UdpMaskLayer::Xicmp(config),
+            #[cfg(not(feature = "client-only"))]
+            BuiltMask::Turn(config) => UdpMaskLayer::Turn(config),
             _ => {
                 return Err(Error::NotFound(
                     "unknown config id: finalmask udp layer".into(),
@@ -1574,7 +1702,8 @@ impl FinalMask {
 /// Build the manager from protobuf `StreamConfig.tcpmasks` /
 /// `udpmasks` TypedMessages (Go `ToMemoryStreamConfig` GetInstance
 /// path). Runtime configs are the prost config types, so decoding
-/// is direct. Sudoku/XICMP/XMC stay Unsupported.
+/// is direct. Sudoku/XICMP/XMC/TURN decode in core builds and
+/// stay gated out of the client-only build.
 pub fn build_finalmask_manager_prost(
     tcpmasks: &[crate::common::serial::TypedMessage],
     udpmasks: &[crate::common::serial::TypedMessage],
@@ -1606,10 +1735,17 @@ pub fn build_finalmask_manager_prost(
             "xray.transport.internet.finalmask.header.custom.TCPConfig" => {
                 BuiltMask::HeaderCustomTcp(decode(message)?)
             }
+            #[cfg(not(feature = "client-only"))]
+            "xray.transport.internet.finalmask.sudoku.Config" => {
+                BuiltMask::Sudoku(decode(message)?)
+            }
+            #[cfg(not(feature = "client-only"))]
+            "xray.transport.internet.finalmask.xmc.Config" => {
+                let config: fm::xmc::config_pb::ConfigPb = decode(message)?;
+                BuiltMask::Xmc(config.into())
+            }
             other if is_excluded_mask_type(other) => {
-                return Err(Error::Unsupported(format!(
-                    "finalmask {other} is excluded from xray-rs"
-                )));
+                return Err(excluded_mask_error(other));
             }
             other => return Err(Error::NotFound(format!("unknown config id: {other}"))),
         });
@@ -1659,11 +1795,24 @@ pub fn build_finalmask_manager_prost(
                 })
             }
             "xray.transport.internet.finalmask.realm.Config" => BuiltMask::Realm(decode(message)?),
+            #[cfg(not(feature = "client-only"))]
             "xray.transport.internet.finalmask.xdns.Config" => BuiltMask::Xdns(decode(message)?),
+            #[cfg(feature = "client-only")]
+            "xray.transport.internet.finalmask.xdns.Config" => {
+                return Err(Error::Unsupported(
+                    "finalmask xdns is not available in the client-only build".into(),
+                ));
+            }
+            #[cfg(not(feature = "client-only"))]
+            "xray.transport.internet.finalmask.sudoku.Config" => {
+                BuiltMask::Sudoku(decode(message)?)
+            }
+            #[cfg(not(feature = "client-only"))]
+            "xray.transport.internet.finalmask.xicmp.Config" => BuiltMask::Xicmp(decode(message)?),
+            #[cfg(not(feature = "client-only"))]
+            "xray.transport.internet.finalmask.turn.Config" => BuiltMask::Turn(decode(message)?),
             other if is_excluded_mask_type(other) => {
-                return Err(Error::Unsupported(format!(
-                    "finalmask {other} is excluded from xray-rs"
-                )));
+                return Err(excluded_mask_error(other));
             }
             other => return Err(Error::NotFound(format!("unknown config id: {other}"))),
         });
@@ -1671,8 +1820,18 @@ pub fn build_finalmask_manager_prost(
     manager_from_built(tcp, udp)
 }
 
+fn excluded_mask_error(type_name: &str) -> Error {
+    Error::Unsupported(format!(
+        "finalmask {type_name} is not available in the client-only build"
+    ))
+}
+
 fn is_excluded_mask_type(type_name: &str) -> bool {
-    type_name.contains(".finalmask.sudoku.")
-        || type_name.contains(".finalmask.xicmp.")
-        || type_name.contains(".finalmask.xmc.")
+    // Core builds decode sudoku/xicmp/xmc/turn above; only the
+    // client-only build gates them out.
+    cfg!(feature = "client-only")
+        && (type_name.contains(".finalmask.sudoku.")
+            || type_name.contains(".finalmask.xicmp.")
+            || type_name.contains(".finalmask.xmc.")
+            || type_name.contains(".finalmask.turn."))
 }

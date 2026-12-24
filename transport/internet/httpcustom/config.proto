@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package xray.transport.internet.httpcustom;
+
+// HTTP Custom is an xray-rs extension carrier (dialer + hub)
+// with no Go baseline proto. This schema mirrors the JSON
+// `httpcustomSettings` shape and the checked-in prost
+// definitions in config_pb.rs; keep tags in sync with both.
+message Config {
+  // Request path for the dialer template. Empty means "/".
+  string path = 1;
+  optional string host = 2;
+  // Raw request template rendered by the dialer. Empty on the
+  // inbound (hub) side, where only `response` is used.
+  string raw_request_template = 3;
+  // Response wait budget in milliseconds. Zero means the JSON
+  // default (10000).
+  uint32 response_timeout_ms = 4;
+  // Absent means the JSON default (true).
+  optional bool read_response = 5;
+  // Custom response bytes template answered by the hub.
+  optional string response = 6;
+}

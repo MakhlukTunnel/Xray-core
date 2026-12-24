@@ -105,6 +105,12 @@ pub(crate) mod raw_copy {
                         return Err(io::ErrorKind::WriteZero.into());
                     }
                     self.written += n as u64;
+                    // Count live, not only on drop, so traffic
+                    // meters and connection snapshots see
+                    // downlink bytes while the relay runs.
+                    for counter in &self.counters {
+                        counter.add(n as i64);
+                    }
                     remaining -= n;
                 }
             }
@@ -122,14 +128,14 @@ pub(crate) mod raw_copy {
 
     impl Drop for Download {
         fn drop(&mut self) {
-            for counter in &self.counters {
-                counter.add(self.written as i64);
-            }
+            // Bytes are counted per chunk in `copy`; nothing
+            // is left to flush here.
+            let _ = self.written;
         }
     }
 }
 
-pub const PROXY_VERSION: &str = "26.11.9";
+pub const PROXY_VERSION: &str = "26.12.22";
 
 pub const TLS13_SUPPORTED_VERSIONS: &[u8] = &[0x00, 0x2b, 0x00, 0x02, 0x03, 0x04];
 pub const TLS_CLIENT_HANDSHAKE_START: &[u8] = &[0x16, 0x03];
@@ -236,6 +242,40 @@ impl TrafficState {
             outbound: OutboundState::default(),
         }
     }
+}
+
+/// Go `tlsRecordEnd` (#7452): walk `data` as TLS records where the first
+/// `skip` bytes finish a record of type `typ` from an earlier write.
+/// Returns (end of last complete application-data record or 0,
+/// bytes of last record still to come or -1, type of last record).
+pub fn tls_record_end(data: &[u8], skip: i32, typ: u8) -> (i32, i32, u8) {
+    let mut i = skip.max(0) as usize;
+    let mut handshake = skip > 0 && typ == 0x16;
+    let mut end = if skip > 0 && typ == 0x17 && i <= data.len() {
+        skip
+    } else {
+        0
+    };
+    let mut typ = typ;
+    while i + 5 <= data.len() {
+        typ = data[i];
+        if !(0x14..=0x17).contains(&typ) || data[i + 1] != 0x03 {
+            return (0, -1, 0);
+        }
+        handshake = handshake || typ == 0x16;
+        let next = i + 5 + ((data[i + 3] as usize) << 8 | data[i + 4] as usize);
+        if typ == 0x17 && next <= data.len() {
+            end = next as i32;
+        }
+        i = next;
+    }
+    if handshake {
+        end = 0;
+    }
+    if i < data.len() {
+        return (end, -1, 0);
+    }
+    (end, (i - data.len()) as i32, typ)
 }
 
 pub fn is_complete_record(data: &[u8]) -> bool {

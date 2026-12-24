@@ -1,7 +1,7 @@
 use super::config_pb::Config;
 use crate::common::errors::{Error, Result};
 
-pub const VERSION: &str = "26.11.9";
+pub const VERSION: &str = "26.12.22";
 
 #[derive(Debug, Clone)]
 pub struct Version {
@@ -88,14 +88,14 @@ mod tests {
     #[test]
     fn test_version_config_pb() {
         let cfg = VersionConfig {
-            core_version: "26.11.9".into(),
+            core_version: "26.12.22".into(),
             min_version: "25.0.0".into(),
             max_version: "27.0.0".into(),
         };
-        assert_eq!(cfg.core_version, "26.11.9");
+        assert_eq!(cfg.core_version, "26.12.22");
         assert!(validate_version(&cfg.core_version, &cfg.min_version, &cfg.max_version).is_ok());
         let ver = Version::new(cfg).unwrap();
-        assert_eq!(ver.config.core_version, "26.11.9");
+        assert_eq!(ver.config.core_version, "26.12.22");
         let bad_cfg = VersionConfig {
             core_version: "24.0.0".into(),
             min_version: "25.0.0".into(),

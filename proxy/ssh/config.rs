@@ -8,21 +8,33 @@ use prost::Message;
 
 pub const INBOUND_TYPE_URL: &str = "xray.proxy.ssh.InboundConfig";
 pub const OUTBOUND_TYPE_URL: &str = "xray.proxy.ssh.OutboundConfig";
+/// Account type carried by `xray.common.protocol.User` in the
+/// HandlerService user manager, mirroring trojan's Account.
+pub const ACCOUNT_TYPE_URL: &str = "xray.proxy.ssh.Account";
+
+impl config_pb::Account {
+    pub fn from_user(user: &crate::common::protocol::user_pb::User) -> Result<Self> {
+        user.decode_account(ACCOUNT_TYPE_URL, "SSH")
+    }
+
+    pub fn typed(&self) -> TypedMessage {
+        TypedMessage::new(ACCOUNT_TYPE_URL, self.encode_to_vec())
+    }
+
+    /// Wrap this account in the generic `xray.common.protocol.User`
+    /// used by the inbound config and the HandlerService user
+    /// manager alike; `email` is the SSH login username.
+    pub fn to_user(&self, email: String, level: u32) -> crate::common::protocol::user_pb::User {
+        crate::common::protocol::user_pb::User::with_account(email, level, ACCOUNT_TYPE_URL, self)
+    }
+}
 
 impl TryFrom<config_pb::InboundConfig> for inbound::InboundSettings {
     type Error = Error;
 
     fn try_from(config: config_pb::InboundConfig) -> Result<Self> {
         Ok(Self {
-            clients: config
-                .clients
-                .into_iter()
-                .map(|client| inbound::InboundClient {
-                    username: client.username,
-                    password: client.password,
-                    public_key: client.public_key,
-                })
-                .collect(),
+            clients: config.users,
             max_channels: config
                 .max_channels
                 .unwrap_or_else(|| inbound::default_max_channels() as u32)
@@ -35,6 +47,7 @@ impl TryFrom<config_pb::InboundConfig> for inbound::InboundSettings {
                 .idle_timeout
                 .unwrap_or_else(inbound::default_idle_timeout),
             banner: config.banner,
+            ssh_id: config.ssh_id,
         })
     }
 }
@@ -68,8 +81,6 @@ impl TryFrom<config_pb::OutboundConfig> for outbound::Settings {
             port,
             username: config.username,
             password: config.password,
-            private_key: config.private_key,
-            private_key_passphrase: config.private_key_passphrase,
             host_key: config.host_key,
             connect_timeout: config
                 .connect_timeout
@@ -129,7 +140,7 @@ mod tests {
             address: "ssh.example.test".into(),
             port: Some(443),
             username: "alice".into(),
-            password: Some("secret".into()),
+            password: "secret".into(),
             host_key: Some("SHA256:pin".into()),
             ..Default::default()
         };
@@ -143,6 +154,46 @@ mod tests {
         assert_eq!(
             settings.udp_gateway_ports,
             vec![7300, 7200, 7100, 7400, 7500]
+        );
+    }
+
+    #[test]
+    fn inbound_users_are_generic_protocol_users() {
+        // InboundConfig.users is repeated xray.common.protocol.User
+        // carrying xray.proxy.ssh.Account, like trojan ServerConfig.
+        let proto = config_pb::InboundConfig {
+            users: vec![
+                config_pb::Account {
+                    password: "secret".into(),
+                }
+                .to_user("alice@example.com".into(), 5),
+            ],
+            ssh_id: Some("SSH-2.0-OpenSSH_9.6".into()),
+            ..Default::default()
+        };
+        let decoded = decode_inbound_typed_message(&inbound_typed_message(&proto)).unwrap();
+        assert_eq!(decoded, proto);
+        let settings: inbound::InboundSettings = decoded.try_into().unwrap();
+        assert_eq!(settings.clients.len(), 1);
+        assert_eq!(settings.clients[0].email, "alice@example.com");
+        assert_eq!(settings.clients[0].level, 5);
+        assert_eq!(
+            config_pb::Account::from_user(&settings.clients[0])
+                .unwrap()
+                .password,
+            "secret"
+        );
+        // JSON clients deserialize to the same generic users,
+        // level included.
+        let settings: inbound::InboundSettings = serde_json::from_value(serde_json::json!({
+            "clients": [{"email": "bob@example.com", "password": "hunter2", "level": 2}]
+        }))
+        .unwrap();
+        assert_eq!(settings.clients[0].email, "bob@example.com");
+        assert_eq!(settings.clients[0].level, 2);
+        assert_eq!(
+            settings.clients[0].account.as_ref().unwrap().type_name(),
+            ACCOUNT_TYPE_URL
         );
     }
 

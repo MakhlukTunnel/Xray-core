@@ -4,7 +4,7 @@ pub mod command;
 pub mod command_grpc_pb;
 #[path = "command.pb.rs"]
 pub mod command_pb;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 mod extension_test;
 mod runtime;
 
@@ -12,7 +12,7 @@ pub mod doc;
 pub mod handler;
 #[cfg(test)]
 mod protobuf_test;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 mod user_test;
 
 #[cfg(test)]
@@ -56,7 +56,14 @@ impl HandlerService {
     pub async fn remove_inbound(&self, tag: &str) -> Result<bool> {
         if let Some(im) = &self.inbound_manager {
             match im.remove_handler(tag).await {
-                Ok(_) => Ok(true),
+                Ok(_) => {
+                    if let Some(dispatcher) = &self.dispatcher {
+                        let registry = dispatcher.connection_registry();
+                        registry.close_by_inbound(tag);
+                        registry.clear_removed_inbound(tag);
+                    }
+                    Ok(true)
+                }
                 Err(_) => Ok(false),
             }
         } else {

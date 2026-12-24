@@ -1,25 +1,13 @@
-pub mod client;
-pub mod config;
+//! Shadowsocks 2022 (SIP022), Go `proxy/shadowsocks_2022`.
+//! Selected through the `shadowsocks` protocol with a
+//! `2022-blake3-*` method, exactly like Go infra/conf.
+
+pub mod codec;
 #[path = "config.pb.rs"]
 pub mod config_pb;
-pub mod inbound;
-pub mod inbound_multi;
-pub mod inbound_relay;
-pub mod outbound;
-pub mod protocol;
-pub mod server;
-pub mod shadowsocks_2022;
-pub mod validator;
 
-#[cfg(test)]
-pub mod config_test;
-
-pub use client::Client;
-pub use config::Shadowsocks2022Config;
-pub use inbound::Shadowsocks2022Inbound;
-pub use inbound_multi::Shadowsocks2022MultiInbound;
-pub use inbound_relay::Shadowsocks2022RelayInbound;
-pub use outbound::Shadowsocks2022Outbound;
-pub use protocol::{HEADER_TYPE_CLIENT, HEADER_TYPE_SERVER, SessionHeader};
-pub use server::Server;
-pub use validator::CipherValidator;
+pub use codec::{
+    ClientUdpSession, DecodedPacket, Method, ServerUdpCodec, SharedSaltFilter, aes_block_decrypt,
+    aes_block_encrypt, client_stream, decrypt_eih, parse_key, parse_psk_list, read_request_header,
+    server_stream, user_psk_hash,
+};

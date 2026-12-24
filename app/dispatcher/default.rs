@@ -1,3 +1,6 @@
+use crate::app::dispatcher::connections::{
+    ConnectionGuard, ConnectionRegistry, ConnectionSnapshot, OutboundAccountingSnapshot,
+};
 use crate::app::dispatcher::sniffer::{SniffResult, Sniffer};
 use crate::app::dns::fakedns::FakeDnsHolder;
 use crate::common::buf::copy::Shutdown;
@@ -31,6 +34,8 @@ pub struct DefaultDispatcher {
     inbound_local: Option<std::net::SocketAddr>,
     inbound_gateway: Option<std::net::SocketAddr>,
     pub(crate) inbound_counters: crate::app::stats::TrafficCounters,
+    /// Shared by every scoped clone of this dispatcher.
+    connections: Arc<ConnectionRegistry>,
 }
 
 impl DefaultDispatcher {
@@ -51,7 +56,32 @@ impl DefaultDispatcher {
             inbound_local: None,
             inbound_gateway: None,
             inbound_counters: Default::default(),
+            connections: ConnectionRegistry::new(),
         }
+    }
+    /// Live/closed connection inventory for embedders
+    /// (Android FFI snapshot); relay behavior is unaffected.
+    pub fn connection_registry(&self) -> Arc<ConnectionRegistry> {
+        self.connections.clone()
+    }
+    pub fn connection_snapshot(&self) -> ConnectionSnapshot {
+        self.connections.snapshot()
+    }
+    pub fn outbound_accounting_snapshot(&self) -> OutboundAccountingSnapshot {
+        self.connections.accounting_snapshot()
+    }
+    pub fn active_connection_count(&self) -> u64 {
+        self.connections.active_count()
+    }
+    /// Completed plus live payload bytes (uplink, downlink).
+    pub fn traffic_totals(&self) -> (u64, u64) {
+        self.connections.traffic_totals()
+    }
+    pub fn close_connection(&self, id: u64) -> bool {
+        self.connections.close(id)
+    }
+    pub fn close_all_connections(&self) -> u64 {
+        self.connections.close_all()
     }
     pub fn with_default_outbound(mut self, tag: impl Into<String>) -> Self {
         self.default_outbound_tag = Some(tag.into());
@@ -261,23 +291,44 @@ impl DefaultDispatcher {
             };
             self.apply_sniff(&mut session, &result, &request, false);
         }
-        let handler = self.select_outbound(&mut session).await?;
-        let tag = handler.tag().to_owned();
-        if let Some(destination) = transport_destination {
-            session.destination = destination;
-        }
-        let connection = handler.connect_packet(&session).await?;
-        if let Some(stats) = self.system_counters() {
-            let counters = stats.outbound(&tag);
-            if counters.uplink.is_some() || counters.downlink.is_some() {
-                return Ok(Arc::new(PacketStats {
-                    inner: connection,
-                    uplink: counters.uplink,
-                    downlink: counters.downlink,
-                }));
-            }
-        }
-        Ok(connection)
+        // Snapshot shows the client's destination, not a
+        // transport override (e.g. UDPGW resolver endpoint).
+        let guard = self.connections.open(
+            &session.inbound_tag,
+            &session.destination,
+            session.user.as_ref().map(|user| user.email.as_str()),
+        );
+        // Removing the user (or inbound) via gRPC cancels the
+        // guard; interrupt outbound selection/connect too, not
+        // just the established relay.
+        let cancel = guard.cancel_token();
+        let (tag, connection) = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = async {
+                let handler = self.select_outbound(&mut session).await?;
+                let tag = handler.tag().to_owned();
+                guard.set_outbound_tag(&tag);
+                if let Some(destination) = transport_destination {
+                    session.destination = destination;
+                }
+                let connection = handler.connect_packet(&session).await?;
+                Ok::<_, Error>((tag, connection))
+            } => result?,
+        };
+        guard.mark_active();
+        let closer_conn = connection.clone();
+        guard.set_closer(Arc::new(move || closer_conn.close()));
+        let counters = self
+            .system_counters()
+            .map(|stats| stats.outbound(&tag))
+            .unwrap_or_default();
+        Ok(Arc::new(PacketStats {
+            inner: connection,
+            uplink: counters.uplink,
+            downlink: counters.downlink,
+            guard,
+        }))
     }
     pub(crate) fn packet_timeouts(
         &self,
@@ -430,6 +481,15 @@ impl DefaultDispatcher {
         native_completion: bool,
     ) -> Result<()> {
         session.local = session.local.or(self.inbound_local);
+        // Register before sniffing so a gRPC user/inbound
+        // removal during the sniff window still force-closes
+        // this connection; the snapshot destination is
+        // refreshed after sniffing below.
+        let guard = self.connections.open(
+            &session.inbound_tag,
+            &session.destination,
+            session.user.as_ref().map(|user| user.email.as_str()),
+        );
         let mut initial_payload = Vec::new();
         if let Some(sniff_req) = session.sniffing_request.clone()
             && sniff_req.enabled
@@ -478,114 +538,139 @@ impl DefaultDispatcher {
                 self.apply_sniff(&mut session, &res, &sniff_req, false);
             }
         }
+        guard.set_destination(&session.destination);
         let source = session.source;
         let src_unknown = || {
             source
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| "unknown".into())
         };
-        let (outbound_tag, connected) = {
-            let outbound = match self.select_outbound(&mut session).await {
-                Ok(outbound) => outbound,
-                Err(Error::NotFound(_)) if native_completion => return Ok(()),
-                Err(error) => return Err(error),
-            };
-            let outbound_tag = outbound.tag().to_owned();
-            // Go app/dispatcher routedDispatch log lines + access log.
-            let pick_route: u8 = session
-                .attributes
-                .get("xray.pick_route")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(0);
-            let destination = session.destination.go_string();
-            match pick_route {
-                1 => crate::common::errors::log_info(format!(
-                    "taking platform initialized detour [{outbound_tag}] for [{destination}]"
-                )),
-                2 => match session.attributes.get("xray.rule_tag") {
-                    Some(rule_tag) => crate::common::errors::log_info(format!(
-                        "Hit route rule: [{rule_tag}] so taking detour [{outbound_tag}] for [{destination}]"
-                    )),
-                    None => crate::common::errors::log_info(format!(
-                        "taking detour [{outbound_tag}] for [{destination}]"
-                    )),
-                },
-                _ => crate::common::errors::log_info(format!("default route for {destination}")),
-            }
-            // Go: socks/http inbounds set From to a net.Destination
-            // (`tcp:1.2.3.4:1234`); other inbounds use the raw
-            // remote address string.
-            let from = match session.source {
-                Some(source) if matches!(session.inbound_name.as_deref(), Some("socks")) => {
-                    format!(
-                        "{}:{source}",
-                        match session.destination.network {
-                            crate::common::net::Network::Tcp => "tcp",
-                            crate::common::net::Network::Udp => "udp",
-                        }
-                    )
-                }
-                Some(source) => source.to_string(),
-                None => src_unknown(),
-            };
-            let detour = if session.inbound_tag.is_empty() {
-                outbound_tag.clone()
-            } else {
-                let arrow = match pick_route {
-                    1 => "==>",
-                    2 => "->",
-                    _ => ">>",
-                };
-                format!("{} {arrow} {outbound_tag}", session.inbound_tag)
-            };
-            crate::common::log::record(&crate::common::log::AccessMessage {
-                from,
-                to: session
-                    .attributes
-                    .get("xray.access_to")
-                    .cloned()
-                    .unwrap_or(destination),
-                status: crate::common::log::AccessStatus::Accepted,
-                reason: String::new(),
-                email: session
-                    .user
-                    .as_ref()
-                    .map(|user| user.email.clone())
-                    .unwrap_or_default(),
-                detour,
-            });
-            let stream = match outbound
-                .connect_for_dispatch(&session, &mut inbound_stream, &mut initial_payload)
+        let cancel = guard.cancel_token();
+        // (is_selection, error): only handler selection's
+        // NotFound is a normal native-link completion; a
+        // chained backend reporting NotFound stays an error.
+        let mut connect = async || -> std::result::Result<
+            (String, crate::features::outbound::DispatchConnection),
+            (bool, Error),
+        > {
+            let outbound = self
+                .select_outbound(&mut session)
                 .await
-            {
-                Ok(stream) => stream,
-                Err(e) => {
-                    // Go app/proxyman/outbound Handler.Dispatch:
-                    // LogInfo(ctx, err) where err is
-                    // "failed to process outbound traffic" based on
-                    // the proxy error. EOF/closed/canceled causes
-                    // are suppressed there.
-                    let text = e.to_string();
-                    if !matches!(e, Error::Closed)
-                        && !text.contains("End of file")
-                        && !text.contains("Connection closed")
-                    {
-                        crate::common::errors::do_log_package(
-                            crate::common::log::Severity::Info,
-                            "app/proxyman/outbound",
-                            None,
-                            format!(
-                                "app/proxyman/outbound: failed to process outbound traffic > {text}"
-                            ),
-                        );
+                .map_err(|error| (true, error))?;
+                let outbound_tag = outbound.tag().to_owned();
+                guard.set_outbound_tag(&outbound_tag);
+                // Go app/dispatcher routedDispatch log lines + access log.
+                let pick_route: u8 = session
+                    .attributes
+                    .get("xray.pick_route")
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(0);
+                let destination = session.destination.go_string();
+                match pick_route {
+                    1 => crate::common::errors::log_info(format!(
+                        "taking platform initialized detour [{outbound_tag}] for [{destination}]"
+                    )),
+                    2 => match session.attributes.get("xray.rule_tag") {
+                        Some(rule_tag) => crate::common::errors::log_info(format!(
+                            "Hit route rule: [{rule_tag}] so taking detour [{outbound_tag}] for [{destination}]"
+                        )),
+                        None => crate::common::errors::log_info(format!(
+                            "taking detour [{outbound_tag}] for [{destination}]"
+                        )),
+                    },
+                    _ => {
+                        crate::common::errors::log_info(format!("default route for {destination}"))
                     }
-                    return Err(e);
                 }
+                // Go: socks/http inbounds set From to a net.Destination
+                // (`tcp:1.2.3.4:1234`); other inbounds use the raw
+                // remote address string.
+                let from = match session.source {
+                    Some(source) if matches!(session.inbound_name.as_deref(), Some("socks")) => {
+                        format!(
+                            "{}:{source}",
+                            match session.destination.network {
+                                crate::common::net::Network::Tcp => "tcp",
+                                crate::common::net::Network::Udp => "udp",
+                            }
+                        )
+                    }
+                    Some(source) => source.to_string(),
+                    None => src_unknown(),
+                };
+                let detour = if session.inbound_tag.is_empty() {
+                    outbound_tag.clone()
+                } else {
+                    let arrow = match pick_route {
+                        1 => "==>",
+                        2 => "->",
+                        _ => ">>",
+                    };
+                    format!("{} {arrow} {outbound_tag}", session.inbound_tag)
+                };
+                crate::common::log::record(&crate::common::log::AccessMessage {
+                    from,
+                    to: session
+                        .attributes
+                        .get("xray.access_to")
+                        .cloned()
+                        .unwrap_or(destination),
+                    status: crate::common::log::AccessStatus::Accepted,
+                    reason: String::new(),
+                    email: session
+                        .user
+                        .as_ref()
+                        .map(|user| user.email.clone())
+                        .unwrap_or_default(),
+                    detour,
+                });
+                let connect = outbound.connect_for_dispatch(
+                    &session,
+                    &mut inbound_stream,
+                    &mut initial_payload,
+                );
+                let stream = match connect.await {
+                    Ok(stream) => stream,
+                    Err(e) => {
+                        // Go app/proxyman/outbound Handler.Dispatch:
+                        // LogInfo(ctx, err) where err is
+                        // "failed to process outbound traffic" based on
+                        // the proxy error. EOF/closed/canceled causes
+                        // are suppressed there.
+                        let text = e.to_string();
+                        if !matches!(e, Error::Closed)
+                            && !text.contains("End of file")
+                            && !text.contains("Connection closed")
+                        {
+                            crate::common::errors::do_log_package(
+                                crate::common::log::Severity::Info,
+                                "app/proxyman/outbound",
+                                None,
+                                format!(
+                                    "app/proxyman/outbound: failed to process outbound traffic > {text}"
+                                ),
+                            );
+                        }
+                        return Err((false, e));
+                    }
+                };
+                Ok((outbound_tag, stream))
             };
-            (outbound_tag, stream)
+        let (outbound_tag, connected) = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = connect() => match result {
+                Ok(pair) => pair,
+                Err((true, Error::NotFound(_))) if native_completion => return Ok(()),
+                Err((_, error)) => return Err(error),
+            },
         };
         let initial_len = initial_payload.len();
         drop(initial_payload);
+        guard.mark_active();
+        if initial_len > 0 {
+            guard.add_uplink(initial_len as u64);
+        }
         let mut outbound_stream = connected.stream;
         let level = connected
             .policy_level
@@ -657,7 +742,7 @@ impl DefaultDispatcher {
         } else {
             None
         };
-        let result = copy_bidirectional_with_timeout(
+        let relay = copy_bidirectional_with_timeout(
             &mut inbound_stream,
             &mut outbound_stream,
             timeouts,
@@ -667,6 +752,8 @@ impl DefaultDispatcher {
             outbound.downlink,
             uplink_counter,
             downlink_counter,
+            Some(guard.uplink_counter()),
+            Some(guard.downlink_counter()),
             if native_completion {
                 Shutdown::OnSuccess
             } else if session.inbound_name.as_deref() == Some("socks") {
@@ -674,8 +761,16 @@ impl DefaultDispatcher {
             } else {
                 Shutdown::Always
             },
-        )
-        .await;
+        );
+        let cancel = guard.cancel_token();
+        let result = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "connection closed by host",
+            )),
+            result = relay => result,
+        };
         if native_completion {
             result.map(|_| ()).map_err(Error::Io)
         } else {
@@ -758,40 +853,66 @@ struct PacketStats {
     inner: crate::common::net::BoxPacketConn,
     uplink: Option<Arc<crate::features::stats::Counter>>,
     downlink: Option<Arc<crate::features::stats::Counter>>,
+    guard: ConnectionGuard,
 }
 
 #[async_trait]
 impl crate::common::net::PacketConn for PacketStats {
     async fn send(&self, payload: &[u8]) -> Result<()> {
-        self.inner.send(payload).await?;
+        let cancel = self.guard.cancel_token();
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = self.inner.send(payload) => result?,
+        }
         if let Some(counter) = &self.uplink {
             counter.add(payload.len() as i64);
         }
+        self.guard.add_uplink(payload.len() as u64);
         Ok(())
     }
     async fn recv(&self) -> Result<Vec<u8>> {
-        let payload = self.inner.recv().await?;
+        let cancel = self.guard.cancel_token();
+        let payload = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = self.inner.recv() => result?,
+        };
         if let Some(counter) = &self.downlink {
             counter.add(payload.len() as i64);
         }
+        self.guard.add_downlink(payload.len() as u64);
         Ok(payload)
     }
     async fn send_to(&self, payload: &[u8], destination: &Destination) -> Result<()> {
-        self.inner.send_to(payload, destination).await?;
+        let cancel = self.guard.cancel_token();
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = self.inner.send_to(payload, destination) => result?,
+        }
         if let Some(counter) = &self.uplink {
             counter.add(payload.len() as i64);
         }
+        self.guard.add_uplink(payload.len() as u64);
         Ok(())
     }
     async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
-        let (payload, source) = self.inner.recv_from().await?;
+        let cancel = self.guard.cancel_token();
+        let (payload, source) = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(Error::Closed),
+            result = self.inner.recv_from() => result?,
+        };
         if let Some(counter) = &self.downlink {
             counter.add(payload.len() as i64);
         }
+        self.guard.add_downlink(payload.len() as u64);
         Ok((payload, source))
     }
     fn close(&self) {
         self.inner.close();
+        self.guard.finish();
     }
 }
 
@@ -821,6 +942,7 @@ async fn copy_one_dir<R, W>(
     timer: &crate::common::signal::ActivityTimer,
     counter: Option<Arc<crate::features::stats::Counter>>,
     user_counter: Option<Arc<crate::features::stats::Counter>>,
+    conn_counter: Option<Arc<crate::features::stats::Counter>>,
     shutdown: Shutdown,
 ) -> std::io::Result<u64>
 where
@@ -834,6 +956,9 @@ where
         move |chunk| {
             timer.update();
             if let Some(c) = &user_counter {
+                c.add(chunk.len() as i64);
+            }
+            if let Some(c) = &conn_counter {
                 c.add(chunk.len() as i64);
             }
         },
@@ -854,6 +979,8 @@ async fn copy_bidirectional_with_timeout<A, B>(
     down_counter: Option<Arc<crate::features::stats::Counter>>,
     user_up_counter: Option<Arc<crate::features::stats::Counter>>,
     user_down_counter: Option<Arc<crate::features::stats::Counter>>,
+    conn_up_counter: Option<Arc<crate::features::stats::Counter>>,
+    conn_down_counter: Option<Arc<crate::features::stats::Counter>>,
     shutdown: Shutdown,
 ) -> std::io::Result<(u64, u64)>
 where
@@ -881,6 +1008,7 @@ where
             &timer,
             up_counter,
             user_up_counter,
+            conn_up_counter,
             if shutdown == Shutdown::OnDrop {
                 Shutdown::Always
             } else {
@@ -896,7 +1024,12 @@ where
         if let Some(download) = download {
             use tokio::io::AsyncWriteExt;
             let result = download
-                .copy(down_counter.into_iter().chain(user_down_counter))
+                .copy(
+                    down_counter
+                        .into_iter()
+                        .chain(user_down_counter)
+                        .chain(conn_down_counter),
+                )
                 .await;
             if shutdown == Shutdown::Always || (shutdown == Shutdown::OnSuccess && result.is_ok()) {
                 let mut writer = a_write;
@@ -911,6 +1044,7 @@ where
             &timer,
             down_counter,
             user_down_counter,
+            conn_down_counter,
             shutdown,
         )
         .await;
@@ -947,7 +1081,7 @@ mod relay_tests {
                     &mut dispatched, &mut outbound, timeout(4),
                     #[cfg(any(target_os = "linux", target_os = "android"))]
                     None,
-                    None, None, None, None, Shutdown::Always,
+                    None, None, None, None, None, None, Shutdown::Always,
                 ) => panic!("outbound ended first: {result:?}"),
             }
         });
@@ -980,7 +1114,7 @@ mod relay_tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn half_close_rearms_periodic_checks_and_preserves_activity() {
+    async fn half_close_rearms_periodic_checks_and_drops_stale_activity() {
         let (mut client, mut inbound) = duplex(32);
         let (mut outbound, mut server) = duplex(32);
         let timeouts = Timeout {
@@ -999,6 +1133,8 @@ mod relay_tests {
                 None,
                 None,
                 None,
+                None,
+                None,
                 Shutdown::OnSuccess,
             )
             .await
@@ -1011,7 +1147,7 @@ mod relay_tests {
         let start = tokio::time::Instant::now();
         let err = relay.await.unwrap().unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
-        assert_eq!(start.elapsed(), Duration::from_secs(6));
+        assert_eq!(start.elapsed(), Duration::from_secs(3));
     }
 
     #[tokio::test(start_paused = true)]
@@ -1029,6 +1165,8 @@ mod relay_tests {
             &mut outbound,
             timeouts,
             #[cfg(any(target_os = "linux", target_os = "android"))]
+            None,
+            None,
             None,
             None,
             None,

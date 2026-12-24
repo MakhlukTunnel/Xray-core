@@ -2,17 +2,27 @@
 use crate::common::{
     errors::{Error, Result},
     net::{Address, BoxStream, Destination},
-    protocol::SessionContext,
+    protocol::{SessionContext, user_pb},
 };
 use crate::features::inbound::{InboundHandler, InboundResult};
 use async_trait::async_trait;
 use russh::{
     Channel,
-    keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKey, PublicKey, key::safe_rng},
+    keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKey, key::safe_rng},
     server::{self, Auth, Handler, Msg, Session},
 };
 use serde::Deserialize;
-use std::{collections::HashMap, io::Read, net::SocketAddr, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    io::Read,
+    net::SocketAddr,
+    path::Path,
+    sync::{
+        Arc, Mutex, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
@@ -76,20 +86,45 @@ fn load_banner(source: Option<String>) -> Result<Option<String>> {
     Ok(Some(banner))
 }
 
-/// Password or public-key account accepted by an SSH inbound.
+/// JSON form of one SSH inbound client. Converted immediately to
+/// the generic `xray.common.protocol.User` (email = SSH login
+/// username and session identity, level = policy level, account =
+/// `xray.proxy.ssh.Account{password}`); public-key auth is not
+/// supported.
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct InboundClient {
-    pub username: String,
-    pub password: Option<String>,
-    pub public_key: Option<String>,
+    pub email: String,
+    pub password: String,
+    #[serde(default)]
+    pub level: u32,
 }
 
-/// SSH server credentials and bounded session policy.
+impl InboundClient {
+    pub fn into_user(self) -> user_pb::User {
+        super::config_pb::Account {
+            password: self.password,
+        }
+        .to_user(self.email, self.level)
+    }
+}
+
+fn deserialize_clients<'de, D>(deserializer: D) -> std::result::Result<Vec<user_pb::User>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let clients = Vec::<InboundClient>::deserialize(deserializer)?;
+    Ok(clients.into_iter().map(InboundClient::into_user).collect())
+}
+
+/// SSH server credentials and bounded session policy. Clients are
+/// generic protocol users, exactly as in the protobuf
+/// `InboundConfig.users` and the HandlerService user manager.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct InboundSettings {
-    pub clients: Vec<InboundClient>,
+    #[serde(deserialize_with = "deserialize_clients")]
+    pub clients: Vec<user_pb::User>,
     #[serde(default = "default_max_channels")]
     pub max_channels: usize,
     #[serde(default = "default_authentication_timeout")]
@@ -98,25 +133,95 @@ pub struct InboundSettings {
     pub idle_timeout: u32,
     #[serde(default)]
     pub banner: Option<String>,
+    /// SSH identification string sent before key exchange
+    /// (RFC 4253 §4.2, e.g. `SSH-2.0-OpenSSH_9.6`). `None` keeps
+    /// the russh default (`SSH-2.0-russh_<version>`).
+    #[serde(default, alias = "ssh_id")]
+    pub ssh_id: Option<String>,
 }
 
-struct Account {
-    password: Option<String>,
-    public_key: Option<PublicKey>,
+/// Validate an RFC 4253 identification string: `SSH-<protoversion>-`
+/// `<softwareversion>` plus optional space-separated comments,
+/// printable US-ASCII, at most 255 bytes including the CRLF russh
+/// appends. Returns the string unchanged for `SshId::Standard`.
+fn validate_ssh_id(ssh_id: &str) -> Result<()> {
+    let valid = ssh_id.len() <= 253
+        && ssh_id
+            .bytes()
+            .all(|byte| (0x21..=0x7e).contains(&byte) || byte == b' ')
+        && !ssh_id.starts_with(' ')
+        && !ssh_id.ends_with(' ')
+        && ssh_id
+            .strip_prefix("SSH-")
+            .and_then(|rest| rest.split_once('-'))
+            .is_some_and(|(proto, software)| {
+                !proto.is_empty()
+                    && !proto.contains(' ')
+                    && software
+                        .split(' ')
+                        .next()
+                        .is_some_and(|software| !software.is_empty())
+            });
+    if valid {
+        Ok(())
+    } else {
+        Err(Error::Config(
+            "SSH inbound sshId must be an RFC 4253 identification string like \"SSH-2.0-OpenSSH_9.6\" (printable ASCII, max 253 bytes)".into(),
+        ))
+    }
 }
+
+/// Validate a generic protocol user as an SSH client and return
+/// it with a canonical `xray.proxy.ssh.Account` typed message.
+fn canonical_user(mut user: user_pb::User) -> Result<user_pb::User> {
+    let account = super::config_pb::Account::from_user(&user)?;
+    validate_client(&user.email, &account.password)?;
+    user.account = Some(account.typed());
+    Ok(user)
+}
+
+/// Password of a registry user; registry entries are canonical, so
+/// decoding cannot fail in practice.
+fn user_password(user: &user_pb::User) -> Option<String> {
+    super::config_pb::Account::from_user(user)
+        .ok()
+        .map(|account| account.password)
+}
+
+/// Shared credential rules for JSON clients and runtime
+/// `AddUserOperation` users: the email is the SSH login username.
+fn validate_client(email: &str, password: &str) -> Result<()> {
+    let email_valid = email.len() <= 255
+        && !email.chars().any(|c| c.is_control() || c.is_whitespace())
+        && email.split_once('@').is_some_and(|(local, domain)| {
+            !local.is_empty() && !domain.is_empty() && !domain.contains('@')
+        });
+    if !email_valid || password.is_empty() || password.len() > 4096 {
+        return Err(Error::Config(
+            "Invalid SSH inbound client credentials: email must be a valid address and password 1..4096 bytes".into(),
+        ));
+    }
+    Ok(())
+}
+
+const MAX_CLIENTS: usize = 100_000;
 
 pub struct InboundServer {
     tag: String,
     config: Arc<server::Config>,
-    accounts: Arc<HashMap<String, Account>>,
+    /// Live user registry shared with every SSH session, so
+    /// HandlerService add/remove takes effect on new logins
+    /// (and new channels) without restarting the inbound.
+    accounts: Arc<RwLock<HashMap<String, user_pb::User>>>,
+    /// Authenticated sessions that opened at least one
+    /// channel, keyed by session id, so removing a user via
+    /// gRPC disconnects the whole SSH session, not just its
+    /// dispatched channels.
+    live_sessions: Arc<Mutex<HashMap<u64, (String, server::Handle)>>>,
+    next_session_id: Arc<AtomicU64>,
     channels: Arc<Semaphore>,
     banner: Option<String>,
     shutdown: CancellationToken,
-    /// HTTP Custom prelude custom response bytes; `Some` only
-    /// on `network: "httpcustom"` inbounds (empty = default
-    /// upgrade response). tcp/raw/slowdns keep `None` and the
-    /// stream enters russh directly, unchanged.
-    prelude_custom: Option<Arc<[u8]>>,
 }
 
 impl Drop for InboundServer {
@@ -215,49 +320,21 @@ impl InboundServer {
                 "SSH inbound maxChannels must be 1..4096, authenticationTimeout 1..600, and idleTimeout 1..86400".into(),
             ));
         }
-        if settings.clients.is_empty() || settings.clients.len() > 100_000 {
+        if settings.clients.is_empty() || settings.clients.len() > MAX_CLIENTS {
             return Err(Error::Config(
                 "SSH inbound requires 1..100000 clients".into(),
             ));
         }
         let host_keys = create_ssh_config(previous).map_err(Error::Io)?;
         let banner = load_banner(settings.banner)?;
+        if let Some(ssh_id) = &settings.ssh_id {
+            validate_ssh_id(ssh_id)?;
+        }
         let mut accounts = HashMap::with_capacity(settings.clients.len());
         for client in settings.clients {
-            if client.username.is_empty()
-                || client.username.len() > 255
-                || client.username.chars().any(char::is_control)
-                || client
-                    .password
-                    .as_ref()
-                    .is_some_and(|p| p.is_empty() || p.len() > 4096)
-                || client
-                    .public_key
-                    .as_ref()
-                    .is_some_and(|p| p.is_empty() || p.len() > 16_384)
-                || (client.password.is_none() && client.public_key.is_none())
-            {
-                return Err(Error::Config(
-                    "Invalid SSH inbound client credentials".into(),
-                ));
-            }
-            let public_key = client
-                .public_key
-                .as_deref()
-                .map(PublicKey::from_openssh)
-                .transpose()
-                .map_err(|_| Error::Config("Invalid SSH inbound client publicKey".into()))?;
-            if accounts
-                .insert(
-                    client.username,
-                    Account {
-                        password: client.password,
-                        public_key,
-                    },
-                )
-                .is_some()
-            {
-                return Err(Error::Config("Duplicate SSH inbound username".into()));
+            let client = canonical_user(client)?;
+            if accounts.insert(client.email.clone(), client).is_some() {
+                return Err(Error::Config("Duplicate SSH inbound email".into()));
             }
         }
 
@@ -274,36 +351,24 @@ impl InboundServer {
             ..Default::default()
         };
         let mut methods = russh::MethodSet::empty();
-        if accounts.values().any(|account| account.password.is_some()) {
-            methods.push(russh::MethodKind::Password);
-        }
-        if accounts
-            .values()
-            .any(|account| account.public_key.is_some())
-        {
-            methods.push(russh::MethodKind::PublicKey);
-        }
+        methods.push(russh::MethodKind::Password);
         config.methods = methods;
+        if let Some(ssh_id) = settings.ssh_id {
+            config.server_id = russh::SshId::Standard(ssh_id.into());
+        }
 
         let config = Arc::new(config);
         remember_host_keys(tag, &config);
         Ok(Self {
             tag: tag.into(),
             config,
-            accounts: Arc::new(accounts),
+            accounts: Arc::new(RwLock::new(accounts)),
+            live_sessions: Arc::new(Mutex::new(HashMap::new())),
+            next_session_id: Arc::new(AtomicU64::new(1)),
             channels: Arc::new(Semaphore::new(settings.max_channels)),
             banner,
             shutdown: CancellationToken::new(),
-            prelude_custom: None,
         })
-    }
-
-    /// Enable the HTTP Custom prelude layer (network
-    /// httpcustom) with an optional custom upgrade/other
-    /// response; empty keeps the rust_proxy default response.
-    pub fn with_httpcustom_prelude(mut self, custom_response: Vec<u8>) -> Self {
-        self.prelude_custom = Some(custom_response.into());
-        self
     }
 
     pub fn host_key_fingerprints(&self) -> Vec<String> {
@@ -316,39 +381,29 @@ impl InboundServer {
 
     async fn run(
         &self,
-        mut stream: BoxStream,
-        mut remote_addr: SocketAddr,
+        stream: BoxStream,
+        remote_addr: SocketAddr,
         dispatcher: Arc<crate::app::dispatcher::DefaultDispatcher>,
         sniffing: Option<crate::common::session::SniffingRequest>,
     ) -> Result<()> {
         if self.shutdown.is_cancelled() {
             return Err(Error::Closed);
         }
-        if let Some(custom) = &self.prelude_custom {
-            // HTTP Custom network: classify the connection and
-            // answer the prelude (rust_proxy layer) before SSH.
-            // TLS, when configured, already terminated in the
-            // inbound worker, so the prelude runs inside TLS.
-            let accepted = super::prelude::accept(&mut stream, remote_addr, custom)
-                .await
-                .map_err(|error| {
-                    Error::Protocol(format!("SSH httpcustom prelude failed: {error}"))
-                })?;
-            remote_addr = accepted.request.addr;
-            stream = Box::pin(super::prelude::ClientStream::new(
-                stream,
-                accepted.prefix,
-                accepted.request.connection_type,
-            ));
-        }
+        let session_id = self.next_session_id.fetch_add(1, Ordering::Relaxed);
+        let live_sessions = self.live_sessions.clone();
         let ssh = SshSession {
             tag: self.tag.clone(),
             accounts: self.accounts.clone(),
+            live_sessions: live_sessions.clone(),
+            session_id,
             channels: self.channels.clone(),
             dispatcher,
             banner: self.banner.clone(),
             peer: Some(remote_addr),
             sniffing,
+            user_email: None,
+            user_password: None,
+            user_level: 0,
         };
         let shutdown = self.shutdown.clone();
         let session = tokio::select! {
@@ -359,14 +414,16 @@ impl InboundServer {
             }
         };
         let mut session = Box::pin(session);
-        tokio::select! {
+        let result = tokio::select! {
             biased;
             _ = shutdown.cancelled() => {
                 session.as_ref().get_ref().abort();
                 Ok(())
             },
             result = &mut session => map_session_result(result),
-        }
+        };
+        live_sessions.lock().unwrap().remove(&session_id);
+        result
     }
 }
 
@@ -392,12 +449,21 @@ fn map_session_result(result: std::result::Result<(), russh::Error>) -> Result<(
 #[derive(Clone)]
 struct SshSession {
     tag: String,
-    accounts: Arc<HashMap<String, Account>>,
+    accounts: Arc<RwLock<HashMap<String, user_pb::User>>>,
+    live_sessions: Arc<Mutex<HashMap<u64, (String, server::Handle)>>>,
+    session_id: u64,
     channels: Arc<Semaphore>,
     dispatcher: Arc<crate::app::dispatcher::DefaultDispatcher>,
     banner: Option<String>,
     peer: Option<SocketAddr>,
     sniffing: Option<crate::common::session::SniffingRequest>,
+    /// Authenticated client email, set by auth_password.
+    user_email: Option<String>,
+    /// Password accepted at auth time; new channels re-check the
+    /// live registry against it so a removed/rotated user cannot
+    /// open further channels on an already-authenticated session.
+    user_password: Option<String>,
+    user_level: u32,
 }
 
 impl server::Server for SshSession {
@@ -413,58 +479,27 @@ impl server::Server for SshSession {
 impl Handler for SshSession {
     type Error = russh::Error;
 
-    async fn auth_publickey_offered(
-        &mut self,
-        username: &str,
-        public_key: &PublicKey,
-    ) -> std::result::Result<Auth, Self::Error> {
-        let accepted = self.accounts.get(username).is_some_and(|account| {
-            account
-                .public_key
-                .as_ref()
-                .is_some_and(|allowed| allowed.key_data() == public_key.key_data())
-        });
-        Ok(if accepted {
-            Auth::Accept
-        } else {
-            Auth::reject()
-        })
-    }
-
     async fn auth_password(
         &mut self,
         username: &str,
         password: &str,
     ) -> std::result::Result<Auth, Self::Error> {
-        Ok(
-            if self
-                .accounts
-                .get(username)
-                .is_some_and(|account| account.password.as_deref() == Some(password))
-            {
-                Auth::Accept
-            } else {
-                Auth::reject()
-            },
-        )
-    }
-
-    async fn auth_publickey(
-        &mut self,
-        username: &str,
-        public_key: &PublicKey,
-    ) -> std::result::Result<Auth, Self::Error> {
-        let accepted = self.accounts.get(username).is_some_and(|account| {
-            account
-                .public_key
-                .as_ref()
-                .is_some_and(|allowed| allowed.key_data() == public_key.key_data())
-        });
-        Ok(if accepted {
-            Auth::Accept
+        // Login username is the client email.
+        let level = self
+            .accounts
+            .read()
+            .unwrap()
+            .get(username)
+            .filter(|user| user_password(user).as_deref() == Some(password))
+            .map(|user| user.level);
+        if let Some(level) = level {
+            self.user_email = Some(username.to_string());
+            self.user_password = Some(password.to_string());
+            self.user_level = level;
+            Ok(Auth::Accept)
         } else {
-            Auth::reject()
-        })
+            Ok(Auth::reject())
+        }
     }
 
     async fn authentication_banner(&mut self) -> std::result::Result<Option<String>, Self::Error> {
@@ -478,7 +513,7 @@ impl Handler for SshSession {
         port: u32,
         _originator_address: &str,
         _originator_port: u32,
-        _session: &mut Session,
+        session: &mut Session,
     ) -> std::result::Result<bool, Self::Error> {
         let Ok(port) = u16::try_from(port) else {
             return Ok(false);
@@ -489,12 +524,41 @@ impl Handler for SshSession {
         let Ok(address) = host.parse::<Address>() else {
             return Ok(false);
         };
+        // A user removed (or password-rotated) at runtime must not
+        // open new channels on a session authenticated earlier;
+        // already-dispatched channels are closed by the handler
+        // service's connection registry on removal.
+        let still_valid = match (&self.user_email, &self.user_password) {
+            (Some(email), Some(password)) => self
+                .accounts
+                .read()
+                .unwrap()
+                .get(email)
+                .is_some_and(|user| user_password(user).as_ref() == Some(password)),
+            _ => false,
+        };
+        if !still_valid {
+            return Ok(false);
+        }
+        if let Some(email) = &self.user_email {
+            self.live_sessions
+                .lock()
+                .unwrap()
+                .insert(self.session_id, (email.clone(), session.handle()));
+        }
         let Ok(permit) = self.channels.clone().try_acquire_owned() else {
             return Ok(false);
         };
 
         let mut context = SessionContext::new(self.tag.clone(), Destination::tcp(address, port));
         context.source = self.peer;
+        if let Some(email) = &self.user_email {
+            context.user = Some(crate::common::protocol::User::with_email(
+                crate::common::uuid::Uuid::nil(),
+                email.clone(),
+                self.user_level,
+            ));
+        }
         context.sniffing_request = self.sniffing.clone();
         let dispatcher = self.dispatcher.clone();
         tokio::spawn(async move {
@@ -507,10 +571,93 @@ impl Handler for SshSession {
     }
 }
 
+/// Runtime user management behind the HandlerService gRPC API
+/// (AlterInbound AddUser/RemoveUser, GetInboundUsers[/Count]),
+/// same concept as trojan/vless: the enclosing `User` carries the
+/// email (here also the SSH login username) and level, the account
+/// carries the password. Emails are exact-match, matching SSH
+/// username semantics.
+impl crate::proxy::UserManager for InboundServer {
+    fn add_user(&self, user: crate::common::protocol::user_pb::User) -> Result<()> {
+        let user = canonical_user(user)?;
+        let mut accounts = self.accounts.write().unwrap();
+        if accounts.contains_key(&user.email) {
+            return Err(Error::Config(format!(
+                "User {} already exists.",
+                user.email
+            )));
+        }
+        if accounts.len() >= MAX_CLIENTS {
+            return Err(Error::Config(
+                "SSH inbound requires 1..100000 clients".into(),
+            ));
+        }
+        accounts.insert(user.email.clone(), user);
+        Ok(())
+    }
+
+    fn remove_user(&self, email: &str) -> Result<()> {
+        if email.is_empty() {
+            return Err(Error::Config("Email must not be empty.".into()));
+        }
+        self.accounts
+            .write()
+            .unwrap()
+            .remove(email)
+            .ok_or_else(|| Error::NotFound(format!("User {email} not found.")))?;
+        // Force-disconnect the removed user's live SSH
+        // sessions; dispatched channels are additionally
+        // closed by the handler service connection registry.
+        let handles: Vec<server::Handle> = {
+            let mut sessions = self.live_sessions.lock().unwrap();
+            let ids: Vec<u64> = sessions
+                .iter()
+                .filter(|(_, (user, _))| user == email)
+                .map(|(id, _)| *id)
+                .collect();
+            ids.into_iter()
+                .filter_map(|id| sessions.remove(&id).map(|(_, handle)| handle))
+                .collect()
+        };
+        if !handles.is_empty() && tokio::runtime::Handle::try_current().is_ok() {
+            tokio::spawn(async move {
+                for handle in handles {
+                    let _ = handle
+                        .disconnect(
+                            russh::Disconnect::ByApplication,
+                            "user removed".into(),
+                            String::new(),
+                        )
+                        .await;
+                }
+            });
+        }
+        Ok(())
+    }
+
+    fn get_user(&self, email: &str) -> Option<crate::common::protocol::user_pb::User> {
+        self.accounts.read().unwrap().get(email).cloned()
+    }
+
+    fn get_users(&self) -> Vec<crate::common::protocol::user_pb::User> {
+        let mut users: Vec<_> = self.accounts.read().unwrap().values().cloned().collect();
+        users.sort_by(|a, b| a.email.cmp(&b.email));
+        users
+    }
+
+    fn get_users_count(&self) -> usize {
+        self.accounts.read().unwrap().len()
+    }
+}
+
 #[async_trait]
 impl InboundHandler for InboundServer {
     fn tag(&self) -> &str {
         &self.tag
+    }
+
+    fn user_manager(&self) -> Option<&dyn crate::proxy::UserManager> {
+        Some(self)
     }
 
     async fn handle_connection(
@@ -586,6 +733,132 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    #[test]
+    fn ssh_id_is_optional_validated_and_applied() {
+        // JSON: sshId (and the ssh_id alias) parse; absent stays None.
+        let settings: InboundSettings = serde_json::from_value(serde_json::json!({
+            "clients": [{"email": "alice@example.com", "password": "secret"}],
+            "sshId": "SSH-2.0-OpenSSH_9.6"
+        }))
+        .unwrap();
+        assert_eq!(settings.ssh_id.as_deref(), Some("SSH-2.0-OpenSSH_9.6"));
+        let settings: InboundSettings = serde_json::from_value(serde_json::json!({
+            "clients": [{"email": "alice@example.com", "password": "secret"}],
+            "ssh_id": "SSH-2.0-acme comment"
+        }))
+        .unwrap();
+        assert_eq!(settings.ssh_id.as_deref(), Some("SSH-2.0-acme comment"));
+        let settings: InboundSettings = serde_json::from_value(serde_json::json!({
+            "clients": [{"email": "alice@example.com", "password": "secret"}]
+        }))
+        .unwrap();
+        assert_eq!(settings.ssh_id, None);
+
+        for invalid in [
+            "",
+            "OpenSSH_9.6",
+            "SSH-2.0",
+            "SSH--acme",
+            "SSH-2.0-",
+            "SSH-2.0-acme\r\nSSH-2.0-evil",
+            "SSH-2.0-acme\x1b[31m",
+            " SSH-2.0-acme",
+        ] {
+            assert!(validate_ssh_id(invalid).is_err(), "{invalid:?}");
+        }
+        assert!(validate_ssh_id(&format!("SSH-2.0-{}", "a".repeat(246))).is_err());
+
+        // Applied to the russh server config; invalid rejects build.
+        let server = InboundServer::new(
+            "ssh-id-test",
+            serde_json::from_value(serde_json::json!({
+                "clients": [{"email": "alice@example.com", "password": "secret"}],
+                "sshId": "SSH-2.0-OpenSSH_9.6"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(matches!(
+            &server.config.server_id,
+            russh::SshId::Standard(id) if id == "SSH-2.0-OpenSSH_9.6"
+        ));
+        assert!(
+            InboundServer::new(
+                "ssh-id-test-invalid",
+                serde_json::from_value(serde_json::json!({
+                    "clients": [{"email": "alice@example.com", "password": "secret"}],
+                    "sshId": "not-an-ssh-id"
+                }))
+                .unwrap(),
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn user_manager_add_remove_list_runtime_users() {
+        use crate::proxy::UserManager;
+        let server = InboundServer::new(
+            "ssh-usermanage-test",
+            serde_json::from_value(serde_json::json!({
+                "clients": [{"email": "alice@example.com", "password": "secret"}]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        // Exposed through the inbound handler, like other protocols.
+        assert!(server.user_manager().is_some());
+        let user = |email: &str, password: &str, level: u32| {
+            super::super::config_pb::Account {
+                password: password.into(),
+            }
+            .to_user(email.into(), level)
+        };
+        assert_eq!(server.get_users_count(), 1);
+        server
+            .add_user(user("bob@example.com", "hunter2", 7))
+            .unwrap();
+        assert_eq!(server.get_users_count(), 2);
+        // List is sorted and carries canonical account + level.
+        let users = server.get_users();
+        assert_eq!(
+            users.iter().map(|u| u.email.as_str()).collect::<Vec<_>>(),
+            ["alice@example.com", "bob@example.com"]
+        );
+        assert_eq!(users[1].level, 7);
+        let account = super::super::config_pb::Account::from_user(&users[1]).unwrap();
+        assert_eq!(account.password, "hunter2");
+        assert_eq!(server.get_user("alice@example.com").unwrap().level, 0);
+        assert!(server.get_user("carol@example.com").is_none());
+        // Duplicate, invalid credentials, wrong account type.
+        assert!(server.add_user(user("bob@example.com", "x", 0)).is_err());
+        assert!(server.add_user(user("not-an-email", "x", 0)).is_err());
+        assert!(server.add_user(user("carol@example.com", "", 0)).is_err());
+        let mut wrong_type = user("carol@example.com", "x", 0);
+        wrong_type.account = Some(crate::common::serial::TypedMessage::new(
+            "xray.proxy.trojan.Account",
+            vec![],
+        ));
+        assert!(server.add_user(wrong_type).is_err());
+        let mut missing = user("carol@example.com", "x", 0);
+        missing.account = None;
+        assert!(server.add_user(missing).is_err());
+        assert_eq!(server.get_users_count(), 2);
+        // Remove: exact email, missing/empty rejected.
+        assert!(server.remove_user("BOB@example.com").is_err());
+        assert!(server.remove_user("").is_err());
+        server.remove_user("bob@example.com").unwrap();
+        assert!(server.remove_user("bob@example.com").is_err());
+        assert_eq!(server.get_users_count(), 1);
+        // Registry can drain to zero at runtime and refill.
+        server.remove_user("alice@example.com").unwrap();
+        assert_eq!(server.get_users_count(), 0);
+        server
+            .add_user(user("alice@example.com", "new-secret", 1))
+            .unwrap();
+        assert_eq!(server.get_users_count(), 1);
     }
 
     #[test]

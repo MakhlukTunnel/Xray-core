@@ -14,19 +14,36 @@ impl TlsSniffHeader {
     }
 }
 
+fn is_valid_tls_version(major: u8, minor: u8) -> bool {
+    // 1 = TLS 1.0, 4 = TLS 1.3 (Go IsValidTLSVersion, #7544)
+    major == 3 && (1..=4).contains(&minor)
+}
+
 pub fn sniff_tls(b: &[u8]) -> Result<TlsSniffHeader> {
-    if b.len() < 5 {
+    if b.len() < 11 {
         return Err(Error::Protocol("TLS payload too short".into()));
     }
     if b[0] != 0x16 {
         return Err(Error::Protocol("not TLS handshake".into()));
     }
-    if b[1] != 3 {
+    if !is_valid_tls_version(b[1], b[2]) {
+        return Err(Error::Protocol("not valid TLS version".into()));
+    }
+    if b[5] != 0x01 {
+        return Err(Error::Protocol("not TLS ClientHello".into()));
+    }
+    if !is_valid_tls_version(b[9], b[10]) {
         return Err(Error::Protocol("not valid TLS version".into()));
     }
     let len = u16::from_be_bytes([b[3], b[4]]) as usize;
+    if len > 16384 {
+        return Err(Error::Protocol("TLS record too large".into()));
+    }
     if 5 + len > b.len() {
-        return Err(Error::Protocol("incomplete TLS record".into()));
+        // Go ErrProtoNeedMoreData: record incomplete after reads (MTU)
+        return Err(Error::Protocol(
+            "need more data: incomplete TLS record".into(),
+        ));
     }
     Ok(TlsSniffHeader {
         domain: read_client_hello(&b[5..5 + len])?,

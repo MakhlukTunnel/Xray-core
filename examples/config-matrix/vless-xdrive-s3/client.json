@@ -1,0 +1,49 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks-in",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "udp": true
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "vless",
+      "settings": {
+        "address": "203.0.113.10",
+        "port": 443,
+        "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+        "encryption": "none"
+      },
+      "streamSettings": {
+        "method": "xdrive",
+        "xdriveSettings": {
+          "service": "s3",
+          "remoteFolder": "xdrive-example",
+          "secrets": [
+            "AKIAEXAMPLE",
+            "secret-example"
+          ],
+          "s3": {
+            "endpoint": "https://s3.example.com",
+            "region": "us-east-1",
+            "bucket": "example-bucket",
+            "pathStyle": true
+          }
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ use super::{
     nameserver::{NameServer, QueryBatch},
 };
 use crate::{
-    common::errors::{Error, MultiError, Result, log_debug, log_debug_inner},
+    common::errors::{Error, Result, log_debug, log_debug_inner},
     features::dns::IPOption,
 };
 use async_trait::async_trait;
@@ -78,26 +78,12 @@ pub fn merge(
     if !result.ips.is_empty() {
         return result;
     }
-    result.error = if errors.len() == 2 && equal_error(&errors[0], &errors[1]) {
-        Some(errors.remove(0))
-    } else if errors.is_empty() {
+    result.error = if errors.is_empty() {
         None
     } else {
-        let mut combined = MultiError::new();
-        for error in errors {
-            combined.add(error);
-        }
-        Some(Error::Multi(combined))
+        Some(super::dns::merge_query_errors("", errors))
     };
     result
-}
-
-fn equal_error(a: &Error, b: &Error) -> bool {
-    matches!(
-        (a, b),
-        (Error::DnsEmptyResponse, Error::DnsEmptyResponse)
-            | (Error::DnsRecordNotFound, Error::DnsRecordNotFound)
-    ) || matches!((a,b),(Error::DnsRCode(a),Error::DnsRCode(b)) if a==b)
 }
 
 impl QueryResult {

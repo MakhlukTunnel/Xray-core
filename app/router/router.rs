@@ -135,7 +135,7 @@ fn decode_leastload_settings(
 
 #[derive(Clone)]
 pub struct Router {
-    pub domain_strategy: DomainStrategy,
+    domain_strategy: Arc<RwLock<DomainStrategy>>,
     state: Arc<RwLock<Arc<RouterState>>>,
     mutation: Arc<Mutex<()>>,
     pub default_tag: Option<String>,
@@ -149,7 +149,7 @@ pub struct Router {
 impl Router {
     pub fn new(rules: Vec<Rule>, default_tag: Option<String>) -> Self {
         Self {
-            domain_strategy: DomainStrategy::AsIs,
+            domain_strategy: Arc::new(RwLock::new(DomainStrategy::AsIs)),
             state: Arc::new(RwLock::new(Arc::new(RouterState {
                 rules,
                 balancers: HashMap::new(),
@@ -168,7 +168,7 @@ impl Router {
         default_tag: Option<String>,
     ) -> Self {
         Self {
-            domain_strategy: DomainStrategy::AsIs,
+            domain_strategy: Arc::new(RwLock::new(DomainStrategy::AsIs)),
             state: Arc::new(RwLock::new(Arc::new(RouterState { rules, balancers }))),
             mutation: Arc::new(Mutex::new(())),
             default_tag,
@@ -211,8 +211,11 @@ impl Router {
     pub fn get_principle_target(&self, tag: &str) -> Result<Vec<String>> {
         self.balancer(tag)?.principle_target()
     }
-    pub fn set_domain_strategy(&mut self, strategy: DomainStrategy) {
-        self.domain_strategy = strategy;
+    pub fn set_domain_strategy(&self, strategy: DomainStrategy) {
+        *self.domain_strategy.write().unwrap() = strategy;
+    }
+    pub fn domain_strategy(&self) -> DomainStrategy {
+        *self.domain_strategy.read().unwrap()
     }
     pub fn set_ip_resolver(&mut self, resolver: DomainIpResolverFn) {
         self.ip_resolver = Some(resolver);
@@ -438,7 +441,7 @@ impl RouterFeature for Router {
         let mut cached_proc = None;
         for rule in &state.rules {
             let extra_ips: &[IpAddr] = if !session.skip_dns_resolve
-                && self.domain_strategy == DomainStrategy::IpOnDemand
+                && self.domain_strategy() == DomainStrategy::IpOnDemand
                 && (!rule.ip_matchers.is_empty()
                     || rule.compiled.as_ref().is_some_and(|c| c.needs_target_ip()))
             {
@@ -462,7 +465,7 @@ impl RouterFeature for Router {
                 });
             }
         }
-        if self.domain_strategy == DomainStrategy::IpIfNonMatch
+        if self.domain_strategy() == DomainStrategy::IpIfNonMatch
             && !session.skip_dns_resolve
             && let Some(domain) = Self::session_domain(session)
         {
@@ -506,7 +509,7 @@ impl Router {
             original,
             router: self,
             resolve: std::sync::atomic::AtomicBool::new(
-                self.domain_strategy == DomainStrategy::IpOnDemand
+                self.domain_strategy() == DomainStrategy::IpOnDemand
                     && !original.get_skip_dns_resolve(),
             ),
             resolved: Arc::new(std::sync::OnceLock::new()),
@@ -608,7 +611,7 @@ impl Router {
             return picked.map(|tag| (tag, routed));
         }
         if !ctx.get_skip_dns_resolve()
-            && self.domain_strategy == DomainStrategy::IpIfNonMatch
+            && self.domain_strategy() == DomainStrategy::IpIfNonMatch
             && target_domain.is_some_and(|domain| !domain.is_empty())
         {
             routed
@@ -742,6 +745,9 @@ impl RoutingContext for RoutedContext<'_> {
     }
     fn get_target_port(&self) -> u16 {
         self.original.get_target_port()
+    }
+    fn get_original_target(&self) -> Option<(std::net::IpAddr, u16)> {
+        self.original.get_original_target()
     }
     fn get_local_port(&self) -> u16 {
         self.original.get_local_port()

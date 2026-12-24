@@ -1,6 +1,6 @@
 pub const VERSION_X: u8 = 26;
-pub const VERSION_Y: u8 = 11;
-pub const VERSION_Z: u8 = 9;
+pub const VERSION_Y: u8 = 12;
+pub const VERSION_Z: u8 = 22;
 
 pub const BUILD: &str = "Custom";
 pub const CODENAME: &str = "Xray, Penetrates Everything.";

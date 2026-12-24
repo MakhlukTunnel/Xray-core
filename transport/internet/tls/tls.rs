@@ -65,6 +65,80 @@ impl ServerCertVerifier for NoCertificateVerification {
     }
 }
 
+/// Certificate-inspection verifier: accepts the presented
+/// chain (like Go `InsecureSkipVerify`, handshake signature
+/// still verified) and records the leaf SHA-256 for the host
+/// pin UI. Inspection never installs trust.
+#[derive(Debug)]
+struct LeafCaptureVerifier {
+    algorithms: rustls::crypto::WebPkiSupportedAlgorithms,
+    leaf_sha256: std::sync::Mutex<Option<[u8; 32]>>,
+}
+
+impl ServerCertVerifier for LeafCaptureVerifier {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> std::result::Result<ServerCertVerified, RustlsError> {
+        *self.leaf_sha256.lock().unwrap() =
+            Some(super::pin::generate_cert_hash(end_entity.as_ref()));
+        Ok(ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, RustlsError> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.algorithms)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, RustlsError> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algorithms)
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.algorithms.supported_schemes()
+    }
+}
+
+/// One TLS handshake over `stream` that only reads the leaf
+/// certificate fingerprint (Android FFI certificate
+/// inspection); no application data is sent.
+pub async fn inspect_leaf_sha256(server_name: &str, stream: BoxStream) -> Result<[u8; 32]> {
+    let provider = rustls::crypto::ring::default_provider();
+    let verifier = Arc::new(LeafCaptureVerifier {
+        algorithms: provider.signature_verification_algorithms,
+        leaf_sha256: std::sync::Mutex::new(None),
+    });
+    let mut config = ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Error::Protocol(e.to_string()))?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier.clone())
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    let name = ServerName::try_from(server_name.to_string())
+        .map_err(|_| Error::Config("invalid certificate inspection SNI".into()))?;
+    let connector = TlsConnector::from(Arc::new(config));
+    let _tls = connector
+        .connect(name, stream)
+        .await
+        .map_err(|e| Error::Protocol(format!("certificate inspection handshake: {e}")))?;
+    verifier
+        .leaf_sha256
+        .lock()
+        .unwrap()
+        .ok_or_else(|| Error::Protocol("peer sent no certificate".into()))
+}
+
 /// Go `curvePreferenceOrder`: the order of the configured
 /// `curvePreferences` list is ignored; key exchanges are
 /// chosen in this internal order (crypto/tls defaults.go).

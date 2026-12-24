@@ -40,10 +40,63 @@ impl Server {
     }
 }
 
+fn user_to_pb(user: &User) -> crate::common::protocol::user_pb::User {
+    crate::common::protocol::user_pb::User::with_account(
+        user.email.clone(),
+        user.level,
+        "xray.proxy.vmess.Account",
+        &crate::proxy::vmess::account_pb::Account {
+            id: user.id.to_string(),
+            ..Default::default()
+        },
+    )
+}
+
+/// Go VMess inbound `UserManager`: runtime add/remove/list
+/// behind the HandlerService gRPC API. Removal force-closes
+/// the user's live dispatched connections via the handler
+/// service connection registry, like every other protocol.
+impl crate::proxy::UserManager for Server {
+    fn add_user(&self, user: crate::common::protocol::user_pb::User) -> Result<()> {
+        let account = user.decode_account::<crate::proxy::vmess::account_pb::Account>(
+            "xray.proxy.vmess.Account",
+            "vmess",
+        )?;
+        let id = Uuid::parse_str(&account.id)
+            .map_err(|e| Error::Config(format!("VMess user id: {e}")))?;
+        if !user.email.is_empty() && self.validator.get_by_email(&user.email).is_some() {
+            return Err(Error::Config(format!(
+                "User {} already exists.",
+                user.email
+            )));
+        }
+        self.validator
+            .add(User::with_email(id, user.email, user.level))
+    }
+    fn remove_user(&self, email: &str) -> Result<()> {
+        self.validator.remove_by_email(email)?;
+        Ok(())
+    }
+    fn get_user(&self, email: &str) -> Option<crate::common::protocol::user_pb::User> {
+        self.validator.get_by_email(email).map(|u| user_to_pb(&u))
+    }
+    fn get_users(&self) -> Vec<crate::common::protocol::user_pb::User> {
+        let mut users: Vec<_> = self.validator.all().iter().map(user_to_pb).collect();
+        users.sort_by(|a, b| a.email.cmp(&b.email));
+        users
+    }
+    fn get_users_count(&self) -> usize {
+        self.validator.count()
+    }
+}
+
 #[async_trait]
 impl InboundHandler for Server {
     fn tag(&self) -> &str {
         &self.tag
+    }
+    fn user_manager(&self) -> Option<&dyn crate::proxy::UserManager> {
+        Some(self)
     }
     fn supports_unix(&self) -> bool {
         true

@@ -1,6 +1,6 @@
 # Configuration matrix examples
 
-291 client+server JSON pairs (582 files) covering the
+305 client+server JSON pairs (610 files) covering the
 supported protocol x transport x security matrix, carriers
 (SOCKS/HTTP/SSH/SlowDNS/HTTP Custom), other protocols,
 finalmask layers, top-level features, and settings variants.
@@ -117,14 +117,16 @@ firewall allow rule.
 | SSH / tcp / tls + header type http (inside TLS) | [`ssh-tcp-tls-header-http/client.json`](ssh-tcp-tls-header-http/client.json) | [`ssh-tcp-tls-header-http/server.json`](ssh-tcp-tls-header-http/server.json) |
 | SSH / ws / none | [`ssh-ws-none/client.json`](ssh-ws-none/client.json) | [`ssh-ws-none/server.json`](ssh-ws-none/server.json) |
 | SSH / ws / tls (SSH-WSS) | [`ssh-ws-tls/client.json`](ssh-ws-tls/client.json) | [`ssh-ws-tls/server.json`](ssh-ws-tls/server.json) |
+| SSH / grpc / none | [`ssh-grpc-none/client.json`](ssh-grpc-none/client.json) | [`ssh-grpc-none/server.json`](ssh-grpc-none/server.json) |
+| SSH / grpc / tls | [`ssh-grpc-tls/client.json`](ssh-grpc-tls/client.json) | [`ssh-grpc-tls/server.json`](ssh-grpc-tls/server.json) |
 | SSH / httpupgrade / none | [`ssh-httpupgrade-none/client.json`](ssh-httpupgrade-none/client.json) | [`ssh-httpupgrade-none/server.json`](ssh-httpupgrade-none/server.json) |
 | SSH / httpupgrade / tls | [`ssh-httpupgrade-tls/client.json`](ssh-httpupgrade-tls/client.json) | [`ssh-httpupgrade-tls/server.json`](ssh-httpupgrade-tls/server.json) |
 | ssh over SlowDNS without keys (default Noise NN, no server authentication) | [`ssh-slowdns-nokey/client.json`](ssh-slowdns-nokey/client.json) | [`ssh-slowdns-nokey/server.json`](ssh-slowdns-nokey/server.json) |
 | vless over SlowDNS without keys (default Noise NN, no server authentication) | [`vless-slowdns-nokey/client.json`](vless-slowdns-nokey/client.json) | [`vless-slowdns-nokey/server.json`](vless-slowdns-nokey/server.json) |
 | SSH HTTP Custom prelude inbound with custom response (xray-rs extension) | [`ssh-httpcustom-response/client.json`](ssh-httpcustom-response/client.json) | [`ssh-httpcustom-response/server.json`](ssh-httpcustom-response/server.json) |
-| SSH client private key auth + hostKey pinning (xray-rs extension) | [`ssh-key-auth/client.json`](ssh-key-auth/client.json) | [`ssh-key-auth/server.json`](ssh-key-auth/server.json) |
+| SSH email + password auth + hostKey pinning (xray-rs extension) | [`ssh-password-auth/client.json`](ssh-password-auth/client.json) | [`ssh-password-auth/server.json`](ssh-password-auth/server.json) |
 
-## Other protocols (33 pairs)
+## Other protocols (41 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -161,8 +163,16 @@ firewall allow rule.
 | Outbound sendThrough viaCidr random subnet source | [`freedom-send-through-cidr/client.json`](freedom-send-through-cidr/client.json) | [`freedom-send-through-cidr/server.json`](freedom-send-through-cidr/server.json) |
 | Outbound sendThrough origin (inbound local address) | [`freedom-send-through-origin/client.json`](freedom-send-through-origin/client.json) | [`freedom-send-through-origin/server.json`](freedom-send-through-origin/server.json) |
 | dns-router extension inbound: one UDP listener (use port 53 with CAP_NET_BIND_SERVICE/root in production) routes SlowDNS by QNAME suffix to ssh/socks SlowDNS backends in the same process | [`dns-router-slowdns/client.json`](dns-router-slowdns/client.json) | [`dns-router-slowdns/server.json`](dns-router-slowdns/server.json) |
+| shadowsocks 2022-blake3-aes-128-gcm (Shadowsocks2022) | [`shadowsocks-method-2022-blake3-aes-128-gcm/client.json`](shadowsocks-method-2022-blake3-aes-128-gcm/client.json) | [`shadowsocks-method-2022-blake3-aes-128-gcm/server.json`](shadowsocks-method-2022-blake3-aes-128-gcm/server.json) |
+| shadowsocks 2022-blake3-aes-256-gcm (Shadowsocks2022) | [`shadowsocks-method-2022-blake3-aes-256-gcm/client.json`](shadowsocks-method-2022-blake3-aes-256-gcm/client.json) | [`shadowsocks-method-2022-blake3-aes-256-gcm/server.json`](shadowsocks-method-2022-blake3-aes-256-gcm/server.json) |
+| shadowsocks 2022-blake3-chacha20-poly1305 (Shadowsocks2022) | [`shadowsocks-method-2022-blake3-chacha20-poly1305/client.json`](shadowsocks-method-2022-blake3-chacha20-poly1305/client.json) | [`shadowsocks-method-2022-blake3-chacha20-poly1305/server.json`](shadowsocks-method-2022-blake3-chacha20-poly1305/server.json) |
+| shadowsocks 2022-blake3-aes-128-gcm multi-user (EIH identity chain) | [`shadowsocks-2022-multi-user/client.json`](shadowsocks-2022-multi-user/client.json) | [`shadowsocks-2022-multi-user/server.json`](shadowsocks-2022-multi-user/server.json) |
+| wireguard / udp (netstack, no kernel TUN) | [`wireguard-udp/client.json`](wireguard-udp/client.json) | [`wireguard-udp/server.json`](wireguard-udp/server.json) |
+| vless / xdrive local folder | [`vless-xdrive-local/client.json`](vless-xdrive-local/client.json) | [`vless-xdrive-local/server.json`](vless-xdrive-local/server.json) |
+| vless / xdrive S3 | [`vless-xdrive-s3/client.json`](vless-xdrive-s3/client.json) | [`vless-xdrive-s3/server.json`](vless-xdrive-s3/server.json) |
+| vless / xdrive Google Drive (appDataFolder) | [`vless-xdrive-google-drive/client.json`](vless-xdrive-google-drive/client.json) | [`vless-xdrive-google-drive/server.json`](vless-xdrive-google-drive/server.json) |
 
-## Finalmask (31 pairs)
+## Finalmask (36 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -197,6 +207,11 @@ firewall allow rule.
 | MASQUE / HTTP2 / TLS + finalmask tcp header-custom (below TLS) | [`finalmask-masque-h2-header-custom/client.json`](finalmask-masque-h2-header-custom/client.json) | [`finalmask-masque-h2-header-custom/server.json`](finalmask-masque-h2-header-custom/server.json) |
 | VLESS / XHTTP HTTP3 (alpn h3) / TLS + finalmask udp salamander (below QUIC) | [`finalmask-xhttp-h3-salamander/client.json`](finalmask-xhttp-h3-salamander/client.json) | [`finalmask-xhttp-h3-salamander/server.json`](finalmask-xhttp-h3-salamander/server.json) |
 | VLESS / XHTTP HTTP2 (alpn h2) / TLS + finalmask tcp header-custom (below TLS) | [`finalmask-xhttp-h2-header-custom/client.json`](finalmask-xhttp-h2-header-custom/client.json) | [`finalmask-xhttp-h2-header-custom/server.json`](finalmask-xhttp-h2-header-custom/server.json) |
+| finalmask sudoku / tcp | [`finalmask-tcp-sudoku/client.json`](finalmask-tcp-sudoku/client.json) | [`finalmask-tcp-sudoku/server.json`](finalmask-tcp-sudoku/server.json) |
+| finalmask sudoku / udp | [`finalmask-udp-sudoku/client.json`](finalmask-udp-sudoku/client.json) | [`finalmask-udp-sudoku/server.json`](finalmask-udp-sudoku/server.json) |
+| finalmask xicmp / udp (dgram ping socket) | [`finalmask-udp-xicmp/client.json`](finalmask-udp-xicmp/client.json) | [`finalmask-udp-xicmp/server.json`](finalmask-udp-xicmp/server.json) |
+| finalmask xmc / tcp (legacy password + profile) | [`finalmask-tcp-xmc/client.json`](finalmask-tcp-xmc/client.json) | [`finalmask-tcp-xmc/server.json`](finalmask-tcp-xmc/server.json) |
+| finalmask turn / udp (client-only layer) | [`finalmask-udp-turn/client.json`](finalmask-udp-turn/client.json) | [`finalmask-udp-turn/server.json`](finalmask-udp-turn/server.json) |
 
 ## Top-level features (23 pairs)
 
@@ -226,7 +241,7 @@ firewall allow rule.
 | sniffing domainsExcluded + metadataOnly | [`feature-sniffing-domains-excluded/client.json`](feature-sniffing-domains-excluded/client.json) | [`feature-sniffing-domains-excluded/server.json`](feature-sniffing-domains-excluded/server.json) |
 | sniffing ipsExcluded + routeOnly | [`feature-sniffing-ips-excluded/client.json`](feature-sniffing-ips-excluded/client.json) | [`feature-sniffing-ips-excluded/server.json`](feature-sniffing-ips-excluded/server.json) |
 
-## Settings variants (115 pairs)
+## Settings variants (116 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -345,6 +360,7 @@ firewall allow rule.
 | Trojan multiplex | [`trojan-multiplex/client.json`](trojan-multiplex/client.json) | [`trojan-multiplex/server.json`](trojan-multiplex/server.json) |
 | Outbound proxySettings chain via direct outbound | [`vless-proxy-settings-chain/client.json`](vless-proxy-settings-chain/client.json) | [`vless-proxy-settings-chain/server.json`](vless-proxy-settings-chain/server.json) |
 | Outbound sendThrough source address | [`vless-send-through/client.json`](vless-send-through/client.json) | [`vless-send-through/server.json`](vless-send-through/server.json) |
+| vless multiplex (maxInnerConns/maxReuseTimes, v26.12.22 names) | [`vless-mux/client.json`](vless-mux/client.json) | [`vless-mux/server.json`](vless-mux/server.json) |
 
 ## Invalid / not supported combinations
 

@@ -115,7 +115,11 @@ pub fn frag_udp_message(m: &UDPMessage, max_size: usize) -> Vec<UDPMessage> {
         return Vec::new();
     }
     let max_payload = max_payload as usize;
-    let frag_count = m.data.len().div_ceil(max_payload) as u8;
+    let frag_count = m.data.len().div_ceil(max_payload);
+    if frag_count > 255 {
+        return Vec::new(); // FragCount is uint8 on the wire (Go #7591)
+    }
+    let frag_count = frag_count as u8;
     m.data
         .chunks(max_payload)
         .enumerate()

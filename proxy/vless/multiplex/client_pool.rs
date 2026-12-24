@@ -29,6 +29,7 @@ const FIRST_PAYLOAD_TIMEOUT: Duration = Duration::from_millis(100);
 /// sessions, matching Go's client strategy defaults.
 pub struct ClientPool {
     max_concurrency: usize,
+    max_reuse_times: usize,
     user_id: Uuid,
     flow: Option<String>,
     carriers: Arc<Mutex<Vec<Arc<ClientCarrier>>>>,
@@ -37,8 +38,21 @@ pub struct ClientPool {
 
 impl ClientPool {
     pub fn new(max_concurrency: usize, user_id: Uuid, flow: Option<String>) -> Self {
+        Self::with_reuse(max_concurrency, MAX_CONNECTION_SESSIONS, user_id, flow)
+    }
+    pub fn with_reuse(
+        max_concurrency: usize,
+        max_reuse_times: usize,
+        user_id: Uuid,
+        flow: Option<String>,
+    ) -> Self {
         Self {
             max_concurrency: max_concurrency.max(1),
+            max_reuse_times: if max_reuse_times == 0 {
+                MAX_CONNECTION_SESSIONS
+            } else {
+                max_reuse_times
+            },
             user_id,
             flow,
             carriers: Arc::new(Mutex::new(Vec::new())),
@@ -74,7 +88,7 @@ impl ClientPool {
 
         let physical = dial().await?;
         let physical = establish_carrier(physical, self.user_id, self.flow.as_deref()).await?;
-        let carrier = ClientCarrier::new(physical, self.max_concurrency, MAX_CONNECTION_SESSIONS);
+        let carrier = ClientCarrier::new(physical, self.max_concurrency, self.max_reuse_times);
         let Some(child) = carrier.open_child(target).await? else {
             carrier.close().await;
             return Err(Error::Protocol(
@@ -123,7 +137,7 @@ impl ClientPool {
         }
         let physical = dial().await?;
         let physical = establish_carrier(physical, self.user_id, self.flow.as_deref()).await?;
-        let carrier = ClientCarrier::new(physical, self.max_concurrency, MAX_CONNECTION_SESSIONS);
+        let carrier = ClientCarrier::new(physical, self.max_concurrency, self.max_reuse_times);
         let Some(child) = carrier.open_udp_child(target, global_id).await? else {
             carrier.close().await;
             return Err(Error::Protocol(

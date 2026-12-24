@@ -312,8 +312,27 @@ pub fn keyed_hash(key: &[u8; 32], input: &[u8], out: &mut [u8]) {
 /// Go `blake3.DeriveKey(out, string(context), key_material)` with a
 /// 32-byte output. `context` is arbitrary bytes, not necessarily UTF-8.
 pub fn derive_key(context: &[u8], key_material: &[u8]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    derive_key_out(context, key_material, &mut out);
+    out
+}
+
+/// Go `blake3.DeriveKey(out, string(context), key_material)` for any
+/// output length (SS2022 derives 16-byte subkeys for AES-128).
+pub fn derive_key_out(context: &[u8], key_material: &[u8], out: &mut [u8]) {
     let context_key = hash_with(IV, DERIVE_KEY_CONTEXT, context);
-    hash_with(key_words(&context_key), DERIVE_KEY_MATERIAL, key_material)
+    let mut hasher = Hasher::new(key_words(&context_key), DERIVE_KEY_MATERIAL);
+    hasher.update(key_material);
+    hasher.finalize(out);
+}
+
+/// Go `blake3.Sum512`.
+pub fn sum512(input: &[u8]) -> [u8; 64] {
+    let mut hasher = Hasher::new(IV, 0);
+    hasher.update(input);
+    let mut out = [0u8; 64];
+    hasher.finalize(&mut out);
+    out
 }
 
 #[cfg(test)]

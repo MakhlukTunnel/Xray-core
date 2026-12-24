@@ -1127,9 +1127,10 @@ fn slowdns_stream(
     Ok(Some(config))
 }
 
-/// Extension transport: HTTP Custom (SSH outbound only, like the
-/// JSON runtime). Consumes protocol_name/transport_settings and
-/// leaves security (TLS wraps below the payload) in the stream.
+/// Extension transport: HTTP Custom (inbound: every stream
+/// protocol; outbound: SSH only, like the JSON runtime).
+/// Consumes protocol_name/transport_settings and leaves
+/// security (TLS wraps below the payload) in the stream.
 fn httpcustom_stream(
     stream: &mut Option<wire::transport::internet::StreamConfig>,
 ) -> Result<Option<crate::transport::internet::httpcustom::Settings>> {
@@ -1291,9 +1292,9 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
     if slowdns.is_some() && socket_options.is_some() {
         return Err(unsupported("SlowDNS inbound socket settings"));
     }
-    // HTTP Custom inbound (SSH prelude layer); consumed here
-    // and applied to the SSH handler below. Other protocols
-    // reject it there.
+    // HTTP Custom inbound prelude layer, every stream
+    // protocol; consumed here and applied as a generic
+    // worker wrapper below.
     let httpcustom = httpcustom_stream(&mut stream)?;
     let finalmask = take_finalmask(&mut stream)?;
     if finalmask.is_some() && slowdns.is_some() {
@@ -1406,9 +1407,6 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
                 proxy: config.proxy_settings,
             }),
         ));
-    }
-    if httpcustom.is_some() && proxy.type_name() != crate::proxy::ssh::config::INBOUND_TYPE_URL {
-        return Err(unsupported("httpcustom on this inbound protocol"));
     }
     if stray_header && proxy.type_name() == crate::proxy::ssh::config::INBOUND_TYPE_URL {
         return Err(Error::Unsupported(format!(
@@ -1548,20 +1546,10 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
         }
         #[cfg(not(feature = "client-only"))]
         crate::proxy::ssh::config::INBOUND_TYPE_URL => {
-            let server = crate::proxy::ssh::InboundServer::from_protobuf(
+            Arc::new(crate::proxy::ssh::InboundServer::from_protobuf(
                 &config.tag,
                 crate::proxy::ssh::config::decode_inbound_typed_message(proxy)?,
-            )?;
-            let server = match &httpcustom {
-                Some(settings) => {
-                    settings.validate_inbound()?;
-                    server.with_httpcustom_prelude(
-                        settings.response.clone().unwrap_or_default().into_bytes(),
-                    )
-                }
-                None => server,
-            };
-            Arc::new(server)
+            )?)
         }
         #[cfg(not(feature = "client-only"))]
         crate::proxy::mixed::config_pb::TYPE_NAME => {
@@ -1692,6 +1680,18 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
         }
         handler = Arc::new(wrapped);
     } else {
+        if let Some(settings) = &httpcustom {
+            if !handler.supports_stream() {
+                return Err(unsupported("httpcustom on a datagram-only inbound"));
+            }
+            settings.validate_inbound()?;
+            handler = Arc::new(
+                StreamInboundHandler::new(handler, None, false, None, None).with_httpcustom_hub(
+                    settings.response.clone().unwrap_or_default().into_bytes(),
+                    proxy.type_name() != crate::proxy::ssh::config::INBOUND_TYPE_URL,
+                ),
+            );
+        }
         if let Some(header) = tcp_header {
             if !handler.supports_stream() {
                 return Err(unsupported("tcp http header on a datagram-only inbound"));
@@ -2033,6 +2033,13 @@ pub(crate) fn outbound_with_policy(
             client = client.with_quic_params(quic_params.clone());
             Arc::new(client)
         }
+        #[cfg(feature = "client-only")]
+        "xray.proxy.shadowsocks.ClientConfig" => {
+            return Err(Error::Unsupported(
+                "outbound protocol 'shadowsocks' is not available in the client-only build".into(),
+            ));
+        }
+        #[cfg(not(feature = "client-only"))]
         "xray.proxy.shadowsocks.ClientConfig" => {
             let settings: crate::proxy::shadowsocks::config_pb::ClientConfig =
                 decode(proxy, proxy.type_name())?;
@@ -2200,8 +2207,8 @@ pub(crate) fn outbound_with_policy(
                 )));
             }
             // Raw/tcp header arrives as TcpHeader slot;
-            // websocket/httpupgrade ride the upgrade slot;
-            // grpc/kcp/xhttp stay rejected for SSH.
+            // websocket/httpupgrade/grpc ride the upgrade
+            // slot; kcp/xhttp stay rejected for SSH.
             if upgrade.is_some() && (carrier.is_some() || httpcustom.is_some()) {
                 return Err(unsupported(
                     "SSH outbound transport upgrade with httpcustom/slowdns",
@@ -2219,7 +2226,8 @@ pub(crate) fn outbound_with_policy(
                     }
                     | crate::transport::internet::carrier::ClientUpgrade::HttpUpgrade {
                         ..
-                    }),
+                    }
+                    | crate::transport::internet::carrier::ClientUpgrade::Grpc(_)),
                 ) => {
                     client = client.with_upgrade(upgrade);
                 }
@@ -2431,28 +2439,22 @@ pub(crate) fn outbound_with_policy(
                 client = client.with_encryption(std::sync::Arc::new(instance));
             }
             if let Some(multiplex) = settings.multiplex {
-                if multiplex.concurrency < 0 || multiplex.xudp_concurrency < 0 {
-                    return Err(Error::Config(
-                        "multiplex \"concurrency\" and \"xudpConcurrency\" must be non-negative"
-                            .into(),
-                    ));
+                let cfg = crate::infra::conf::vless::VlessMultiplexConfig {
+                    concurrency: multiplex.concurrency,
+                    xudp_concurrency: multiplex.xudp_concurrency,
+                    xudp_proxy_udp443: multiplex.xudp_proxy_udp443.clone(),
+                    max_reuse_times: multiplex.max_reuse_times,
+                    xudp_max_reuse_times: multiplex.xudp_max_reuse_times,
+                    ..Default::default()
+                };
+                let (inner, xudp_inner, reuse, xudp_reuse, policy) = cfg.normalize()?;
+                if inner > 0 {
+                    client = client.with_multiplex(inner).with_multiplex_reuse(reuse);
                 }
-                match multiplex.xudp_proxy_udp443.as_str() {
-                    "" | "reject" | "allow" | "skip" => {}
-                    policy => {
-                        return Err(Error::Config(format!(
-                            "unknown \"xudpProxyUDP443\": {policy}"
-                        )));
-                    }
-                }
-                if multiplex.concurrency > 0 {
-                    client = client.with_multiplex(multiplex.concurrency as usize);
-                }
-                if multiplex.xudp_concurrency > 0 {
-                    client = client.with_multiplex_xudp(
-                        multiplex.xudp_concurrency as usize,
-                        multiplex.xudp_proxy_udp443.clone(),
-                    );
+                if xudp_inner > 0 {
+                    client = client
+                        .with_multiplex_xudp(xudp_inner, policy)
+                        .with_multiplex_xudp_reuse(xudp_reuse);
                 }
             }
             if let Some(reverse) = &account.reverse {
@@ -3396,6 +3398,8 @@ mod http_api_tls_tests {
                         concurrency: 8,
                         xudp_concurrency: 16,
                         xudp_proxy_udp443: "allow".into(),
+                        max_reuse_times: 0,
+                        xudp_max_reuse_times: 0,
                     }),
                 }
                 .encode_to_vec(),
@@ -3518,8 +3522,8 @@ mod http_api_tls_tests {
                     crate::proxy::ssh::config_pb::OutboundConfig {
                         address: "127.0.0.1".into(),
                         port: Some(2222),
-                        username: "tester".into(),
-                        password: Some("test-password".into()),
+                        username: "tester@example.com".into(),
+                        password: "test-password".into(),
                         ..Default::default()
                     }
                     .encode_to_vec(),
@@ -3552,11 +3556,12 @@ mod http_api_tls_tests {
                 proxy_settings: Some(TypedMessage::new(
                     crate::proxy::ssh::config::INBOUND_TYPE_URL,
                     crate::proxy::ssh::config_pb::InboundConfig {
-                        clients: vec![crate::proxy::ssh::config_pb::Client {
-                            username: "tester".into(),
-                            password: Some("test-password".into()),
-                            public_key: None,
-                        }],
+                        users: vec![
+                            crate::proxy::ssh::config_pb::Account {
+                                password: "test-password".into(),
+                            }
+                            .to_user("tester@example.com".into(), 0),
+                        ],
                         ..Default::default()
                     }
                     .encode_to_vec(),

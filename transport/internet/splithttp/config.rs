@@ -356,6 +356,43 @@ impl SplitHttpConfig {
             }
             super::download::validate(download)?;
         }
+        if let Some(r) = c.sc_max_each_post_bytes
+            && (r.from < 0 || r.to < 0 || (r.to > 0 && r.from <= 0))
+        {
+            return Err(Error::Config(
+                "`scMaxEachPostBytes` must be greater than 0".into(),
+            ));
+        }
+        if let Some(h2_params) = &c.h2_params {
+            // Go parseH2Params: JSON into net/http HTTP2Config.
+            let object = h2_params.as_object().ok_or_else(|| {
+                Error::Config("failed to parse HTTP2Config: not an object".into())
+            })?;
+            for (key, value) in object {
+                let numeric = matches!(
+                    key.as_str(),
+                    "MaxConcurrentStreams"
+                        | "maxConcurrentStreams"
+                        | "InitialWindowSize"
+                        | "initialWindowSize"
+                        | "MaxFrameSize"
+                        | "maxFrameSize"
+                        | "MaxHeaderListSize"
+                        | "maxHeaderListSize"
+                        | "MaxReadFrameSize"
+                        | "maxReadFrameSize"
+                        | "MaxDecoderHeaderTableSize"
+                        | "maxDecoderHeaderTableSize"
+                        | "MaxEncoderHeaderTableSize"
+                        | "maxEncoderHeaderTableSize"
+                );
+                if numeric && !value.is_number() {
+                    return Err(Error::Config(format!(
+                        "failed to parse HTTP2Config: {key} must be a number"
+                    )));
+                }
+            }
+        }
         if c.headers.keys().any(|k| k.eq_ignore_ascii_case("host")) {
             return Err(Error::Config("XHTTP headers cannot contain host".into()));
         }

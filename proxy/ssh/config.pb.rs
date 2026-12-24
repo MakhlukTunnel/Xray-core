@@ -3,19 +3,15 @@
 // contract without requiring protoc at their build time.
 
 #[derive(Clone, PartialEq, ::prost::Message)]
-pub struct Client {
+pub struct Account {
     #[prost(string, tag = "1")]
-    pub username: String,
-    #[prost(string, optional, tag = "2")]
-    pub password: Option<String>,
-    #[prost(string, optional, tag = "3")]
-    pub public_key: Option<String>,
+    pub password: String,
 }
 
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct InboundConfig {
     #[prost(message, repeated, tag = "3")]
-    pub clients: Vec<Client>,
+    pub users: Vec<crate::common::protocol::user_pb::User>,
     #[prost(uint32, optional, tag = "4")]
     pub max_channels: Option<u32>,
     #[prost(uint32, optional, tag = "5")]
@@ -24,6 +20,8 @@ pub struct InboundConfig {
     pub idle_timeout: Option<u32>,
     #[prost(string, optional, tag = "7")]
     pub banner: Option<String>,
+    #[prost(string, optional, tag = "8")]
+    pub ssh_id: Option<String>,
 }
 
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -34,12 +32,8 @@ pub struct OutboundConfig {
     pub port: Option<u32>,
     #[prost(string, tag = "3")]
     pub username: String,
-    #[prost(string, optional, tag = "4")]
-    pub password: Option<String>,
-    #[prost(string, optional, tag = "5")]
-    pub private_key: Option<String>,
-    #[prost(string, optional, tag = "6")]
-    pub private_key_passphrase: Option<String>,
+    #[prost(string, tag = "4")]
+    pub password: String,
     #[prost(string, optional, tag = "7")]
     pub host_key: Option<String>,
     #[prost(uint32, optional, tag = "8")]

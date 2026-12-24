@@ -34,6 +34,7 @@ mod tests {
         assert_eq!(tag_ext.as_deref(), Some("default_out"));
     }
 
+    #[cfg(not(feature = "client-only"))]
     #[tokio::test]
     async fn compiled_conditions_match_primary_go_fixtures() {
         use crate::app::router::command::command_pb::RoutingContext as WireContext;

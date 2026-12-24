@@ -3,9 +3,7 @@ use super::config::{Account, CipherType};
 use crate::common::{
     errors::{Error, Result},
     protocol::user_pb::User,
-    serial::TypedMessage,
 };
-use prost::Message;
 use std::sync::{Arc, RwLock};
 
 pub struct MemoryUser {
@@ -15,17 +13,8 @@ pub struct MemoryUser {
 }
 impl MemoryUser {
     pub fn from_protobuf(user: User) -> Result<Self> {
-        let account = user
-            .account
-            .ok_or_else(|| Error::Config("Account is missing".into()))?;
-        if account.type_name() != "xray.proxy.shadowsocks.Account" {
-            return Err(Error::Config(format!(
-                "Unknown account type: {}",
-                account.type_name()
-            )));
-        }
-        let config = super::config_pb::Account::decode(account.value.as_slice())
-            .map_err(|e| Error::Config(format!("invalid Shadowsocks account: {e}")))?;
+        let config: super::config_pb::Account =
+            user.decode_account("xray.proxy.shadowsocks.Account", "Shadowsocks")?;
         Ok(Self {
             account: Account::from_protobuf(config)?,
             email: user.email,
@@ -33,14 +22,12 @@ impl MemoryUser {
         })
     }
     pub fn to_protobuf(&self) -> User {
-        User {
-            email: self.email.clone(),
-            level: self.level,
-            account: Some(TypedMessage::new(
-                "xray.proxy.shadowsocks.Account",
-                self.account.to_protobuf().encode_to_vec(),
-            )),
-        }
+        User::with_account(
+            self.email.clone(),
+            self.level,
+            "xray.proxy.shadowsocks.Account",
+            &self.account.to_protobuf(),
+        )
     }
 }
 #[derive(Default)]

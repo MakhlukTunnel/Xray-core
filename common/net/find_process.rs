@@ -97,6 +97,13 @@ impl ProcessFinder {
         }
     }
     pub fn find_process_by_socket(src: SocketAddr, is_tcp: bool) -> Result<Option<ProcessInfo>> {
+        Self::find_process_by_socket_dst(src, is_tcp, None)
+    }
+    pub fn find_process_by_socket_dst(
+        src: SocketAddr,
+        is_tcp: bool,
+        dst: Option<SocketAddr>,
+    ) -> Result<Option<ProcessInfo>> {
         #[cfg(target_os = "windows")]
         let res = Ok(windows_impl::find_process(is_tcp, src));
         #[cfg(any(
@@ -107,8 +114,8 @@ impl ProcessFinder {
             if is_tcp { "tcp" } else { "udp" },
             &src.ip().to_string(),
             src.port(),
-            "",
-            0,
+            &dst.map(|d| d.ip().to_string()).unwrap_or_default(),
+            dst.map(|d| d.port()).unwrap_or(0),
         )
         .ok()
         .map(|(pid, name, path)| ProcessInfo { pid, name, path }));

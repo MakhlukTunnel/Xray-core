@@ -320,13 +320,12 @@ fn browser_versions_at(unix_days: i64, seed: i64) -> BrowserVersions {
         - 60
         - (curl_draw * curl_draw * 165.0).floor() as i64;
     let curl = format!("8.{}.0", curl_diff / 57);
-    // FirefoxVersion: 128 ESR 2024-07-29, cadence 30 days.
+    // FirefoxVersion: two-week releases since 2026-09; 155 on
+    // 2026-09-01, 16 days/version, a week rollout, up to 6 weeks late.
     let firefox_draw = rng.float64();
-    let firefox_diff = unix_days
-        - days_from_civil(2024, 7, 29)
-        - 25
-        - (firefox_draw * firefox_draw * 50.0).floor() as i64;
-    let firefox = (firefox_diff / 30 + 128) as u32;
+    let firefox_days =
+        unix_days - days_from_civil(2026, 9, 1) - 7 - (firefox_draw * firefox_draw * 42.0) as i64;
+    let firefox = (155 + firefox_days.max(0) / 16) as u32;
     // SafariVersion.
     let safari_draw = rng.float64();
     let delayed = (safari_draw * safari_draw * safari_draw * 75.0).floor() as i64;
@@ -342,13 +341,12 @@ fn browser_versions_at(unix_days: i64, seed: i64) -> BrowserVersions {
     ];
     let minor_index = ((unix_days - split) * 86400 / 1296000).clamp(0, 24) as usize;
     let safari = format!("{}.{}", release_year - 1999, SAFARI_MINOR[minor_index]);
-    // ChromeVersion: 144 released 2026-01-13, cadence 35 days.
+    // ChromeVersion: two-week releases since 2026-09; 153 on
+    // 2026-09-08, 16 days/version, a week rollout, up to 6 weeks late.
     let chrome_draw = rng.float64();
-    let chrome_diff = unix_days
-        - days_from_civil(2026, 1, 13)
-        - 35
-        - (chrome_draw * chrome_draw * 105.0).floor() as i64;
-    let chrome = (144 + chrome_diff / 35) as u32;
+    let chrome_days =
+        unix_days - days_from_civil(2026, 9, 8) - 7 - (chrome_draw * chrome_draw * 42.0) as i64;
+    let chrome = (153 + chrome_days.max(0) / 16) as u32;
     BrowserVersions {
         curl,
         firefox,
@@ -483,7 +481,7 @@ pub fn chrome_uach() -> String {
 pub fn msedge_ua() -> String {
     let ver = chrome_version();
     format!(
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{}.0.0.0 Safari/537.36Edg/{}.0.0.0",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{}.0.0.0 Safari/537.36 Edg/{}.0.0.0",
         ver, ver
     )
 }

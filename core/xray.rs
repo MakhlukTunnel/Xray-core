@@ -403,6 +403,26 @@ impl Instance {
         crate::common::errors::log_warning(format!("Xray {} started", crate::core::version()));
         Ok(tasks)
     }
+    /// Connection inventory for embedders (Android FFI);
+    /// see `app::dispatcher::connections`.
+    pub fn connection_snapshot(&self) -> crate::app::dispatcher::connections::ConnectionSnapshot {
+        self.dispatcher.connection_snapshot()
+    }
+    pub fn outbound_accounting_snapshot(
+        &self,
+    ) -> crate::app::dispatcher::connections::OutboundAccountingSnapshot {
+        self.dispatcher.outbound_accounting_snapshot()
+    }
+    pub fn active_connection_count(&self) -> u64 {
+        self.dispatcher.active_connection_count()
+    }
+    /// Completed plus live payload bytes (uplink, downlink).
+    pub fn traffic_totals(&self) -> (u64, u64) {
+        self.dispatcher.traffic_totals()
+    }
+    pub fn close_connection(&self, id: u64) -> bool {
+        self.dispatcher.close_connection(id)
+    }
     pub fn close(&self) -> Result<()> {
         self.running.store(false, Ordering::SeqCst);
         for observatory in [&self.observatory, &self.burst_observatory]

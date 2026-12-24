@@ -97,67 +97,58 @@ fn outbound_flat_address_overrides_servers_and_multiple_endpoints_fail() {
     }
 }
 #[test]
-fn ss2022_methods_are_excluded_in_flat_server_and_user_configs() {
-    for method in [
-        "2022-blake3-aes-128-gcm",
-        "2022-blake3-aes-256-gcm",
-        "2022-blake3-chacha20-poly1305",
+fn ss2022_methods_build_in_flat_server_and_user_configs() {
+    // 16-byte and 32-byte base64 keys.
+    let key16 = "AAAAAAAAAAAAAAAAAAAAAA==";
+    let key32 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    for (method, key) in [
+        ("2022-blake3-aes-128-gcm", key16),
+        ("2022-blake3-aes-256-gcm", key32),
+        ("2022-blake3-chacha20-poly1305", key32),
     ] {
-        for raw in [
-            serde_json::json!({"method":method,"password":"p"}),
-            serde_json::json!({"clients":[{"method":method,"password":"p"}]}),
-        ] {
-            assert!(matches!(
-                serde_json::from_value::<ShadowsocksServerConfig>(raw)
-                    .unwrap()
-                    .build(),
-                Err(crate::common::errors::Error::Unsupported(_))
-            ));
+        let single: ShadowsocksServerConfig =
+            serde_json::from_value(serde_json::json!({"method":method,"password":key})).unwrap();
+        assert!(single.is_2022());
+        single.build_2022().unwrap();
+        if method != "2022-blake3-chacha20-poly1305" {
+            let multi: ShadowsocksServerConfig = serde_json::from_value(serde_json::json!({
+                "method":method,"password":key,
+                "clients":[{"password":key,"email":"u@example.test"}]
+            }))
+            .unwrap();
+            assert_eq!(multi.build_2022().unwrap().users.len(), 1);
         }
-        let raw = serde_json::json!({"address":"host","port":1,"method":method,"password":"p"});
-        assert!(matches!(
-            serde_json::from_value::<ShadowsocksClientConfig>(raw)
-                .unwrap()
-                .build(),
-            Err(crate::common::errors::Error::Unsupported(_))
-        ));
+        // Bad key length is a config error, not Unsupported.
+        let bad: ShadowsocksServerConfig =
+            serde_json::from_value(serde_json::json!({"method":method,"password":"p"})).unwrap();
+        assert!(bad.build_2022().is_err());
     }
 }
 
 #[test]
-fn root_builder_wires_regular_shadowsocks_and_rejects_excluded_methods() {
+fn root_builder_wires_shadowsocks_and_ss2022() {
+    let key16 = "AAAAAAAAAAAAAAAAAAAAAA==";
     let raw = serde_json::json!({
-        "inbounds":[{"protocol":"shadowsocks","tag":"ss-in","listen":"127.0.0.1","port":12345,
-            "settings":{"clients":[{"method":"aes-128-gcm","password":"p","email":"a","level":3}]}}],
-        "outbounds":[{"protocol":"shadowsocks","tag":"ss-out","settings":{
-            "address":"127.0.0.1","port":12346,"method":"aes-256-gcm","password":"p"}}]
+        "inbounds":[
+            {"protocol":"shadowsocks","tag":"ss-in","listen":"127.0.0.1","port":12345,
+                "settings":{"clients":[{"method":"aes-128-gcm","password":"p","email":"a","level":3}]}},
+            {"protocol":"shadowsocks","tag":"ss2022-in","listen":"127.0.0.1","port":12347,
+                "settings":{"method":"2022-blake3-aes-128-gcm","password":key16,"network":"tcp,udp"}}
+        ],
+        "outbounds":[
+            {"protocol":"shadowsocks","tag":"ss-out","settings":{
+                "address":"127.0.0.1","port":12346,"method":"aes-256-gcm","password":"p"}},
+            {"protocol":"shadowsocks","tag":"ss2022-out","settings":{
+                "address":"127.0.0.1","port":12347,"method":"2022-blake3-aes-128-gcm","password":key16}}
+        ]
     });
     let built = serde_json::from_value::<crate::infra::conf::Config>(raw)
         .unwrap()
         .build()
         .unwrap();
-    assert_eq!(built.inbounds.len(), 1);
+    assert_eq!(built.inbounds.len(), 2);
     assert!(built.outbounds.contains_key("ss-out"));
-    for settings in [
-        serde_json::json!({"method":"2022-blake3-aes-128-gcm","password":"p"}),
-        serde_json::json!({"clients":[{"method":"2022-blake3-aes-128-gcm","password":"p"}]}),
-    ] {
-        let config =
-            serde_json::json!({"inbounds":[{"protocol":"shadowsocks","settings":settings}]});
-        assert!(matches!(
-            serde_json::from_value::<crate::infra::conf::Config>(config)
-                .unwrap()
-                .build(),
-            Err(crate::common::errors::Error::Unsupported(_))
-        ));
-    }
-    let config = serde_json::json!({"inbounds":[{"protocol":"shadowsocks","port":12345,"settings":{
-        "method":"aes-128-gcm","password":"p","network":"tcp,udp"}}]});
-    let built = serde_json::from_value::<crate::infra::conf::Config>(config)
-        .unwrap()
-        .build()
-        .unwrap();
-    assert_eq!(built.inbounds.len(), 1);
+    assert!(built.outbounds.contains_key("ss2022-out"));
 }
 
 #[test]

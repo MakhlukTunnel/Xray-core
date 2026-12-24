@@ -30,14 +30,22 @@ impl HttpUpgradeHub {
         let (raw, addr) = self.tcp_hub.accept().await?;
         let host = (!self.config.host.is_empty()).then_some(self.config.host.as_str());
         let path = self.config.get_normalized_path();
-        let s = match HttpUpgradeStream::server_handshake(raw, host, Some(path.as_str())).await {
-            Ok(s) => s,
+        let (s, remote) = match HttpUpgradeStream::server_handshake_with_remote(
+            raw,
+            host,
+            Some(path.as_str()),
+            addr,
+            &[],
+        )
+        .await
+        {
+            Ok(pair) => pair,
             Err(e) => {
                 crate::common::errors::log_info_inner(&e, "failed to handle request");
                 return Err(e);
             }
         };
-        Ok(HttpUpgradeConnection::new(s, addr.to_string()))
+        Ok(HttpUpgradeConnection::new(s, remote.to_string()))
     }
 }
 
@@ -49,10 +57,28 @@ pub(super) async fn accept_stream(
     host: Option<&str>,
     path: Option<&str>,
 ) -> Result<crate::common::net::BoxStream> {
+    Ok(
+        accept_stream_with_remote(stream, host, path, SocketAddr::from(([0, 0, 0, 0], 0)), &[])
+            .await?
+            .0,
+    )
+}
+
+/// Like `accept_stream`, also resolving the real client address
+/// from CF-Connecting-IP / X-Real-IP / X-Forwarded-For when the
+/// peer is loopback or a `trustedXForwardedFor` marker header
+/// is present (see `common::protocol::http::resolve_client_addr`).
+pub(super) async fn accept_stream_with_remote(
+    stream: crate::common::net::BoxStream,
+    host: Option<&str>,
+    path: Option<&str>,
+    remote_addr: SocketAddr,
+    trusted_x_forwarded_for: &[String],
+) -> Result<(crate::common::net::BoxStream, SocketAddr)> {
     use crate::common::errors::Error;
     tokio::time::timeout(
         std::time::Duration::from_secs(10),
-        accept_inner(stream, host, path),
+        accept_inner(stream, host, path, remote_addr, trusted_x_forwarded_for),
     )
     .await
     .map_err(|_| Error::Protocol("HTTPUpgrade handshake timed out".into()))?
@@ -62,7 +88,9 @@ async fn accept_inner(
     mut stream: crate::common::net::BoxStream,
     host: Option<&str>,
     path: Option<&str>,
-) -> Result<crate::common::net::BoxStream> {
+    remote_addr: SocketAddr,
+    trusted_x_forwarded_for: &[String],
+) -> Result<(crate::common::net::BoxStream, SocketAddr)> {
     use crate::common::errors::Error;
     use tokio::io::AsyncWriteExt;
     let path =
@@ -165,9 +193,24 @@ async fn accept_inner(
             stream.write_all(&response).await?;
             stream.flush().await?;
         }
-        return Ok(Box::pin(super::httpupgrade::UpgradedStream::new(
-            stream, pending,
-        )));
+        let header_refs: Vec<(&str, &str)> = request
+            .headers
+            .iter()
+            .filter_map(|h| {
+                std::str::from_utf8(h.value)
+                    .ok()
+                    .map(|value| (h.name, value.trim()))
+            })
+            .collect();
+        let remote_addr = crate::common::protocol::http::resolve_client_addr(
+            &header_refs,
+            trusted_x_forwarded_for,
+            remote_addr,
+        );
+        return Ok((
+            Box::pin(super::httpupgrade::UpgradedStream::new(stream, pending)),
+            remote_addr,
+        ));
     }
     Err(Error::Protocol("too many camouflage requests".into()))
 }

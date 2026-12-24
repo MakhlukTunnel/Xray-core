@@ -2,7 +2,7 @@
 mod tests {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[tokio::test]
-    async fn raw_downlink_counts_at_eof_and_preserves_the_upload() {
+    async fn raw_downlink_counts_live_and_preserves_the_upload() {
         use crate::common::net::BoxStream;
         use crate::features::stats::Counter;
         use crate::proxy::proxy::raw_copy::Download;
@@ -33,7 +33,13 @@ mod tests {
             let mut received = vec![0; data.len()];
             tokio::try_join!(server.write_all(&data), client.read_exact(&mut received)).unwrap();
             assert_eq!(received, data);
-            assert!(counters.iter().all(|counter| counter.value() == 0));
+            // Counted per splice chunk, so meters see the
+            // bytes before EOF, not only when Download drops.
+            assert!(
+                counters
+                    .iter()
+                    .all(|counter| counter.value() == data.len() as i64)
+            );
             server.shutdown().await.unwrap();
             assert_eq!(task.await.unwrap().unwrap(), data.len() as u64);
             assert!(

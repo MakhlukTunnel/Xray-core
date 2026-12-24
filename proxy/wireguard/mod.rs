@@ -1,6 +1,9 @@
 pub mod bind;
 pub mod client;
 pub mod config;
+#[path = "config.pb.rs"]
+pub mod config_pb;
+pub mod device;
 pub mod gvisortun;
 pub mod server;
 pub mod tun;
@@ -13,7 +16,7 @@ pub mod server_test;
 
 pub use bind::WireGuardBind;
 pub use client::Client;
-pub use config::{WireGuardConfig, WireGuardPeer};
+pub use config::{DeviceConfig, PeerConfig, WireGuardConfig, WireGuardPeer};
 pub use server::WireGuardServer;
 pub use tun::WireGuardTunDevice;
 pub use wireguard::{DEFAULT_MTU, PROTOCOL_NAME, create_ipc_request, parse_endpoints};

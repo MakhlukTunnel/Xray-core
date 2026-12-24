@@ -2,29 +2,30 @@ syntax = "proto3";
 
 package xray.proxy.ssh;
 
-message Client {
-  string username = 1;
-  optional string password = 2;
-  optional string public_key = 3;
+import "common/protocol/user.proto";
+
+// Account carried by xray.common.protocol.User, mirroring trojan's
+// Account. The email (SSH login username) and level live on the
+// enclosing User, not here; password-only auth.
+message Account {
+  string password = 1;
 }
 
 message InboundConfig {
-  reserved 1, 2;
-  reserved "host_key", "host_key_passphrase";
-  repeated Client clients = 3;
+  repeated xray.common.protocol.User users = 3;
   optional uint32 max_channels = 4;
   optional uint32 authentication_timeout = 5;
   optional uint32 idle_timeout = 6;
   optional string banner = 7;
+  optional string ssh_id = 8;
 }
 
 message OutboundConfig {
   string address = 1;
   optional uint32 port = 2;
   string username = 3;
-  optional string password = 4;
-  optional string private_key = 5;
-  optional string private_key_passphrase = 6;
+  // Password-only auth, same as the inbound clients.
+  string password = 4;
   optional string host_key = 7;
   optional uint32 connect_timeout = 8;
   optional uint32 keep_alive = 9;

@@ -1,4 +1,4 @@
-pub const VERSION: &str = "26.11.9";
+pub const VERSION: &str = "26.12.22";
 
 pub fn version() -> &'static str {
     VERSION

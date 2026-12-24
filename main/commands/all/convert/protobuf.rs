@@ -473,8 +473,7 @@ fn reality_pb(
 
 /// Encode one built finalmask layer as the TypedMessage the
 /// proxyman builder's `build_finalmask_manager_prost` decodes
-/// (Go `Mask.Build` proto type names). Sudoku/XICMP/XMC never
-/// reach here: `build_mask` already fails them Unsupported.
+/// (Go `Mask.Build` proto type names).
 fn finalmask_layer_pb(built: crate::infra::conf::transport_finalmask::BuiltMask) -> TypedMessage {
     use crate::infra::conf::conf::MkcpLegacyConfig;
     use crate::infra::conf::transport_finalmask::BuiltMask;
@@ -553,6 +552,26 @@ fn finalmask_layer_pb(built: crate::infra::conf::transport_finalmask::BuiltMask)
         BuiltMask::Xdns(config) => TypedMessage::new(
             "xray.transport.internet.finalmask.xdns.Config",
             config.encode_to_vec(),
+        ),
+        #[cfg(not(feature = "client-only"))]
+        BuiltMask::Sudoku(config) => TypedMessage::new(
+            "xray.transport.internet.finalmask.sudoku.Config",
+            config.encode_to_vec(),
+        ),
+        #[cfg(not(feature = "client-only"))]
+        BuiltMask::Xicmp(config) => TypedMessage::new(
+            "xray.transport.internet.finalmask.xicmp.Config",
+            config.encode_to_vec(),
+        ),
+        #[cfg(not(feature = "client-only"))]
+        BuiltMask::Turn(config) => TypedMessage::new(
+            "xray.transport.internet.finalmask.turn.Config",
+            config.encode_to_vec(),
+        ),
+        #[cfg(not(feature = "client-only"))]
+        BuiltMask::Xmc(config) => TypedMessage::new(
+            "xray.transport.internet.finalmask.xmc.Config",
+            fm::xmc::config_pb::ConfigPb::from(&config).encode_to_vec(),
         ),
     }
 }
@@ -1572,21 +1591,14 @@ fn inbound_proxy_settings(inbound: &InboundConfig) -> Result<TypedMessage> {
             typed(
                 crate::proxy::ssh::config::INBOUND_TYPE_URL,
                 crate::proxy::ssh::config_pb::InboundConfig {
-                    clients: settings
-                        .clients
-                        .into_iter()
-                        .map(|client| crate::proxy::ssh::config_pb::Client {
-                            username: client.username,
-                            password: client.password,
-                            public_key: client.public_key,
-                        })
-                        .collect(),
+                    users: settings.clients,
                     max_channels: Some(u32::try_from(settings.max_channels).map_err(|_| {
                         Error::Config("convert pb: SSH maxChannels is outside uint32".into())
                     })?),
                     authentication_timeout: Some(settings.authentication_timeout),
                     idle_timeout: Some(settings.idle_timeout),
                     banner: settings.banner,
+                    ssh_id: settings.ssh_id,
                 }
                 .encode_to_vec(),
             )
@@ -1817,6 +1829,8 @@ fn outbound_proxy_settings(outbound: &OutboundConfig) -> Result<(TypedMessage, b
                     concurrency: mux.concurrency,
                     xudp_concurrency: mux.xudp_concurrency,
                     xudp_proxy_udp443: mux.xudp_proxy_udp443.clone(),
+                    max_reuse_times: mux.max_reuse_times,
+                    xudp_max_reuse_times: mux.xudp_max_reuse_times,
                 }
             });
             (
@@ -1906,8 +1920,6 @@ fn outbound_proxy_settings(outbound: &OutboundConfig) -> Result<(TypedMessage, b
                         port: Some(u32::from(settings.port)),
                         username: settings.username,
                         password: settings.password,
-                        private_key: settings.private_key,
-                        private_key_passphrase: settings.private_key_passphrase,
                         host_key: settings.host_key,
                         connect_timeout: Some(settings.connect_timeout),
                         keep_alive: Some(settings.keep_alive),

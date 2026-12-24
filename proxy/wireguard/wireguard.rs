@@ -45,19 +45,33 @@ pub fn create_ipc_request(
     listen_port: Option<u16>,
 ) -> String {
     use std::fmt::Write;
-    let mut req = format!("private_key={}\n", conf.secret_key);
+    let mut req = format!(
+        "private_key={}\n",
+        crate::common::hex::encode(conf.secret_key)
+    );
     if !is_client {
         let _ = writeln!(req, "listen_port={}", listen_port.unwrap_or(1337));
     }
     for peer in &conf.peers {
-        if !peer.public_key.is_empty() {
-            let _ = writeln!(req, "public_key={}", peer.public_key);
+        if peer.public_key != [0; 32] {
+            let _ = writeln!(
+                req,
+                "public_key={}",
+                crate::common::hex::encode(peer.public_key)
+            );
+        }
+        if peer.preshared_key != [0; 32] {
+            let _ = writeln!(
+                req,
+                "preshared_key={}",
+                crate::common::hex::encode(peer.preshared_key)
+            );
         }
         if !peer.endpoint.is_empty() {
             let _ = writeln!(req, "endpoint={}", peer.endpoint);
         }
-        if peer.keepalive != 0 {
-            let _ = writeln!(req, "persistent_keepalive_interval={}", peer.keepalive);
+        if peer.keep_alive != 0 {
+            let _ = writeln!(req, "persistent_keepalive_interval={}", peer.keep_alive);
         }
     }
     req
@@ -84,19 +98,20 @@ mod tests {
     #[test]
     fn test_create_ipc_request() {
         let conf = WireGuardConfig {
-            secret_key: "CLIENT_SECRET_KEY".to_string(),
-            address: vec!["10.0.0.2/32".to_string()],
+            secret_key: [1; 32],
+            address: vec!["10.0.0.2".parse().unwrap()],
             peers: vec![WireGuardPeer {
-                public_key: "SERVER_PUBLIC_KEY".to_string(),
+                public_key: [2; 32],
                 endpoint: "198.51.100.1:51820".to_string(),
-                keepalive: 25,
+                keep_alive: 25,
+                ..Default::default()
             }],
-            mtu: Some(1420),
-            reserved: None,
+            mtu: 1420,
+            ..Default::default()
         };
         let ipc = create_ipc_request(&conf, true, None);
-        assert!(ipc.contains("private_key=CLIENT_SECRET_KEY"));
-        assert!(ipc.contains("public_key=SERVER_PUBLIC_KEY"));
+        assert!(ipc.contains(&format!("private_key={}", "01".repeat(32))));
+        assert!(ipc.contains(&format!("public_key={}", "02".repeat(32))));
         assert!(ipc.contains("endpoint=198.51.100.1:51820"));
         assert!(ipc.contains("persistent_keepalive_interval=25"));
         assert!(!ipc.contains("listen_port="));

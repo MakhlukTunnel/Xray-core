@@ -212,11 +212,12 @@ for proto, port in [("socks", 1080), ("http", 8080)]:
         pair("carriers", f"{proto}-{network}-{security}-auth", f"{proto} proxy with auth / {network} / {security}",
              client([out, freedom()]), server([inbound]))
 
-SSH_CLIENT = {"address": ADDR, "port": 2222, "username": "alice", "password": PASSWORD,
+SSH_CLIENT = {"address": ADDR, "port": 2222, "username": "alice@example.com", "password": PASSWORD,
               "connectTimeout": 15, "keepAlive": 30, "udpEnabled": True, "dnsOverTcp": True,
               "udpGatewayHost": "127.0.0.1", "udpGatewayPorts": [7300, 7200]}
-SSH_SERVER = {"clients": [{"username": "alice", "password": PASSWORD}],
-              "maxChannels": 256, "authenticationTimeout": 60, "idleTimeout": 600}
+SSH_SERVER = {"clients": [{"email": "alice@example.com", "password": PASSWORD}],
+              "maxChannels": 256, "authenticationTimeout": 60, "idleTimeout": 600,
+              "sshId": "SSH-2.0-OpenSSH_9.6"}
 for name, desc, css, sss in [
     ("ssh-tcp-none", "SSH / tcp / none (+UDPGW client options)", {"network": "tcp", "security": "none"}, {"network": "tcp", "security": "none"}),
     ("ssh-tcp-tls", "SSH / tcp / tls", stream("tcp", "tls", "client"), stream("tcp", "tls", "server")),
@@ -1084,11 +1085,11 @@ pair("carriers", "ssh-httpcustom-response",
               "settings": SSH_SERVER,
               "streamSettings": {"network": "httpcustom", "security": "none",
                                  "httpcustomSettings": {"response": "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"}}}]))
-pair("carriers", "ssh-key-auth",
-     "SSH client private key auth + hostKey pinning (xray-rs extension)",
+pair("carriers", "ssh-password-auth",
+     "SSH email + password auth + hostKey pinning (xray-rs extension)",
      client([{"tag": "proxy", "protocol": "ssh",
-              "settings": {**{k: v for k, v in SSH_CLIENT.items() if k != "password"},
-                           "privateKey": '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACCWt19uIFsNByZX2YHroY4PuKXIqFop4GGrkGQoOgP8XAAAAJjvNXnl7zV5\n5QAAAAtzc2gtZWQyNTUxOQAAACCWt19uIFsNByZX2YHroY4PuKXIqFop4GGrkGQoOgP8XA\nAAAECqxoKHdRR7eV/3m2JNvPky1RzG6ZRJ/9ZM359JEGZBTpa3X24gWw0HJlfZgeuhjg+4\npcioWingYauQZCg6A/xcAAAAEXJvb3RAaHRjaC1ydW50aW1lAQIDBA==\n-----END OPENSSH PRIVATE KEY-----'},
+              "settings": {**SSH_CLIENT,
+                           "hostKey": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
               "streamSettings": {"network": "tcp", "security": "none"}}, freedom()]),
      server([{"tag": "in", "listen": "0.0.0.0", "port": 2222, "protocol": "ssh",
               "settings": SSH_SERVER,
@@ -1155,7 +1156,7 @@ pair("other-protocols", "dns-router-slowdns",
               "upstreamSockets": 1, "maxPacket": 4096, "statsSeconds": 30}},
          {"tag": "ssh-slowdns", "listen": "127.0.0.1", "port": 5300,
           "protocol": "ssh",
-          "settings": {"clients": [{"username": "alice",
+          "settings": {"clients": [{"email": "alice@example.com",
                                      "password": PASSWORD}]},
           "streamSettings": {"network": "slowdns", "security": "none",
                              "slowdnsSettings": {
@@ -1168,6 +1169,94 @@ pair("other-protocols", "dns-router-slowdns",
                                  "domain": "socks.example.com",
                                  "privateKey": SLOWDNS_PRIV, "mtu": 1232}}},
      ]))
+# --- 4. v26.12.22 surface: SS2022, WireGuard, XDrive, Sudoku/XICMP/
+# XMC/TURN finalmask, mux rename. Flat settings (no legacy
+# vnext/servers nesting); example keys are all-zero, replace them.
+SS2022_KEYS = {
+    "2022-blake3-aes-128-gcm": "AAAAAAAAAAAAAAAAAAAAAA==",
+    "2022-blake3-aes-256-gcm": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "2022-blake3-chacha20-poly1305": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+}
+for method, key in SS2022_KEYS.items():
+    pair("other-protocols", f"shadowsocks-method-{method}",
+         f"shadowsocks {method} (Shadowsocks2022)",
+         client([{"tag": "proxy", "protocol": "shadowsocks",
+                  "settings": {"address": ADDR, "port": 8388, "method": method, "password": key},
+                  "streamSettings": {"network": "tcp"}}, freedom()]),
+         server([{"tag": "ss-in", "listen": "0.0.0.0", "port": 8388, "protocol": "shadowsocks",
+                  "settings": {"method": method, "password": key, "network": "tcp,udp"}}]))
+pair("other-protocols", "shadowsocks-2022-multi-user",
+     "shadowsocks 2022-blake3-aes-128-gcm multi-user (EIH identity chain)",
+     client([{"tag": "proxy", "protocol": "shadowsocks",
+              "settings": {"address": ADDR, "port": 8388, "method": "2022-blake3-aes-128-gcm",
+                           "password": SS2022_KEYS["2022-blake3-aes-128-gcm"] + ":" + SS2022_KEYS["2022-blake3-aes-128-gcm"]},
+              "streamSettings": {"network": "tcp"}}, freedom()]),
+     server([{"tag": "ss-in", "listen": "0.0.0.0", "port": 8388, "protocol": "shadowsocks",
+              "settings": {"method": "2022-blake3-aes-128-gcm",
+                           "password": SS2022_KEYS["2022-blake3-aes-128-gcm"], "network": "tcp,udp",
+                           "clients": [{"password": SS2022_KEYS["2022-blake3-aes-128-gcm"],
+                                        "email": "user@example.com"}]}}]))
+WG_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+pair("other-protocols", "wireguard-udp", "wireguard / udp (netstack, no kernel TUN)",
+     client([{"tag": "proxy", "protocol": "wireguard",
+              "settings": {"secretKey": WG_KEY, "address": ["10.0.0.2/32"],
+                           "peers": [{"publicKey": WG_KEY, "endpoint": f"{ADDR}:51820",
+                                      "allowedIPs": ["0.0.0.0/0", "::0/0"], "keepAlive": 25}]},
+              "streamSettings": {"network": "udp"}}, freedom()]),
+     server([{"tag": "wg-in", "listen": "0.0.0.0", "port": 51820, "protocol": "wireguard",
+              "settings": {"secretKey": WG_KEY, "address": ["10.0.0.1/32"],
+                           "peers": [{"publicKey": WG_KEY, "allowedIPs": ["10.0.0.2/32"],
+                                      "email": "user@example.com"}]},
+              "streamSettings": {"network": "udp"}}]))
+for name, desc, xdrive in [
+    ("vless-xdrive-local", "vless / xdrive local folder",
+     {"service": "local", "remoteFolder": "/tmp/xdrive-example"}),
+    ("vless-xdrive-s3", "vless / xdrive S3",
+     {"service": "s3", "remoteFolder": "xdrive-example",
+      "secrets": ["AKIAEXAMPLE", "secret-example"],
+      "s3": {"endpoint": "https://s3.example.com", "region": "us-east-1",
+             "bucket": "example-bucket", "pathStyle": True}}),
+    ("vless-xdrive-google-drive", "vless / xdrive Google Drive (appDataFolder)",
+     {"service": "google-drive", "remoteFolder": "appDataFolder",
+      "secrets": ["client-id-example", "client-secret-example", "refresh-token-example"]}),
+]:
+    pair("other-protocols", name, desc,
+         client([{"tag": "proxy", "protocol": "vless",
+                  "settings": {"address": ADDR, "port": 443, "id": UUID, "encryption": "none"},
+                  "streamSettings": {"method": "xdrive", "xdriveSettings": xdrive}}, freedom()]),
+         server([{"tag": "vless-in", "listen": "0.0.0.0", "port": 443, "protocol": "vless",
+                  "settings": {"clients": [{"id": UUID}], "decryption": "none"},
+                  "streamSettings": {"method": "xdrive", "xdriveSettings": xdrive}}]))
+for name, desc, network, layer, settings in [
+    ("finalmask-tcp-sudoku", "finalmask sudoku / tcp", "tcp", "tcp", {"password": PASSWORD}),
+    ("finalmask-udp-sudoku", "finalmask sudoku / udp", "udp", "udp", {"password": PASSWORD}),
+    ("finalmask-udp-xicmp", "finalmask xicmp / udp (dgram ping socket)", "udp", "udp", {"dgram": True}),
+    ("finalmask-tcp-xmc", "finalmask xmc / tcp (legacy password + profile)", "tcp", "tcp",
+     {"password": PASSWORD,
+      "profiles": [{"username": "Steve", "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                    "texturesValue": "dGV4dHVyZXM=", "texturesSignature": "c2ln"}]}),
+    ("finalmask-udp-turn", "finalmask turn / udp (client-only layer)", "udp", "udp",
+     {"servers": [{"server": "turn:turn.example.com:3478", "username": "user", "password": PASSWORD}]}),
+]:
+    mask = {"finalmask": {layer: [{"type": name.split("-")[-1], "settings": settings}]}}
+    pair("protocol-transport-security", name, desc,
+         client([{"tag": "proxy", "protocol": "vless",
+                  "settings": {"address": ADDR, "port": 443, "id": UUID, "encryption": "none"},
+                  "streamSettings": dict({"network": network}, **mask)}, freedom()]),
+         server([{"tag": "vless-in", "listen": "0.0.0.0", "port": 443, "protocol": "vless",
+                  "settings": {"clients": [{"id": UUID}], "decryption": "none"},
+                  "streamSettings": dict({"network": network}, **mask)}]))
+pair("protocol-transport-security", "vless-mux",
+     "vless multiplex (maxInnerConns/maxReuseTimes, v26.12.22 names)",
+     client([{"tag": "proxy", "protocol": "vless",
+              "settings": {"address": ADDR, "port": 443, "id": UUID, "encryption": "none",
+                           "multiplex": {"enabled": True, "concurrency": 8, "xudpConcurrency": 16,
+                                         "maxInnerConns": 4, "xudpMaxInnerConns": 4,
+                                         "maxReuseTimes": 100, "xudpMaxReuseTimes": 100}},
+              "streamSettings": {"network": "tcp"}}, freedom()]),
+     server([{"tag": "vless-in", "listen": "0.0.0.0", "port": 443, "protocol": "vless",
+              "settings": {"clients": [{"id": UUID}], "decryption": "none"},
+              "streamSettings": {"network": "tcp"}}]))
 INVALID.append(("routing geosite:/geoip: rules without .dat assets", "config build needs geosite.dat/geoip.dat in the asset directory; examples use domain:/CIDR rules instead"))
 INVALID.append(("ssh/slowdns/httpcustom/mixed/udpgw/dns-router in Go binary", "xray-rs extensions; Go Xray-core has no such protocols (marked in descriptions)"))
 

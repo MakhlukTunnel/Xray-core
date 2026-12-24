@@ -452,9 +452,18 @@ impl Rule {
         if !self.process.is_empty() {
             let info = proc_cache.get_or_insert_with(|| {
                 let src = session.source?;
-                match crate::common::net::ProcessFinder::find_process_by_socket(
+                let dst = session
+                    .original_destination
+                    .as_ref()
+                    .unwrap_or(&session.destination);
+                let dst = dst
+                    .address
+                    .to_ip()
+                    .map(|ip| std::net::SocketAddr::new(ip, dst.port));
+                match crate::common::net::ProcessFinder::find_process_by_socket_dst(
                     src,
                     session.destination.network == Network::Tcp,
+                    dst,
                 ) {
                     Ok(info) => info,
                     Err(error) => {

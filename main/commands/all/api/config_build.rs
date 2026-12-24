@@ -290,6 +290,15 @@ pub(super) fn vless_users(settings: &Value) -> Result<Vec<crate::common::protoco
     config.build_users()
 }
 
+/// Build SSH users for `adu`: JSON clients already deserialize to
+/// generic `xray.common.protocol.User`s carrying the canonical
+/// `xray.proxy.ssh.Account` (email = login username).
+pub(super) fn ssh_users(settings: &Value) -> Result<Vec<crate::common::protocol::user_pb::User>> {
+    let settings: ssh::InboundSettings = serde_json::from_value(settings.clone())
+        .map_err(|error| Error::Config(format!("Invalid SSH settings: {error}")))?;
+    Ok(settings.clients)
+}
+
 fn http_server(settings: Value) -> Result<TypedMessage> {
     let obj = settings
         .as_object()
@@ -453,21 +462,13 @@ pub(super) fn inbound(config: Value) -> Result<config_pb::InboundHandlerConfig> 
         "ssh" => {
             let s: ssh::InboundSettings = serde_json::from_value(settings)
                 .map_err(|e| Error::Config(format!("Invalid SSH settings: {e}")))?;
-            let clients = s
-                .clients
-                .into_iter()
-                .map(|c| ssh::config_pb::Client {
-                    username: c.username,
-                    password: c.password,
-                    public_key: c.public_key,
-                })
-                .collect();
             let p = ssh::config_pb::InboundConfig {
-                clients,
+                users: s.clients,
                 max_channels: Some(s.max_channels as u32),
                 authentication_timeout: Some(s.authentication_timeout),
                 idle_timeout: Some(s.idle_timeout),
                 banner: s.banner,
+                ssh_id: s.ssh_id,
             };
             ssh::config::inbound_typed_message(&p)
         }
@@ -737,8 +738,6 @@ pub(super) fn outbound(config: Value) -> Result<config_pb::OutboundHandlerConfig
                 port: Some(s.port.into()),
                 username: s.username,
                 password: s.password,
-                private_key: s.private_key,
-                private_key_passphrase: s.private_key_passphrase,
                 host_key: s.host_key,
                 connect_timeout: Some(s.connect_timeout),
                 keep_alive: Some(s.keep_alive),
@@ -803,6 +802,31 @@ mod tests {
         assert_eq!(account.padding, "p");
         assert_eq!(account.testpre, 3);
         assert_eq!(account.testseed, vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn api_adu_builds_canonical_ssh_users() {
+        let users = ssh_users(&serde_json::json!({
+            "clients": [
+                {"email": "alice@example.com", "password": "secret", "level": 5},
+                {"email": "bob@example.com", "password": "hunter2"}
+            ],
+            "sshId": "SSH-2.0-OpenSSH_9.6"
+        }))
+        .unwrap();
+        assert_eq!(users.len(), 2);
+        assert_eq!(users[0].email, "alice@example.com");
+        assert_eq!(users[0].level, 5);
+        assert_eq!(users[1].level, 0);
+        let typed = users[0].account.as_ref().unwrap();
+        assert_eq!(typed.type_name(), "xray.proxy.ssh.Account");
+        let account = ssh::config_pb::Account::decode(typed.value.as_slice()).unwrap();
+        assert_eq!(account.password, "secret");
+        // Removed key-auth fields stay rejected, not silently dropped.
+        assert!(ssh_users(&serde_json::json!({
+            "clients": [{"email": "a@example.com", "password": "x", "publicKey": "ssh-ed25519 AAAA"}]
+        }))
+        .is_err());
     }
 
     #[test]

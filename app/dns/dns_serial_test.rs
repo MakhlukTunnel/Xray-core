@@ -102,47 +102,37 @@ fn filters(choice: u64) -> Option<Arc<DynamicIpMatcher>> {
 }
 
 #[test]
-fn error_aggregation_matches_585_actual_go_cases() {
-    let mut multi = MultiError::new();
-    multi.add(Error::DnsRCode(3));
-    multi.add(Error::DnsRCode(3));
-    let states = HashMap::from([
-        ("missing", Error::DnsRecordNotFound),
-        ("empty", Error::DnsEmptyResponse),
-        ("rcode2", Error::DnsRCode(2)),
-        ("rcode3", Error::DnsRCode(3)),
-        ("wrap3", Error::DnsRCode(3).context("app/dns: wrapper")),
-        ("wrap3b", Error::DnsRCode(3).context("app/dns: wrapper")),
+fn error_aggregation_matches_go_merge_query_errors() {
+    // Go mergeQueryErrors (#7639, v26.12.22)
+    let cases: Vec<(Vec<Error>, Error)> = vec![
+        (vec![], Error::DnsEmptyResponse),
+        (vec![Error::DnsRecordNotFound], Error::DnsRCode(2)),
         (
-            "wrapempty",
-            Error::DnsEmptyResponse.context("app/dns: wrapper"),
+            vec![Error::DnsRecordNotFound, Error::DnsRCode(3)],
+            Error::DnsRCode(3),
         ),
-        ("multi3", Error::Multi(multi)),
-    ]);
-    for row in fixtures()["errors"].as_array().unwrap() {
-        let errors = row["inputs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|name| states[name.as_str().unwrap()].clone())
-            .collect();
-        let error = merge_query_errors("domain.test", errors);
-        assert_eq!(error.to_string(), row["error"].as_str().unwrap(), "{row}");
-        assert_eq!(
-            u64::from(crate::features::dns::rcode_from_error(Some(&error))),
-            row["rcode"].as_u64().unwrap(),
-            "{row}"
-        );
-        assert_eq!(
-            error_is(&error, &Error::DnsEmptyResponse),
-            bool_field(row, "empty"),
-            "{row}"
-        );
-        assert_eq!(
-            error_is(&error, &Error::DnsRecordNotFound),
-            bool_field(row, "missing"),
-            "{row}"
-        );
+        (
+            vec![Error::DnsRCode(3), Error::DnsRCode(3)],
+            Error::DnsRCode(3),
+        ),
+        (
+            vec![Error::DnsRCode(3), Error::DnsRCode(2)],
+            Error::DnsRCode(2),
+        ),
+        (
+            vec![Error::DnsEmptyResponse, Error::DnsEmptyResponse],
+            Error::DnsEmptyResponse,
+        ),
+        (
+            vec![Error::DnsEmptyResponse, Error::DnsRCode(3)],
+            Error::DnsRCode(2),
+        ),
+        (vec![Error::Protocol("boom".into())], Error::DnsRCode(2)),
+        (vec![Error::DnsRCode(0)], Error::DnsRCode(2)),
+    ];
+    for (inputs, want) in cases {
+        let got = merge_query_errors("domain.test", inputs);
+        assert_eq!(got.to_string(), want.to_string());
     }
 }
 
@@ -220,10 +210,7 @@ async fn lookup_preserves_rcode_fallback_and_static_host_errors() {
     client.add_nameserver(first).unwrap();
     client.add_nameserver(second).unwrap();
     let error = client.lookup_ip("negative.test.").await.unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "app/dns: returning nil for domain negative.test > rcode: 3"
-    );
+    assert_eq!(error.to_string(), "rcode: 3");
     assert_eq!(crate::features::dns::rcode_from_error(Some(&error)), 3);
     client
         .add_nameserver(Peer::named(

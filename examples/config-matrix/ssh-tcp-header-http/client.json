@@ -20,7 +20,7 @@
       "settings": {
         "address": "203.0.113.10",
         "port": 2222,
-        "username": "alice",
+        "username": "alice@example.com",
         "password": "example-password-change-me",
         "connectTimeout": 15,
         "keepAlive": 30,

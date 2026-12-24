@@ -9,6 +9,7 @@ fn snapshot() -> RouteSnapshot {
         source_port: 1234,
         target_ips: vec!["198.51.100.2".parse().unwrap()],
         target_port: 443,
+        original_target: Some(("198.51.100.2".parse().unwrap(), 443)),
         local_ips: vec!["127.0.0.1".parse().unwrap()],
         local_port: 1080,
         target_domain: "Example.COM".into(),
@@ -120,6 +121,7 @@ fn find_process_argument_derivation() {
 
     let mut no_target = snapshot();
     no_target.target_ips = Vec::<IpAddr>::new();
+    no_target.original_target = None;
     no_target.network_value = 3;
     find_process(&no_target, &finder).unwrap();
     assert_eq!(seen.borrow()[1], "udp 192.0.2.1:1234 :0");

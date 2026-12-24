@@ -113,6 +113,13 @@ impl Client {
         self.transport = self.transport.with_carrier(carrier);
         self
     }
+    pub fn with_httpcustom(
+        mut self,
+        settings: crate::transport::internet::httpcustom::Settings,
+    ) -> crate::common::errors::Result<Self> {
+        self.transport = self.transport.with_httpcustom(settings)?;
+        Ok(self)
+    }
     pub fn with_finalmask(
         mut self,
         finalmask: std::sync::Arc<crate::transport::internet::finalmask::FinalMask>,

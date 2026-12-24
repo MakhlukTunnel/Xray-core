@@ -20,7 +20,7 @@ mod tests {
 
         let cfg: WireGuardConfig = serde_json::from_str(json).unwrap();
         assert_eq!(cfg.secret_key, "sec123");
-        assert_eq!(cfg.address.len(), 2);
+        assert_eq!(cfg.address.as_ref().unwrap().len(), 2);
         assert_eq!(cfg.peers.len(), 1);
         assert_eq!(cfg.peers[0].public_key, "pub123");
         assert_eq!(cfg.peers[0].keepalive, Some(25));

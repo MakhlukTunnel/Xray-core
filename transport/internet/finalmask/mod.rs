@@ -7,10 +7,17 @@ pub mod noise;
 pub mod proxyprotocol;
 pub mod realm;
 pub mod salamander;
+#[cfg(not(feature = "client-only"))]
 pub mod sudoku;
+#[cfg(not(feature = "client-only"))]
+pub mod turn;
 pub mod udphop;
+#[cfg(not(feature = "client-only"))]
 pub mod xdns;
+#[cfg(not(feature = "client-only"))]
 pub mod xicmp;
+#[cfg(not(feature = "client-only"))]
+pub mod xmc;
 
 #[cfg(test)]
 pub mod tcp_test;
@@ -29,7 +36,7 @@ pub use noise::Config as NoiseConfig;
 pub use salamander::SalamanderObfuscator;
 #[cfg(test)]
 mod finalmask_test;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 mod finalmask_xdns_test;
 #[cfg(test)]
 mod manager_test;

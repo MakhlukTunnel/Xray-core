@@ -307,73 +307,95 @@ mod tests {
     }
 
     #[test]
-    fn excluded_proxy_protocols_fail_during_runtime_build() {
-        for direction in ["inbounds", "outbounds"] {
-            for protocol in [
-                "wireguard",
-                "WireGuard",
-                "shadowsocks-2022",
-                "shadowsocks_2022",
-                "ss2022",
-            ] {
-                // Inbounds without a port must be validated before port validation.
-                let config = serde_json::json!({direction: [{"protocol": protocol}]}).to_string();
-                let error = build_error(&config);
-                assert!(matches!(
-                    error,
-                    crate::common::errors::Error::Unsupported(_)
-                ));
-                let message = error.to_string();
-                assert!(
-                    message.contains(&format!("{direction}[0].protocol")),
-                    "{message}"
-                );
-                assert!(
-                    message.contains("excluded from xray-rs"),
-                    "{protocol}: {message}"
-                );
-            }
+    fn formerly_excluded_protocols_build_in_core() {
+        let wg_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        // WireGuard outbound + inbound with valid settings.
+        let config = serde_json::json!({
+            "inbounds": [{
+                "protocol": "wireguard", "tag": "wg-in", "listen": "127.0.0.1", "port": 51820,
+                "settings": {"secretKey": wg_key, "peers": [{
+                    "publicKey": wg_key, "allowedIPs": ["10.0.0.2/32"], "email": "u@example.test"
+                }]},
+                "streamSettings": {"network": "udp"}
+            }],
+            "outbounds": [{
+                "protocol": "wireguard", "tag": "wg-out",
+                "settings": {"secretKey": wg_key, "address": ["10.0.0.2/32"], "peers": [{
+                    "publicKey": wg_key, "endpoint": "127.0.0.1:51820",
+                    "allowedIPs": ["0.0.0.0/0", "::0/0"], "keepAlive": 25
+                }]},
+                "streamSettings": {"network": "udp"}
+            }]
+        })
+        .to_string();
+        #[cfg(not(feature = "client-only"))]
+        build_config(&config).unwrap();
+        #[cfg(feature = "client-only")]
+        assert!(build_error(&config).to_string().contains("client-only"));
+        // Unknown SS2022 protocol names are unknown protocols, as in Go
+        // (SS2022 is protocol "shadowsocks" + 2022 method).
+        for protocol in ["shadowsocks-2022", "shadowsocks_2022", "ss2022"] {
+            let config = serde_json::json!({"outbounds": [{"protocol": protocol}]}).to_string();
+            let error = build_error(&config);
+            assert!(
+                !error.to_string().contains("excluded from xray-rs"),
+                "{protocol}: {error}"
+            );
         }
     }
 
     #[test]
-    fn excluded_transport_and_finalmasks_fail_during_runtime_build() {
-        for direction in ["inbounds", "outbounds"] {
-            let protocol = if direction == "inbounds" {
-                "socks"
-            } else {
-                "freedom"
-            };
-            let mut streams = vec![
-                serde_json::json!({"network": "XDrive"}),
-                serde_json::json!({"method": "xdrive"}),
-                serde_json::json!({"method": "xdrive", "network": "tcp"}),
-            ];
-            for network in ["tcp", "udp"] {
-                for mask in ["sudoku", "xicmp", "xmc", "SuDoKu", "XICMP", "XMC"] {
-                    streams.push(serde_json::json!({"finalmask": {network: [
-                        {"type": "fragment"}, {"type": mask}
-                    ]}}));
-                }
+    fn xdrive_and_finalmasks_build_in_core() {
+        let dir = std::env::temp_dir().join(format!("xdrive-conf-{}", rand::random::<u64>()));
+        let stream = serde_json::json!({
+            "method": "xdrive",
+            "xdriveSettings": {"service": "local", "remoteFolder": dir.to_string_lossy()}
+        });
+        for (direction, protocol) in [("inbounds", "socks"), ("outbounds", "freedom")] {
+            let mut entry = serde_json::json!({
+                "protocol": protocol, "streamSettings": stream
+            });
+            if direction == "inbounds" {
+                entry["port"] = serde_json::json!(18080);
+                entry["listen"] = serde_json::json!("127.0.0.1");
             }
-            for stream in streams {
-                let config = serde_json::json!({direction: [{
-                    "protocol": protocol, "streamSettings": stream
-                }]})
-                .to_string();
-                let error = build_error(&config);
-                assert!(matches!(
-                    error,
-                    crate::common::errors::Error::Unsupported(_)
-                ));
-                let message = error.to_string();
-                assert!(
-                    message.contains(&format!("{direction}[0].streamSettings")),
-                    "{message}"
-                );
-                assert!(message.contains("excluded"), "{stream}: {message}");
-            }
+            let config = serde_json::json!({direction: [entry]}).to_string();
+            #[cfg(not(feature = "client-only"))]
+            build_config(&config).unwrap();
+            #[cfg(feature = "client-only")]
+            assert!(build_error(&config).to_string().contains("client-only"));
         }
+        // Finalmasks with valid settings build; wrong network fails.
+        let xmc = serde_json::json!({
+            "password": "test-password",
+            "profiles": [{"username": "Steve",
+                "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                "texturesValue": "dGV4dHVyZXM=", "texturesSignature": "c2ln"}]
+        });
+        for (network, mask, settings) in [
+            ("tcp", "sudoku", serde_json::json!({"password": "pw"})),
+            ("udp", "sudoku", serde_json::json!({"password": "pw"})),
+            ("udp", "xicmp", serde_json::json!({"dgram": true})),
+            ("tcp", "xmc", xmc.clone()),
+            (
+                "udp",
+                "turn",
+                serde_json::json!({"servers": [{
+                "server": "turn:turn.example.com:3478",
+                "username": "user", "password": "pass"}]}),
+            ),
+        ] {
+            let config = serde_json::json!({"outbounds": [{
+                "protocol": "freedom",
+                "streamSettings": {"finalmask": {network: [{"type": mask, "settings": settings}]}}
+            }]})
+            .to_string();
+            #[cfg(not(feature = "client-only"))]
+            build_config(&config).unwrap();
+            #[cfg(feature = "client-only")]
+            assert!(build_error(&config).to_string().contains("client-only"));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -569,7 +591,7 @@ mod tests {
             serde_json::json!({"address":"bad host", "username":"user", "password":"secret"}),
             serde_json::json!({"address":"host", "username":"", "password":"secret"}),
             serde_json::json!({"address":"host", "username":"user", "password":""}),
-            serde_json::json!({"address":"host", "username":"user", "privateKey":"invalid-private-key"}),
+            serde_json::json!({"address":"host", "username":"user", "password":"secret", "privateKey":"removed-field"}),
             serde_json::json!({"address":"host", "username":"user", "password":"secret", "hostKey":"SHA256:invalid"}),
             serde_json::json!({"address":"host", "username":"user", "password":"secret", "port":0}),
             serde_json::json!({"address":"host", "username":"user", "password":"secret", "connectTimeout":0}),
@@ -579,10 +601,10 @@ mod tests {
                 .to_string();
             let error = build_error(&config);
             assert!(matches!(error, crate::common::errors::Error::Config(_)));
-            assert!(!error.to_string().contains("invalid-private-key"));
+            assert!(!error.to_string().contains("removed-field"));
         }
         for stream in [
-            serde_json::json!({"network":"grpc"}),
+            serde_json::json!({"network":"xhttp"}),
             serde_json::json!({"network":"tcp", "security":"reality"}),
         ] {
             let config = serde_json::json!({"outbounds":[{"protocol":"ssh", "settings":settings, "streamSettings":stream}]}).to_string();
@@ -671,7 +693,7 @@ mod tests {
     #[test]
     fn ssh_inbound_builds_without_host_key_and_rejects_removed_fields() {
         let settings = serde_json::json!({
-            "clients": [{"username":"alice", "password":"secret"}],
+            "clients": [{"email": "alice@example.com", "password":"secret"}],
             "maxChannels": 32
         });
         let config = serde_json::json!({"inbounds":[{
@@ -685,10 +707,14 @@ mod tests {
 
         for bad_settings in [
             serde_json::json!({"clients":[]}),
-            serde_json::json!({"clients":[{"username":"alice"}]}),
+            serde_json::json!({"clients":[{"email": "alice@example.com"}]}),
             // Removed fields are rejected as unknown (deny_unknown_fields).
-            serde_json::json!({"hostKey":"invalid", "clients":[{"username":"alice", "password":"secret"}]}),
-            serde_json::json!({"hostKeyPassphrase":"x", "clients":[{"username":"alice", "password":"secret"}]}),
+            serde_json::json!({"hostKey":"invalid", "clients":[{"email": "alice@example.com", "password":"secret"}]}),
+            serde_json::json!({"hostKeyPassphrase":"x", "clients":[{"email": "alice@example.com", "password":"secret"}]}),
+            // Email + password only: username/publicKey clients are gone.
+            serde_json::json!({"clients":[{"username":"alice", "password":"secret"}]}),
+            serde_json::json!({"clients":[{"email":"alice@example.com", "password":"secret", "publicKey":"ssh-ed25519 AAAA"}]}),
+            serde_json::json!({"clients":[{"email":"not-an-email", "password":"secret"}]}),
         ] {
             let invalid = serde_json::json!({"inbounds":[{
                 "protocol":"ssh", "listen":"127.0.0.1", "port":2222,
@@ -703,7 +729,7 @@ mod tests {
 
         let unsupported = serde_json::json!({"inbounds":[{
             "protocol":"ssh", "listen":"127.0.0.1", "port":2222,
-            "settings": settings, "streamSettings":{"network":"grpc"}
+            "settings": settings, "streamSettings":{"network":"xhttp"}
         }]})
         .to_string();
         assert!(matches!(
@@ -713,36 +739,57 @@ mod tests {
     }
 
     #[test]
-    fn httpcustom_is_only_allowed_on_ssh_inbounds_and_outbounds() {
-        for direction in ["inbounds", "outbounds"] {
-            for protocol in [
-                "ssh", "socks", "socks5", "http", "vmess", "vless", "trojan", "freedom",
+    fn httpcustom_inbound_all_stream_protocols_outbound_ssh_only() {
+        // Outbound httpcustom stays SSH-only.
+        for protocol in [
+            "socks", "socks5", "http", "vmess", "vless", "trojan", "freedom",
+        ] {
+            for stream in [
+                serde_json::json!({"network":"httpcustom"}),
+                serde_json::json!({"method":"HttpCustom", "network":"tcp"}),
+                serde_json::json!({"network":"tcp", "httpcustomSettings":{"rawRequest":"PAYL"}}),
             ] {
-                if protocol == "ssh" {
-                    // SSH inbound httpcustom (prelude) and SSH
-                    // outbound httpcustom (carrier) are both
-                    // supported since increment 219.
-                    continue;
-                }
-                for stream in [
-                    serde_json::json!({"network":"httpcustom"}),
-                    serde_json::json!({"method":"HttpCustom", "network":"tcp"}),
-                    serde_json::json!({"network":"tcp", "httpcustomSettings":{"rawRequest":"PAYL"}}),
-                ] {
-                    let config = serde_json::json!({direction:[{"protocol":protocol, "streamSettings":stream}]}).to_string();
-                    let error = build_error(&config);
-                    assert!(matches!(
-                        error,
-                        crate::common::errors::Error::Unsupported(_)
-                    ));
-                    assert!(
-                        error
-                            .to_string()
-                            .contains("only supported on SSH inbounds/outbounds"),
-                        "{config}: {error}"
-                    );
-                }
+                let config = serde_json::json!({"outbounds":[{"protocol":protocol, "streamSettings":stream}]}).to_string();
+                let error = build_error(&config);
+                assert!(matches!(
+                    error,
+                    crate::common::errors::Error::Unsupported(_)
+                ));
+                assert!(
+                    error
+                        .to_string()
+                        .contains("only supported on SSH outbounds"),
+                    "{config}: {error}"
+                );
             }
+        }
+        // Inbound httpcustom is a generic prelude layer for
+        // every stream protocol; settings without the network
+        // are still a config error, and datagram/hub
+        // protocols reject it.
+        for protocol in ["socks", "http", "vmess", "vless", "trojan"] {
+            let config = serde_json::json!({"inbounds":[{
+                "protocol": protocol, "port": 0,
+                "streamSettings": {"network":"tcp", "httpcustomSettings":{"rawRequest":"PAYL"}}
+            }]})
+            .to_string();
+            let error = build_error(&config);
+            assert!(
+                error.to_string().contains("requires network=httpcustom"),
+                "{config}: {error}"
+            );
+        }
+        for protocol in ["hysteria", "masque", "wireguard"] {
+            let config = serde_json::json!({"inbounds":[{
+                "protocol": protocol, "port": 0,
+                "streamSettings": {"network":"httpcustom"}
+            }]})
+            .to_string();
+            let error = build_error(&config);
+            assert!(
+                error.to_string().contains("requires a stream protocol"),
+                "{config}: {error}"
+            );
         }
     }
 
@@ -785,6 +832,43 @@ mod tests {
                 "network":"httpcustom", "httpcustomSettings":custom
             }}]}).to_string();
             assert!(build_config(&config).is_err());
+        }
+    }
+    #[cfg(feature = "client-only")]
+    #[test]
+    fn compile_time_gated_protocols_and_masks_rejected_clearly() {
+        // shadowsocks/shadowsocks2022/wireguard modules and the
+        // xdns/sudoku finalmask modules are not compiled into
+        // the client-only build; configs naming them must fail
+        // with a clear gate error, never panic or silently pass.
+        for protocol in ["shadowsocks", "shadowsocks2022", "wireguard"] {
+            for config in [
+                serde_json::json!({"outbounds": [{"protocol": protocol, "settings": {}}]}),
+                serde_json::json!({"inbounds": [{"protocol": protocol, "port": 0, "settings": {}}],
+                                    "outbounds": [{"protocol": "freedom"}]}),
+            ] {
+                let err = build_error(&config.to_string());
+                assert!(
+                    err.to_string()
+                        .contains("is not available in the client-only build"),
+                    "{protocol}: {err}"
+                );
+            }
+        }
+        for mask in ["xdns", "sudoku"] {
+            let config = serde_json::json!({"outbounds": [{
+                "protocol": "vless",
+                "settings": {"vnext": [{"address": "example.com", "port": 443,
+                    "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]}]},
+                "streamSettings": {"network": "tcp",
+                    "finalmask": {"udp": [{"type": mask, "settings": {}}]}}
+            }]});
+            let err = build_error(&config.to_string());
+            assert!(
+                err.to_string()
+                    .contains("is not available in the client-only build"),
+                "{mask}: {err}"
+            );
         }
     }
 }

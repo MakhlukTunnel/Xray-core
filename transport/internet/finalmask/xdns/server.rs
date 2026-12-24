@@ -199,10 +199,13 @@ impl XdnsServer {
             self.decref(dr_tx, msg, addr, 0);
             return;
         }
+        // Go #7507: fragmented uploads carry 3 extra header bytes.
+        let kind = decoded[8] & 0x3F;
+        let data_offset = if decoded[8] & 0xC0 == 0xC0 { 15 } else { 12 };
         if type_map_rev(decoded[0] & 3) != msg.questions[0].qtype
-            || (decoded[8] & 0x3F != 3 && decoded[8] & 0x3F != 8)
-            || (decoded[8] & 0x3F == 3 && n < 13)
-            || (decoded[8] & 0x3F == 8 && n != 17)
+            || (kind != 3 && kind != 8)
+            || (kind == 3 && n <= data_offset)
+            || (kind == 8 && n != 17)
         {
             msg.flags |= 0x0400;
             self.decref(dr_tx, msg, addr, 0);

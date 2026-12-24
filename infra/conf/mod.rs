@@ -28,21 +28,27 @@ pub mod reverse;
 pub mod router;
 pub mod router_strategy;
 pub mod serial;
+#[cfg(not(feature = "client-only"))]
 pub mod shadowsocks;
 pub mod socks;
 pub mod ssh;
 pub mod transport_authenticators;
 pub mod transport_finalmask;
+#[cfg(not(feature = "client-only"))]
+pub mod transport_finalmask_xmc;
 pub mod transport_internet;
 pub mod transport_method;
 pub mod transport_security;
 pub mod transport_sockopt;
+#[cfg(not(feature = "client-only"))]
+pub mod transport_xdrive;
 pub mod trojan;
 pub mod tun;
 pub mod udpgw;
 pub mod version;
 pub mod vless;
 pub mod vmess;
+#[cfg(not(feature = "client-only"))]
 pub mod wireguard;
 pub mod xray;
 
@@ -79,7 +85,7 @@ pub mod policy_test;
 pub mod reverse_test;
 #[cfg(test)]
 pub mod router_test;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 pub mod shadowsocks_test;
 #[cfg(test)]
 pub mod socks_test;
@@ -97,7 +103,7 @@ pub mod trojan_test;
 pub mod vless_test;
 #[cfg(test)]
 pub mod vmess_test;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 pub mod wireguard_test;
 #[cfg(test)]
 pub mod xray_test;

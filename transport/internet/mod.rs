@@ -40,6 +40,8 @@ pub mod tcp_hub;
 pub mod tls;
 pub mod udp;
 pub mod websocket;
+#[cfg(not(feature = "client-only"))]
+pub mod xdrive;
 
 #[cfg(test)]
 pub mod dialer_test;

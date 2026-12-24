@@ -25,7 +25,7 @@ const REDIRECT: &[u8] = b"HTTP/1.1 301 Moved Permanently\r\nLocation: /\r\nConte
 struct Upgrade {
     key: String,
     early: Option<(String, Vec<u8>)>,
-    forwarded_ip: Option<std::net::IpAddr>,
+    headers: Vec<(String, String)>,
 }
 
 async fn read_head(stream: &mut BufReader<BoxStream>) -> Result<Vec<u8>> {
@@ -110,37 +110,33 @@ fn parse_upgrade(head: &[u8]) -> Result<Option<Upgrade>> {
             .filter(|bytes| !bytes.is_empty())
             .map(|bytes| (raw.to_owned(), bytes))
     });
-    let forwarded_ip = first("x-forwarded-for")
-        .and_then(|value| value.split(',').next())
-        .and_then(|value| {
-            // net.ParseAddress strips brackets before TrimSpace, then maps
-            // IPv4-mapped IPv6 back to IPv4. Do not skip a non-IP first hop.
-            let bare = value
-                .strip_prefix('[')
-                .and_then(|v| v.strip_suffix(']'))
-                .unwrap_or(value);
-            bare.trim().parse::<std::net::IpAddr>().ok()
+    let headers = request
+        .headers
+        .iter()
+        .filter_map(|h| {
+            std::str::from_utf8(h.value)
+                .ok()
+                .map(|value| (h.name.to_ascii_lowercase(), value.trim().to_owned()))
         })
-        .map(|ip| match ip {
-            std::net::IpAddr::V6(ip) => ip
-                .to_ipv4_mapped()
-                .map(std::net::IpAddr::V4)
-                .unwrap_or(ip.into()),
-            ip => ip,
-        });
+        .collect();
     Ok(Some(Upgrade {
         key: key.to_owned(),
         early,
-        forwarded_ip,
+        headers,
     }))
 }
 
 pub(super) struct Accepted {
     pub stream: BoxStream,
-    pub forwarded_ip: Option<std::net::IpAddr>,
+    pub remote_addr: std::net::SocketAddr,
 }
 
-pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accepted> {
+pub(super) async fn handshake(
+    stream: BoxStream,
+    heartbeat: u32,
+    remote_addr: std::net::SocketAddr,
+    trusted_x_forwarded_for: &[String],
+) -> Result<Accepted> {
     let mut stream = BufReader::new(stream);
     let result = tokio::time::timeout(Duration::from_secs(4), async {
         for _ in 0..4 {
@@ -216,9 +212,19 @@ pub(super) async fn handshake(stream: BoxStream, heartbeat: u32) -> Result<Accep
         }),
         None => bridged,
     };
+    let header_refs: Vec<(&str, &str)> = upgrade
+        .headers
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let remote_addr = crate::common::protocol::http::resolve_client_addr(
+        &header_refs,
+        trusted_x_forwarded_for,
+        remote_addr,
+    );
     Ok(Accepted {
         stream,
-        forwarded_ip: upgrade.forwarded_ip,
+        remote_addr,
     })
 }
 

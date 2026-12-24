@@ -501,8 +501,19 @@ async fn http_measure_inner(
     };
     let result = async {
         if https {
-            let tls = crate::transport::internet::TlsClient::new(&host, false, Vec::new())
-                .map_err(|e| e.to_string())?;
+            // Native hello, HTTP/1.1 only: the default Chrome
+            // fingerprint advertises h2+http/1.1 in its ALPN
+            // extension while the config asks http/1.1 only, so an
+            // h2-capable probe target (gstatic) selects h2 and
+            // rustls aborts with UnexpectedMessage. This probe
+            // speaks HTTP/1.1, so it must offer exactly that.
+            let tls = crate::transport::internet::TlsClient::new_with_fingerprint(
+                &host,
+                false,
+                vec![b"http/1.1".to_vec()],
+                "unsafe",
+            )
+            .map_err(|e| e.to_string())?;
             stream = tls
                 .connect(&host, stream)
                 .await

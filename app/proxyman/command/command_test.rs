@@ -123,6 +123,7 @@ async fn api_added_default_routes_tcp_and_udp_and_changes_after_removal() {
     .expect("live default routing timed out");
 }
 
+#[cfg(not(feature = "client-only"))]
 #[tokio::test]
 async fn protobuf_add_shadowsocks_handlers_use_live_registry_and_route_tcp() {
     if crate::testing::run_listener_test_in_child().await {

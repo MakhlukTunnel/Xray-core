@@ -278,6 +278,7 @@ fn manager_registration_preserves_primary_start_failure_order() {
     manager.close().unwrap();
 }
 
+#[cfg(not(feature = "client-only"))]
 #[test]
 fn manager_counter_online_contract_matches_independent_go_fixture() {
     use crate::features::stats::{

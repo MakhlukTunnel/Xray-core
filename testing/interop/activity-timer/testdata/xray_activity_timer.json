@@ -68,7 +68,7 @@
     ]
   },
   {
-    "name": "set_preserves_token",
+    "name": "set_drops_stale_token",
     "timeout": 60,
     "events": [
       {
@@ -89,7 +89,7 @@
       {
         "op": "wait",
         "millis": 5,
-        "count": 0
+        "count": 1
       },
       {
         "op": "wait",

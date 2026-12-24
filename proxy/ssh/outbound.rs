@@ -5,11 +5,14 @@ use crate::common::net::BoxPacketConn;
 use crate::common::net::{Address, BoxStream, Destination, Network};
 use crate::common::protocol::SessionContext;
 use crate::features::outbound::OutboundHandler;
-use crate::transport::internet::{TlsClient, system_dialer::SystemDialer};
+use crate::transport::internet::{
+    TlsClient,
+    carrier::{ClientTransport, ClientUpgrade},
+};
 use async_trait::async_trait;
 use russh::{
     client,
-    keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKey},
+    keys::{HashAlg, PublicKey},
 };
 use serde::Deserialize;
 use std::{
@@ -37,9 +40,7 @@ pub struct Settings {
     #[serde(default = "default_port")]
     pub port: u16,
     pub username: String,
-    pub password: Option<String>,
-    pub private_key: Option<String>,
-    pub private_key_passphrase: Option<String>,
+    pub password: String,
     pub host_key: Option<String>,
     #[serde(default = "default_timeout")]
     pub connect_timeout: u32,
@@ -152,15 +153,12 @@ struct Session {
 
 pub struct Client {
     tag: String,
-    server: Destination,
     settings: Settings,
-    key: Option<Arc<PrivateKey>>,
     host_key: Arc<StdMutex<Option<String>>>,
-    tls: Option<(TlsClient, String)>,
-    tcp_header: Option<crate::transport::internet::headers::http::Config>,
-    upgrade: Option<crate::transport::internet::carrier::ClientUpgrade>,
-    httpcustom: Option<crate::transport::internet::httpcustom::Config>,
-    carrier: Option<Arc<dyn crate::transport::internet::ByteStreamCarrier>>,
+    /// Shared byte-stream carrier: TCP/TLS plus tcp-header,
+    /// websocket/httpupgrade or HTTP Custom upgrade, or a
+    /// SlowDNS/XDrive carrier replacing the dial.
+    transport: ClientTransport,
     session: Mutex<Option<Arc<Session>>>,
     gateway: Mutex<Option<Arc<crate::proxy::udpgw::client::Gateway>>>,
     closed: AtomicBool,
@@ -206,20 +204,10 @@ impl Client {
                 "SSH UDPGW requires a loopback IP and 1..64 nonzero ports".into(),
             ));
         }
-        if settings.password.is_none() && settings.private_key.is_none() {
-            return Err(Error::Config("SSH requires password or privateKey".into()));
-        }
-        if settings
-            .password
-            .as_ref()
-            .is_some_and(|secret| secret.is_empty() || secret.len() > 4096)
-            || settings
-                .private_key
-                .as_ref()
-                .is_some_and(|secret| secret.is_empty() || secret.len() > 65536)
-            || (settings.private_key_passphrase.is_some() && settings.private_key.is_none())
-        {
-            return Err(Error::Config("Invalid SSH authentication settings".into()));
+        if settings.password.is_empty() || settings.password.len() > 4096 {
+            return Err(Error::Config(
+                "SSH requires a password of 1..4096 bytes".into(),
+            ));
         }
         if settings.host_key.as_ref().is_some_and(|key| {
             key.strip_prefix("SHA256:")
@@ -230,28 +218,17 @@ impl Client {
                 "SSH hostKey must be a SHA256 fingerprint".into(),
             ));
         }
-        let key = settings
-            .private_key
-            .as_ref()
-            .map(|key| {
-                russh::keys::decode_secret_key(key, settings.private_key_passphrase.as_deref())
-                    .map(Arc::new)
-                    .map_err(|_| Error::Config("Invalid SSH privateKey or passphrase".into()))
-            })
-            .transpose()?;
         let server = Destination::new(settings.address.parse::<Address>()?, settings.port);
         let host_key = Arc::new(StdMutex::new(settings.host_key.clone()));
+        let (tls, sni) = match tls {
+            Some((tls, sni)) => (Some(tls), Some(sni)),
+            None => (None, None),
+        };
         Ok(Self {
             tag: tag.into(),
-            server,
             settings,
-            key,
             host_key,
-            tls,
-            tcp_header: None,
-            upgrade: None,
-            httpcustom: None,
-            carrier: None,
+            transport: ClientTransport::new(server, tls, sni),
             session: Mutex::new(None),
             gateway: Mutex::new(None),
             closed: AtomicBool::new(false),
@@ -262,25 +239,23 @@ impl Client {
     /// Go tcp dialer header authenticator, applied inside TLS
     /// before the russh handshake (raw/tcp carrier only; the
     /// config builders reject header+httpcustom/slowdns, and
-    /// `open_session` refuses the combination rather than
-    /// silently dropping the header).
+    /// `open_session` refuses carrier+upgrade combinations
+    /// rather than silently dropping a layer).
     pub fn with_tcp_header(
         mut self,
         config: crate::transport::internet::headers::http::Config,
     ) -> Self {
-        self.tcp_header = Some(config);
+        self.transport = self
+            .transport
+            .clone()
+            .with_upgrade(ClientUpgrade::TcpHeader(config));
         self
     }
 
     /// WebSocket/httpupgrade carrier applied after TLS and
-    /// before russh (SSH-WS/WSS). Only those two variants are
-    /// accepted; open_session rejects combinations with the
-    /// tcp header, httpcustom prelude or SlowDNS carrier.
-    pub fn with_upgrade(
-        mut self,
-        upgrade: crate::transport::internet::carrier::ClientUpgrade,
-    ) -> Self {
-        self.upgrade = Some(upgrade);
+    /// before russh (SSH-WS/WSS).
+    pub fn with_upgrade(mut self, upgrade: ClientUpgrade) -> Self {
+        self.transport = self.transport.clone().with_upgrade(upgrade);
         self
     }
 
@@ -288,17 +263,7 @@ impl Client {
         mut self,
         settings: crate::transport::internet::httpcustom::Settings,
     ) -> Result<Self> {
-        let sni = self
-            .tls
-            .as_ref()
-            .map(|(_, sni)| sni.clone())
-            .unwrap_or_default();
-        self.httpcustom = Some(crate::transport::internet::httpcustom::Config::new(
-            settings,
-            self.server.address.to_string(),
-            self.server.port,
-            sni,
-        )?);
+        self.transport = self.transport.clone().with_httpcustom(settings)?;
         Ok(self)
     }
 
@@ -306,7 +271,7 @@ impl Client {
         mut self,
         client: Arc<crate::transport::internet::slowdns::client::Client>,
     ) -> Self {
-        self.carrier = Some(client);
+        self.transport = self.transport.clone().with_slowdns(client);
         self
     }
 
@@ -314,142 +279,45 @@ impl Client {
         mut self,
         carrier: Arc<dyn crate::transport::internet::ByteStreamCarrier>,
     ) -> Self {
-        self.carrier = Some(carrier);
+        self.transport = self.transport.clone().with_carrier(carrier);
         self
     }
 
-    async fn apply_upgrade(
-        &self,
-        upgrade: &crate::transport::internet::carrier::ClientUpgrade,
-        stream: BoxStream,
-    ) -> Result<BoxStream> {
-        use crate::transport::internet::carrier::ClientUpgrade;
-        let fallback = self
-            .tls
-            .as_ref()
-            .map(|(_, sni)| sni.clone())
-            .unwrap_or_else(|| self.server.address.to_string());
-        match upgrade {
-            ClientUpgrade::WebSocket {
-                path,
-                host,
-                headers,
-                heartbeat,
-                early_data: _,
-                raw_request,
-            } => {
-                let address = match &self.server.address {
-                    Address::Ipv6(ip) => format!("[{ip}]"),
-                    address => address.to_string(),
-                };
-                let url = format!(
-                    "{}://{}{}",
-                    if self.tls.is_some() { "wss" } else { "ws" },
-                    address,
-                    path
-                );
-                let host = host.as_deref().unwrap_or(&fallback);
-                let future = async {
-                    if let Some(raw) = raw_request {
-                        crate::transport::internet::websocket::raw_request::client_handshake(
-                            &url,
-                            Some(host),
-                            Some(headers),
-                            stream,
-                            *heartbeat,
-                            None,
-                            raw,
-                        )
-                        .await
-                    } else {
-                        crate::transport::internet::WebSocketStream::client_handshake_with_headers(
-                            &url,
-                            Some(host),
-                            Some(headers),
-                            stream,
-                            *heartbeat,
-                            None,
-                        )
-                        .await
-                    }
-                };
-                tokio::time::timeout(Duration::from_secs(8), future)
-                    .await
-                    .map_err(|_| Error::Protocol("WebSocket handshake timed out (8s)".into()))?
-            }
-            ClientUpgrade::HttpUpgrade {
-                path,
-                host,
-                headers,
-                raw_request,
-            } => {
-                let host = host.as_deref().unwrap_or(&fallback);
-                match raw_request {
-                    Some(raw) => {
-                        crate::transport::internet::HttpUpgradeStream::client_handshake_with_raw_request(
-                            host, path, stream, headers, raw,
-                        )
-                        .await
-                    }
-                    None => {
-                        crate::transport::internet::HttpUpgradeStream::client_handshake(
-                            host, path, stream, headers,
-                        )
-                        .await
-                    }
-                }
-            }
-            _ => Err(Error::Unsupported(
-                "SSH outbound only supports websocket/httpupgrade transport upgrade".into(),
-            )),
-        }
+    pub fn with_dialer_proxy(mut self, tag: impl Into<String>) -> Self {
+        self.transport = self.transport.clone().with_proxy(tag);
+        self
     }
 
     async fn open_session(&self) -> Result<Arc<Session>> {
-        // The tcp http header is a raw/tcp layer inside TLS; it
-        // cannot ride a byte-stream carrier (SlowDNS) or the
-        // HTTP Custom prelude. Builders reject those configs,
-        // and direct API misuse fails here instead of dropping
-        // the header silently.
-        if self.upgrade.is_some()
-            && (self.tcp_header.is_some() || self.carrier.is_some() || self.httpcustom.is_some())
-        {
+        // A byte-stream carrier (SlowDNS/XDrive) replaces the
+        // dial entirely; combining it with an upgrade layer
+        // (tcp header, httpcustom, websocket/httpupgrade) would
+        // silently drop that layer. Builders reject those
+        // configs, and direct API misuse fails here instead.
+        if self.transport.has_carrier() && self.transport.has_upgrade() {
             return Err(Error::Unsupported(
-                "SSH outbound websocket/httpupgrade cannot combine with tcp http header, \
-                 httpcustom or a SlowDNS carrier"
+                "SSH outbound carrier cannot combine with tcp http header, \
+                 httpcustom or websocket/httpupgrade"
                     .into(),
             ));
         }
-        if self.tcp_header.is_some() && (self.carrier.is_some() || self.httpcustom.is_some()) {
+        if !matches!(
+            self.transport.upgrade(),
+            ClientUpgrade::None
+                | ClientUpgrade::TcpHeader(_)
+                | ClientUpgrade::HttpCustom(_)
+                | ClientUpgrade::WebSocket { .. }
+                | ClientUpgrade::HttpUpgrade { .. }
+                | ClientUpgrade::Grpc(_)
+        ) {
             return Err(Error::Unsupported(
-                "tcp http header on SSH outbound is only supported on raw/tcp, \
-                 not with httpcustom or a SlowDNS carrier"
+                "SSH outbound only supports tcp/httpcustom/websocket/httpupgrade/grpc \
+                 transport upgrade"
                     .into(),
             ));
         }
-        let stream: BoxStream = if let Some(carrier) = &self.carrier {
-            carrier.open_stream().await?
-        } else {
-            let mut stream: BoxStream = Box::pin(SystemDialer::dial_tcp(&self.server).await?);
-            if let Some((tls, name)) = &self.tls {
-                stream = tls.connect(name, stream).await?;
-            }
-            if let Some(header) = &self.tcp_header {
-                // Go tcp dialer: header authenticator inside TLS,
-                // below the SSH handshake (same order as
-                // vless/freedom `with_tcp_header`).
-                stream =
-                    crate::transport::internet::headers::http::new_authenticator(header.clone())
-                        .client_stream(stream);
-            }
-            if let Some(custom) = &self.httpcustom {
-                stream = custom.connect(stream).await?;
-            }
-            if let Some(upgrade) = &self.upgrade {
-                stream = self.apply_upgrade(upgrade, stream).await?;
-            }
-            stream
-        };
+        let session = SessionContext::new(self.tag.clone(), self.transport.server().clone());
+        let stream = self.transport.open(&self.tag, &session).await?;
         let lifetime = Lifetime(self.shutdown.child_token());
         let carrier = Carrier {
             stream,
@@ -475,34 +343,11 @@ impl Client {
             client::connect_stream(Arc::new(config), carrier, HostKey(self.host_key.clone()))
                 .await
                 .map_err(ssh_error)?;
-        let mut authenticated = false;
-        if let Some(password) = &self.settings.password {
-            authenticated = handle
-                .authenticate_password(&self.settings.username, password)
-                .await
-                .map_err(ssh_error)?
-                .success();
-        }
-        if !authenticated && let Some(key) = &self.key {
-            let hash = if key.algorithm().is_rsa() {
-                handle
-                    .best_supported_rsa_hash()
-                    .await
-                    .map_err(ssh_error)?
-                    .flatten()
-                    .or(Some(HashAlg::Sha256))
-            } else {
-                None
-            };
-            authenticated = handle
-                .authenticate_publickey(
-                    &self.settings.username,
-                    PrivateKeyWithHashAlg::new(key.clone(), hash),
-                )
-                .await
-                .map_err(ssh_error)?
-                .success();
-        }
+        let authenticated = handle
+            .authenticate_password(&self.settings.username, &self.settings.password)
+            .await
+            .map_err(ssh_error)?
+            .success();
         if !authenticated {
             return Err(Error::Protocol("SSH authentication rejected".into()));
         }
@@ -601,6 +446,12 @@ impl OutboundHandler for Client {
     fn tag(&self) -> &str {
         &self.tag
     }
+    fn attach_outbound_manager(
+        &self,
+        manager: std::sync::Weak<dyn crate::features::outbound::OutboundManager>,
+    ) {
+        self.transport.attach(manager);
+    }
     async fn connect(&self, session: &SessionContext) -> Result<BoxStream> {
         if session.destination.network != Network::Tcp {
             let conn = self.connect_packet(session).await?;
@@ -662,9 +513,6 @@ impl OutboundHandler for Client {
     }
     async fn close(&self) -> Result<()> {
         self.shutdown();
-        if let Some(carrier) = &self.carrier {
-            carrier.shutdown();
-        }
         if let Some(session) = self.session.lock().await.take() {
             session.lifetime.0.cancel();
         }
@@ -673,9 +521,7 @@ impl OutboundHandler for Client {
     fn shutdown(&self) {
         self.closed.store(true, Ordering::Release);
         self.shutdown.cancel();
-        if let Some(carrier) = &self.carrier {
-            carrier.shutdown();
-        }
+        self.transport.shutdown();
     }
 }
 

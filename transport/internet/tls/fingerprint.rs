@@ -1893,6 +1893,15 @@ pub fn apply_websocket_alpn(profile: &mut FingerprintProfile, configured: &[Vec<
         };
         profile.hello.extensions.insert(at, UtlsExtension::Alpn);
     }
+    // Go #7539: Chrome sends no ALPS extension for h1 requests.
+    if alpn == [b"http/1.1".to_vec()] {
+        profile.hello.extensions.retain(|ext| {
+            !matches!(
+                ext,
+                UtlsExtension::Raw(0x4469, _) | UtlsExtension::Raw(0x44cd, _)
+            )
+        });
+    }
     profile.hello.alpn = alpn;
 }
 

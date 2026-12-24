@@ -18,6 +18,34 @@ pub fn register_android_protect_fn(protector: Option<AndroidProtectFn>) {
     }
 }
 
+/// Host TUN flow admission (Android FFI): called once per TUN
+/// flow with (flow id, IP protocol 6/17, source, destination)
+/// before dispatch. `Ok(false)` denies the flow; `Err(())` is
+/// an unavailable/exceptional callback and denies too (the
+/// fail-open policy covers only a callback that does not
+/// answer within `timeout_ms`).
+pub type TunAdmissionFn =
+    Arc<dyn Fn(i64, i32, SocketAddr, SocketAddr) -> Result<bool, ()> + Send + Sync>;
+
+#[derive(Clone)]
+pub struct TunAdmission {
+    pub callback: TunAdmissionFn,
+    pub timeout_ms: u32,
+    pub fail_open: bool,
+}
+
+static TUN_ADMISSION: RwLock<Option<TunAdmission>> = RwLock::new(None);
+
+pub fn register_tun_admission(admission: Option<TunAdmission>) {
+    if let Ok(mut guard) = TUN_ADMISSION.write() {
+        *guard = admission;
+    }
+}
+
+pub fn tun_admission() -> Option<TunAdmission> {
+    TUN_ADMISSION.read().ok().and_then(|guard| guard.clone())
+}
+
 pub fn protect_android_socket(fd: i32) -> bool {
     if let Ok(guard) = ANDROID_PROTECT_FN.read()
         && let Some(ref f) = *guard

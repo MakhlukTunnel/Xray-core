@@ -3,7 +3,7 @@ pub mod config;
 pub mod config_pb;
 pub mod firewall;
 mod firewall_io;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 mod firewall_runtime_test;
 #[cfg(test)]
 mod firewall_test;
@@ -16,5 +16,5 @@ pub use freedom::{Client, DomainStrategy, FreedomClient, FreedomConfig, Handler,
 #[cfg(test)]
 mod freedom_loopback_test;
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "client-only")))]
 mod dialer_proxy_test;

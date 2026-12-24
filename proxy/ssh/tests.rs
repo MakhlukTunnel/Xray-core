@@ -1,7 +1,11 @@
 use super::*;
 use crate::features::inbound::InboundHandler;
 use crate::proxy::ssh::InboundServer;
-use russh::{Channel, keys::ssh_key::private::Ed25519Keypair, server};
+use russh::{
+    Channel,
+    keys::{HashAlg, PrivateKey, ssh_key::private::Ed25519Keypair},
+    server,
+};
 use std::sync::atomic::AtomicUsize;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -15,7 +19,7 @@ fn key() -> PrivateKey {
 
 fn settings(port: u16, host_key: Option<String>) -> Settings {
     serde_json::from_value(serde_json::json!({
-        "address":"127.0.0.1", "port":port, "username":"tester", "password":"test-password",
+        "address":"127.0.0.1", "port":port, "username":"tester@example.com", "password":"test-password",
         "hostKey":host_key, "connectTimeout":3
     }))
     .unwrap()
@@ -48,7 +52,6 @@ impl Drop for TempFile {
 
 #[derive(Clone)]
 struct Peer {
-    allowed_key: PublicKey,
     channels: Arc<AtomicUsize>,
     dns_target: Option<u16>,
 }
@@ -59,19 +62,8 @@ impl server::Handler for Peer {
         user: &str,
         password: &str,
     ) -> std::result::Result<server::Auth, Self::Error> {
-        Ok(if user == "tester" && password == "test-password" {
-            server::Auth::Accept
-        } else {
-            server::Auth::reject()
-        })
-    }
-    async fn auth_publickey(
-        &mut self,
-        user: &str,
-        key: &PublicKey,
-    ) -> std::result::Result<server::Auth, Self::Error> {
         Ok(
-            if user == "tester" && key.key_data() == self.allowed_key.key_data() {
+            if user == "tester@example.com" && password == "test-password" {
                 server::Auth::Accept
             } else {
                 server::Auth::reject()
@@ -110,7 +102,6 @@ struct Fixture {
     port: u16,
     target: Destination,
     host_key: String,
-    user_key: PrivateKey,
     sessions: Arc<AtomicUsize>,
     channels: Arc<AtomicUsize>,
     _tasks: Vec<Task>,
@@ -142,7 +133,6 @@ impl Fixture {
         }));
         let host = key();
         let host_key = host.public_key().fingerprint(HashAlg::Sha256).to_string();
-        let user_key = key();
         let config = Arc::new(server::Config {
             keys: vec![host],
             auth_rejection_time: Duration::ZERO,
@@ -167,7 +157,6 @@ impl Fixture {
         let channels = Arc::new(AtomicUsize::new(0));
         let counter = sessions.clone();
         let peer = Peer {
-            allowed_key: user_key.public_key().clone(),
             channels: channels.clone(),
             dns_target,
         };
@@ -205,7 +194,6 @@ impl Fixture {
             port,
             target,
             host_key,
-            user_key,
             sessions,
             channels,
             _tasks: vec![echo_task, task],
@@ -253,7 +241,7 @@ async fn ssh_inbound_authenticates_and_routes_direct_tcpip_through_dispatcher() 
         InboundServer::new(
             "ssh-in",
             serde_json::from_value(serde_json::json!({
-                "clients": [{"username":"tester", "password":"test-password"}],
+                "clients": [{"email": "tester@example.com", "password":"test-password"}],
                 "maxChannels": 8
             }))
             .unwrap(),
@@ -341,19 +329,13 @@ async fn openssh_client_authenticates_to_ssh_inbound_and_uses_direct_tcpip() {
         }
     }));
 
-    let user_key = key();
-    let user_public_key = user_key.public_key().to_openssh().unwrap().to_string();
     let banner_text = "Authorized xray-rs SSH test server\n";
     let banner_file = TempFile::new("banner", banner_text.as_bytes());
-    assert_eq!(
-        PublicKey::from_openssh(&user_public_key).unwrap(),
-        *user_key.public_key()
-    );
     let inbound = Arc::new(
         InboundServer::new(
             "ssh-openssh-in",
             serde_json::from_value(serde_json::json!({
-                "clients": [{"username":"alice", "publicKey":user_public_key}],
+                "clients": [{"email": "alice@example.com", "password": "openssh-secret"}],
                 "banner": format!("file:{}", banner_file.0.display()),
                 "authenticationTimeout": 10
             }))
@@ -380,44 +362,34 @@ async fn openssh_client_authenticates_to_ssh_inbound_and_uses_direct_tcpip() {
             .unwrap();
     }));
 
-    let key_path =
-        std::env::temp_dir().join(format!("xray-rs-ssh-client-{}.key", rand::random::<u64>()));
-    let _key_cleanup = TempFile(key_path.clone());
-    let mut key_file = OpenOptions::new()
+    // Password-only auth: feed the password through SSH_ASKPASS.
+    let askpass_path =
+        std::env::temp_dir().join(format!("xray-rs-ssh-askpass-{}.sh", rand::random::<u64>()));
+    let _askpass_cleanup = TempFile(askpass_path.clone());
+    let mut askpass_file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(0o600)
-        .open(&key_path)
+        .mode(0o700)
+        .open(&askpass_path)
         .unwrap();
-    key_file
-        .write_all(
-            user_key
-                .to_openssh(russh::keys::ssh_key::LineEnding::LF)
-                .unwrap()
-                .as_bytes(),
-        )
+    askpass_file
+        .write_all(b"#!/bin/sh\necho openssh-secret\n")
         .unwrap();
-    drop(key_file);
+    drop(askpass_file);
 
     let payload = b"OpenSSH direct-tcpip inbound interop";
     let mut child = tokio::process::Command::new("ssh")
         .args([
             "-F",
             "/dev/null",
-            "-i",
-            key_path.to_str().unwrap(),
-            "-o",
-            "IdentitiesOnly=yes",
             "-o",
             "StrictHostKeyChecking=no",
             "-o",
             "UserKnownHostsFile=/dev/null",
             "-o",
-            "BatchMode=yes",
+            "PreferredAuthentications=password",
             "-o",
-            "PreferredAuthentications=publickey",
-            "-o",
-            "PasswordAuthentication=no",
+            "PasswordAuthentication=yes",
             "-o",
             "KbdInteractiveAuthentication=no",
             "-o",
@@ -427,8 +399,11 @@ async fn openssh_client_authenticates_to_ssh_inbound_and_uses_direct_tcpip() {
             &server_port.to_string(),
             "-W",
             &format!("{}:{}", target_address.ip(), target_address.port()),
-            "alice@127.0.0.1",
+            "alice@example.com@127.0.0.1",
         ])
+        .env("SSH_ASKPASS", &askpass_path)
+        .env("SSH_ASKPASS_REQUIRE", "force")
+        .env("DISPLAY", ":0")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -585,7 +560,7 @@ async fn httpcustom_authenticates_ssh_and_relays_multiple_channels_with_or_witho
                 http_custom_bridge(fixture.port, tls, read_response).await;
             let config = serde_json::json!({"outbounds":[{
                 "tag":"ssh-custom", "protocol":"ssh", "settings":{
-                    "address":"127.0.0.1", "port":port, "username":"tester", "password":"test-password",
+                    "address":"127.0.0.1", "port":port, "username":"tester@example.com", "password":"test-password",
                     "hostKey":fixture.host_key, "connectTimeout":5
                 }, "streamSettings":{
                     "network":"httpcustom", "security":if tls {"tls"} else {"none"},
@@ -617,7 +592,7 @@ async fn httpcustom_http_success_does_not_bypass_ssh_authentication() {
     let fixture = Fixture::start(false).await;
     let (port, _bridge, _pin) = http_custom_bridge(fixture.port, false, true).await;
     let mut settings = settings(port, Some(fixture.host_key.clone()));
-    settings.password = Some("wrong".into());
+    settings.password = "wrong".into();
     let custom = serde_json::from_value(http_custom_settings(true)).unwrap();
     let client = Client::new("bad-auth", settings, None)
         .unwrap()
@@ -850,31 +825,10 @@ async fn reconnects_after_the_previous_session_has_disconnected() {
 }
 
 #[tokio::test]
-async fn private_key_authentication_after_rejected_password() {
-    let fixture = Fixture::start(false).await;
-    let mut config = settings(fixture.port, Some(fixture.host_key.clone()));
-    config.password = Some("incorrect".into());
-    config.private_key = Some(
-        fixture
-            .user_key
-            .to_openssh(russh::keys::ssh_key::LineEnding::LF)
-            .unwrap()
-            .to_string(),
-    );
-    let client = Client::new("key", config, None).unwrap();
-    roundtrip(
-        client.connect(&fixture.context()).await.unwrap(),
-        b"key-auth",
-    )
-    .await;
-    client.close().await.unwrap();
-}
-
-#[tokio::test]
 async fn rejects_bad_password_host_key_and_channel_without_reusing_failed_auth() {
     let fixture = Fixture::start(false).await;
     let mut config = settings(fixture.port, Some(fixture.host_key.clone()));
-    config.password = Some("wrong".into());
+    config.password = "wrong".into();
     let client = Client::new("bad-password", config, None).unwrap();
     assert!(
         matches!(client.connect(&fixture.context()).await, Err(Error::Protocol(message)) if message.contains("authentication rejected"))
@@ -1023,7 +977,7 @@ async fn unpinned_host_key_is_remembered_and_changed_key_is_rejected() {
 async fn instance_shutdown_stops_active_channels_and_rejects_new_ones() {
     let fixture = Fixture::start(false).await;
     let config = serde_json::json!({"outbounds":[{"tag":"ssh", "protocol":"ssh", "settings":{
-        "address":"127.0.0.1", "port":fixture.port, "username":"tester", "password":"test-password",
+        "address":"127.0.0.1", "port":fixture.port, "username":"tester@example.com", "password":"test-password",
         "hostKey":fixture.host_key
     }}]});
     let config = crate::infra::conf::xray::ConfigLoader::load_from_json_value(config).unwrap();
@@ -1046,105 +1000,11 @@ async fn instance_shutdown_stops_active_channels_and_rejects_new_ones() {
 }
 
 #[cfg(target_os = "linux")]
-#[tokio::test]
-#[ignore = "requires local OpenSSH sshd, ssh-keygen and an existing /run/sshd directory"]
-async fn openssh_private_key_interop_through_config_builder() {
-    use std::process::{Child, Command, Stdio};
-    struct OpenSsh {
-        child: Option<Child>,
-        directory: std::path::PathBuf,
-    }
-    impl Drop for OpenSsh {
-        fn drop(&mut self) {
-            if let Some(child) = &mut self.child {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-            let _ = std::fs::remove_dir_all(&self.directory);
-        }
-    }
-    let directory = std::env::temp_dir().join(format!("xray-rs-openssh-{}", rand::random::<u64>()));
-    std::fs::create_dir(&directory).unwrap();
-    let mut sshd = OpenSsh {
-        child: None,
-        directory,
-    };
-    for name in ["host", "user"] {
-        let status = Command::new("ssh-keygen")
-            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
-            .arg(sshd.directory.join(name))
-            .status()
-            .expect("ssh-keygen must be installed");
-        assert!(status.success());
-    }
-    let reservation = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = reservation.local_addr().unwrap().port();
-    let config_path = sshd.directory.join("sshd_config");
-    std::fs::write(&config_path, format!(
-        "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nPidFile {}\nAuthorizedKeysFile {}\n\
-         UsePAM no\nStrictModes no\nPermitRootLogin yes\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n\
-         PubkeyAuthentication yes\nAllowTcpForwarding yes\nLogLevel ERROR\n",
-        sshd.directory.join("host").display(), sshd.directory.join("pid").display(), sshd.directory.join("user.pub").display()
-    )).unwrap();
-    drop(reservation);
-    let log_path = sshd.directory.join("sshd.log");
-    sshd.child = Some(
-        Command::new("/usr/sbin/sshd")
-            .args(["-D", "-e", "-f"])
-            .arg(&config_path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(std::fs::File::create(&log_path).unwrap())
-            .spawn()
-            .unwrap(),
-    );
-    tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            if TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
-                break;
-            }
-            if let Some(status) = sshd.child.as_mut().unwrap().try_wait().unwrap() {
-                panic!(
-                    "sshd exited {status}: {}",
-                    std::fs::read_to_string(&log_path).unwrap()
-                );
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    })
-    .await
-    .unwrap();
-    let fixture = Fixture::start(false).await;
-    let username = Command::new("id").arg("-un").output().unwrap();
-    let host = russh::keys::load_secret_key(sshd.directory.join("host"), None).unwrap();
-    let config = serde_json::json!({"outbounds":[{
-        "tag":"ssh-openssh", "protocol":"ssh", "settings":{
-            "address":"127.0.0.1", "port":port,
-            "username":String::from_utf8(username.stdout).unwrap().trim(),
-            "privateKey":std::fs::read_to_string(sshd.directory.join("user")).unwrap(),
-            "hostKey":host.public_key().fingerprint(HashAlg::Sha256).to_string()
-        }
-    }]});
-    let built = crate::infra::conf::xray::ConfigLoader::load_from_json_value(config)
-        .unwrap()
-        .build()
-        .unwrap();
-    let client = built.outbounds.get("ssh-openssh").unwrap();
-    let context = fixture.context();
-    let (one, two) = tokio::join!(client.connect(&context), client.connect(&context));
-    let payload = vec![0x42; 300_000];
-    tokio::join!(
-        roundtrip(one.unwrap(), &payload),
-        roundtrip(two.unwrap(), b"OpenSSH second channel")
-    );
-    client.close().await.unwrap();
-}
-
 #[test]
 fn host_keys_generated_three_algorithms_and_reused_for_same_tag() {
     let settings = || {
         serde_json::from_value(serde_json::json!({
-            "clients": [{"username":"alice", "password":"secret"}]
+            "clients": [{"email": "alice@example.com", "password":"secret"}]
         }))
         .unwrap()
     };
@@ -1234,7 +1094,7 @@ async fn json_ssh_outbound_and_inbound_tcp_http_header_echo() {
             "inbounds": [{
                 "tag": "ssh-in", "listen": "127.0.0.1", "port": server_port,
                 "protocol": "ssh",
-                "settings": {"clients": [{"username": "tester", "password": "test-password"}]},
+                "settings": {"clients": [{"email": "tester@example.com", "password": "test-password"}]},
                 "streamSettings": {"network": "tcp", "security": "none",
                                    "tcpSettings": {"header": tcp_header_json()}}
             }],
@@ -1248,7 +1108,7 @@ async fn json_ssh_outbound_and_inbound_tcp_http_header_echo() {
         "outbounds": [{
             "tag": "ssh-out", "protocol": "ssh",
             "settings": {"address": "127.0.0.1", "port": server_port,
-                         "username": "tester", "password": "test-password",
+                         "username": "tester@example.com", "password": "test-password",
                          "connectTimeout": 5},
             "streamSettings": {"network": "raw", "security": "none",
                                "rawSettings": {"header": tcp_header_json()}}
@@ -1282,7 +1142,7 @@ fn json_ssh_tcp_http_header_rejected_off_raw_tcp() {
             "outbounds": [{
                 "tag": "ssh-out", "protocol": "ssh",
                 "settings": {"address": "127.0.0.1", "port": 22,
-                             "username": "tester", "password": "test-password"},
+                             "username": "tester@example.com", "password": "test-password"},
                 "streamSettings": stream
             }]
         }))
@@ -1337,7 +1197,7 @@ fn json_ssh_tcp_http_header_rejected_off_raw_tcp() {
                 "inbounds": [{
                     "tag": "ssh-in", "listen": "127.0.0.1", "port": 2222,
                     "protocol": "ssh",
-                    "settings": {"clients": [{"username": "tester",
+                    "settings": {"clients": [{"email": "tester@example.com",
                                               "password": "test-password"}]},
                     "streamSettings": stream
                 }],
@@ -1357,7 +1217,7 @@ fn json_ssh_tcp_http_header_rejected_off_raw_tcp() {
         "outbounds": [{
             "tag": "ssh-out", "protocol": "ssh",
             "settings": {"address": "127.0.0.1", "port": 22,
-                         "username": "tester", "password": "test-password"},
+                         "username": "tester@example.com", "password": "test-password"},
             "streamSettings": {"network": "httpcustom", "security": "none",
                                "httpcustomSettings": http_custom_settings(true),
                                "tcpSettings": {"header": {"type": "none"}}}
@@ -1406,7 +1266,7 @@ async fn json_ssh_outbound_ws_wss_httpupgrade_echo() {
                 "inbounds": [{
                     "tag": "ssh-in", "listen": "127.0.0.1", "port": server_port,
                     "protocol": "ssh",
-                    "settings": {"clients": [{"username": "tester", "password": "test-password"}]},
+                    "settings": {"clients": [{"email": "tester@example.com", "password": "test-password"}]},
                     "streamSettings": {"network": if network == "ws" {"httpcustom"} else {"httpupgrade"},
                                        "httpupgradeSettings": {"path": "/ssh", "host": "ssh.example"},
                                        "security": if tls {"tls"} else {"none"},
@@ -1433,7 +1293,7 @@ async fn json_ssh_outbound_ws_wss_httpupgrade_echo() {
                 "outbounds": [{
                     "tag": "ssh-out", "protocol": "ssh",
                     "settings": {"address": "127.0.0.1", "port": server_port,
-                                 "username": "tester", "password": "test-password",
+                                 "username": "tester@example.com", "password": "test-password",
                                  "connectTimeout": 5},
                     "streamSettings": stream
                 }]
@@ -1463,7 +1323,7 @@ fn json_ssh_upgrade_rejected_combinations() {
             "outbounds": [{
                 "tag": "ssh-out", "protocol": "ssh",
                 "settings": {"address": "127.0.0.1", "port": 22,
-                             "username": "tester", "password": "test-password"},
+                             "username": "tester@example.com", "password": "test-password"},
                 "streamSettings": stream
             }]
         }))
@@ -1496,10 +1356,270 @@ fn json_ssh_upgrade_rejected_combinations() {
                             "resolver": "127.0.0.1"}
     }));
     assert!(error.contains("slowdns"), "{error}");
-    // grpc stays unsupported for SSH
+    // xhttp stays unsupported for SSH (grpc is supported)
     let error = outbound(serde_json::json!({
-        "network": "grpc", "security": "none",
-        "grpcSettings": {"serviceName": "ssh"}
+        "network": "xhttp", "security": "none",
+        "xhttpSettings": {"path": "/ssh"}
     }));
     assert!(error.contains("SSH"), "{error}");
+}
+
+#[tokio::test]
+async fn runtime_added_user_authenticates_and_removed_user_is_rejected() {
+    use crate::proxy::UserManager;
+    let target = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let target_address = target.local_addr().unwrap();
+    let _echo = Task(tokio::spawn(async move {
+        while let Ok((mut stream, _)) = target.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = stream.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    }));
+    let inbound = Arc::new(
+        InboundServer::new(
+            "ssh-usermanage-e2e",
+            serde_json::from_value(serde_json::json!({
+                "clients": [{"email": "alice@example.com", "password": "secret"}]
+            }))
+            .unwrap(),
+        )
+        .unwrap(),
+    );
+    let host_key_pin = inbound.host_key_fingerprints()[0].clone();
+    let direct: Arc<dyn OutboundHandler> = Arc::new(crate::proxy::freedom::Handler::new("direct"));
+    let dispatcher = Arc::new(crate::app::dispatcher::DefaultDispatcher::new(
+        std::collections::HashMap::from([("direct".into(), direct)]),
+        Arc::new(crate::app::router::Router::new(
+            Vec::new(),
+            Some("direct".into()),
+        )),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let server_port = listener.local_addr().unwrap().port();
+    let server_inbound = inbound.clone();
+    let _server = Task(tokio::spawn(async move {
+        while let Ok((stream, peer)) = listener.accept().await {
+            let inbound = server_inbound.clone();
+            let dispatcher = dispatcher.clone();
+            tokio::spawn(async move {
+                let _ = inbound
+                    .serve_connection(Box::pin(stream), peer, dispatcher)
+                    .await;
+            });
+        }
+    }));
+    let connect = |username: &str, password: &str| {
+        let client = Client::new(
+            "ssh-out",
+            serde_json::from_value(serde_json::json!({
+                "address": "127.0.0.1", "port": server_port,
+                "username": username, "password": password,
+                "hostKey": host_key_pin, "connectTimeout": 3
+            }))
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        async move {
+            let stream = client
+                .connect(&SessionContext::new(
+                    "test",
+                    Destination::from(target_address),
+                ))
+                .await?;
+            // The client owns the SSH session; dropping it would
+            // close the channel stream.
+            Ok::<_, crate::common::errors::Error>((client, stream))
+        }
+    };
+    // Bob does not exist yet: login rejected.
+    assert!(
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            connect("bob@example.com", "hunter2")
+        )
+        .await
+        .unwrap()
+        .is_err()
+    );
+    // Runtime add (HandlerService AddUserOperation path) takes
+    // effect on the next login without restarting the inbound.
+    inbound
+        .add_user(
+            crate::proxy::ssh::config_pb::Account {
+                password: "hunter2".into(),
+            }
+            .to_user("bob@example.com".into(), 0),
+        )
+        .unwrap();
+    let (_client, stream) = tokio::time::timeout(
+        Duration::from_secs(5),
+        connect("bob@example.com", "hunter2"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    roundtrip(stream, b"runtime user payload").await;
+    // Runtime remove rejects new logins; the static user remains.
+    inbound.remove_user("bob@example.com").unwrap();
+    assert!(
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            connect("bob@example.com", "hunter2")
+        )
+        .await
+        .unwrap()
+        .is_err()
+    );
+    let (_client, stream) = tokio::time::timeout(
+        Duration::from_secs(5),
+        connect("alice@example.com", "secret"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    roundtrip(stream, b"static user payload").await;
+    inbound.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn json_ssh_grpc_echo_with_or_without_tls() {
+    // SSH over the gRPC transport (HTTP/2 hunk stream below
+    // russh), plain and inside TLS, echo TCP through the
+    // session. Minimal support: serviceName/multiMode ride
+    // the shared carrier/worker gRPC hub like other protocols.
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_address = echo.local_addr().unwrap();
+    let _echo = Task(tokio::spawn(async move {
+        while let Ok((mut stream, _)) = echo.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = stream.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    }));
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let cert_lines: Vec<String> = cert.cert.pem().lines().map(str::to_owned).collect();
+    let key_lines: Vec<String> = cert
+        .signing_key
+        .serialize_pem()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    for tls in [false, true] {
+        let reserve = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server_port = reserve.local_addr().unwrap().port();
+        drop(reserve);
+        let server_config =
+            crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                "inbounds": [{
+                    "tag": "ssh-in", "listen": "127.0.0.1", "port": server_port,
+                    "protocol": "ssh",
+                    "settings": {"clients": [{"email": "tester@example.com", "password": "test-password"}]},
+                    "streamSettings": {"network": "grpc",
+                                       "grpcSettings": {"serviceName": "ssh"},
+                                       "security": if tls {"tls"} else {"none"},
+                                       "tlsSettings": {"certificates": [{
+                                           "certificate": cert_lines, "key": key_lines}]}}
+                }],
+                "outbounds": [{"tag": "direct", "protocol": "freedom"}]
+            }))
+            .unwrap();
+        let server = crate::core::Instance::from_config(server_config).unwrap();
+        server.start().await.unwrap();
+        let built =
+            crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+                "outbounds": [{
+                    "tag": "ssh-out", "protocol": "ssh",
+                    "settings": {"address": "127.0.0.1", "port": server_port,
+                                 "username": "tester@example.com", "password": "test-password",
+                                 "connectTimeout": 5},
+                    "streamSettings": {"network": "grpc",
+                                       "grpcSettings": {"serviceName": "ssh"},
+                                       "security": if tls {"tls"} else {"none"},
+                                       "tlsSettings": {"serverName": "localhost", "allowInsecure": true}}
+                }]
+            }))
+            .unwrap()
+            .build()
+            .unwrap();
+        let client = built.outbounds.get("ssh-out").unwrap();
+        let context = SessionContext::new("test", Destination::from(echo_address));
+        roundtrip(
+            client
+                .connect(&context)
+                .await
+                .unwrap_or_else(|e| panic!("grpc tls={tls}: {e}")),
+            b"SSH over gRPC echo",
+        )
+        .await;
+        client.close().await.unwrap();
+        server.close().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn httpcustom_inbound_serves_non_ssh_protocols() {
+    // HTTP Custom inbound is a generic worker prelude layer:
+    // a VLESS inbound on network=httpcustom accepts the
+    // prelude (inside no TLS here) and then the VLESS stream.
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_address = echo.local_addr().unwrap();
+    let _echo = Task(tokio::spawn(async move {
+        while let Ok((mut stream, _)) = echo.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = stream.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    }));
+    let reserve = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let server_port = reserve.local_addr().unwrap().port();
+    drop(reserve);
+    let server_config =
+        crate::infra::conf::xray::ConfigLoader::load_from_json_value(serde_json::json!({
+            "inbounds": [{
+                "tag": "vless-in", "listen": "127.0.0.1", "port": server_port,
+                "protocol": "vless",
+                "settings": {"clients": [{
+                    "id": "a0000000-0000-0000-0000-000000000001",
+                    "email": "alice@example.com"
+                }], "decryption": "none"},
+                "streamSettings": {"network": "httpcustom", "security": "none"}
+            }],
+            "outbounds": [{"tag": "direct", "protocol": "freedom",
+                           "settings": {"firewall": [{"action": "allow", "ip": ["127.0.0.0/8"]}]}}]
+        }))
+        .unwrap();
+    let server = crate::core::Instance::from_config(server_config).unwrap();
+    server.start().await.unwrap();
+    let settings: crate::transport::internet::httpcustom::Settings =
+        serde_json::from_value(http_custom_settings(true)).unwrap();
+    let client = crate::proxy::vless::OutboundClient::new(
+        "vless-out",
+        Destination::tcp("127.0.0.1".parse().unwrap(), server_port),
+        "a0000000-0000-0000-0000-000000000001".parse().unwrap(),
+        None,
+        None,
+        None,
+        None,
+    )
+    .with_httpcustom(settings)
+    .unwrap();
+    let context = SessionContext::new("test", Destination::from(echo_address));
+    let mut stream = client.connect(&context).await.unwrap();
+    stream
+        .write_all(b"VLESS over HTTP Custom inbound")
+        .await
+        .unwrap();
+    stream.flush().await.unwrap();
+    let mut received = [0u8; 30];
+    tokio::time::timeout(Duration::from_secs(5), stream.read_exact(&mut received))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&received, b"VLESS over HTTP Custom inbound");
+    server.close().unwrap();
 }

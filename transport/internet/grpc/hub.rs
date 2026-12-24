@@ -22,11 +22,11 @@ use tokio::sync::{Mutex, mpsc};
 /// stream is accepted, and unknown services/methods get a
 /// trailers-only `grpc-status: 12` response, like grpc-go.
 ///
-/// `remote` is the peer address. An `X-Forwarded-For` header is
-/// ignored (and logged, like Go with no
-/// `sockopt.trustedXForwardedFor` configured): this entry point
-/// takes no trusted-marker list, so the caller keeps using
-/// `remote` as the stream's remote address.
+/// `remote` is the peer address. Forwarded client-IP headers
+/// are believed only from a loopback peer here (this entry
+/// point takes no trusted-marker list); the resolved address
+/// is discarded, so callers needing it should use
+/// [`server_requests_resolved`].
 ///
 /// The receiver closes when the connection ends; a handshake or
 /// connection failure is delivered once as an `Err` item.
@@ -50,7 +50,7 @@ pub fn server_requests(
 /// Like [`server_requests`], but each stream carries its remote
 /// address resolved through the trusted `X-Forwarded-For`
 /// markers, as Go `remoteAddrFromContext` does.
-fn server_requests_resolved(
+pub fn server_requests_resolved(
     stream: BoxStream,
     config: GrpcConfig,
     remote: SocketAddr,
@@ -135,16 +135,16 @@ fn server_requests_resolved(
             // address, overridden only by a trusted
             // X-Forwarded-For marker (none via the public API,
             // which logs and ignores the header).
-            let metadata: Vec<(String, String)> = request
-                .headers()
-                .get_all("x-forwarded-for")
-                .iter()
-                .filter_map(|v| v.to_str().ok())
-                .map(|v| ("x-forwarded-for".to_string(), v.to_string()))
-                .collect();
+            let mut metadata: Vec<(String, String)> = Vec::new();
+            for name in crate::common::protocol::http::CLIENT_IP_HEADERS {
+                for value in request.headers().get_all(name).iter() {
+                    if let Ok(value) = value.to_str() {
+                        metadata.push((name.to_string(), value.to_string()));
+                    }
+                }
+            }
             // Marker headers other than X-Forwarded-For itself
             // must also be visible to the trusted check.
-            let mut metadata = metadata;
             for marker in &trusted_x_forwarded_for {
                 if marker.eq_ignore_ascii_case("x-forwarded-for") {
                     continue;

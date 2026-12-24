@@ -56,6 +56,10 @@ pub enum ClientUpgrade {
     Kcp(super::kcp::KcpConfig),
     /// Go tcp dialer header authenticator, inside TLS/REALITY.
     TcpHeader(super::headers::http::Config),
+    /// HTTP Custom rawRequest prelude, inside TLS (SSH
+    /// httpcustom carrier; generic byte-stream layer, the
+    /// matching inbound hub currently exists for SSH only).
+    HttpCustom(super::httpcustom::Config),
 }
 impl ClientUpgrade {
     pub fn websocket(
@@ -97,8 +101,13 @@ pub struct ClientTransport {
     server: Destination,
     tls: Option<Arc<TlsClient>>,
     sni: Option<String>,
+    reality: Option<Arc<super::reality::RealityClient>>,
+    fragment: Option<super::finalmask::fragment::Config>,
     proxy: Arc<DialerProxy>,
     upgrade: ClientUpgrade,
+    /// Byte-stream carrier replacing the TCP dial entirely
+    /// (SlowDNS, XDrive): no TLS/upgrade layer above it, the
+    /// carrier carries its own security.
     carrier: Option<Arc<dyn ByteStreamCarrier>>,
     finalmask: Option<Arc<super::finalmask::FinalMask>>,
     quic_params: Option<super::config_pb::QuicParams>,
@@ -110,6 +119,8 @@ impl ClientTransport {
             server,
             tls: tls.map(Arc::new),
             sni,
+            reality: None,
+            fragment: None,
             proxy: Default::default(),
             upgrade: Default::default(),
             carrier: None,
@@ -120,6 +131,35 @@ impl ClientTransport {
     }
     pub(crate) fn server_address(&self) -> &crate::common::net::Address {
         &self.server.address
+    }
+    pub fn server(&self) -> &Destination {
+        &self.server
+    }
+    pub fn sni(&self) -> Option<&str> {
+        self.sni.as_deref()
+    }
+    /// Effective TLS SNI: explicit SNI, else the server domain,
+    /// else `localhost` (Go dialer shape).
+    pub fn effective_sni(&self) -> &str {
+        self.sni.as_deref().unwrap_or(match &self.server.address {
+            Address::Domain(domain) => domain.as_str(),
+            _ => "localhost",
+        })
+    }
+    pub fn has_upgrade(&self) -> bool {
+        !matches!(self.upgrade, ClientUpgrade::None)
+    }
+    pub fn has_carrier(&self) -> bool {
+        self.carrier.is_some()
+    }
+    pub fn upgrade(&self) -> &ClientUpgrade {
+        &self.upgrade
+    }
+    pub fn upgrade_mut(&mut self) -> &mut ClientUpgrade {
+        &mut self.upgrade
+    }
+    pub fn proxy_enabled(&self) -> bool {
+        self.proxy.enabled()
     }
     pub fn with_security(mut self, tls: Option<TlsClient>, sni: Option<String>) -> Self {
         self.tls = tls.map(Arc::new);
@@ -151,6 +191,38 @@ impl ClientTransport {
     }
     pub fn with_carrier(mut self, carrier: Arc<dyn ByteStreamCarrier>) -> Self {
         self.carrier = Some(carrier);
+        self
+    }
+    /// SlowDNS byte-stream carrier (Noise-secured DNS tunnel).
+    pub fn with_slowdns(self, client: Arc<super::slowdns::client::Client>) -> Self {
+        self.with_carrier(client)
+    }
+    /// XDrive byte-stream carrier (storage-backed tunnel).
+    #[cfg(not(feature = "client-only"))]
+    pub fn with_xdrive(self, carrier: Arc<super::xdrive::XDriveCarrier>) -> Self {
+        self.with_carrier(carrier)
+    }
+    /// HTTP Custom prelude inside TLS. Built against the current
+    /// server/SNI, so set security before attaching it.
+    pub fn with_httpcustom(mut self, settings: super::httpcustom::Settings) -> Result<Self> {
+        let config = super::httpcustom::Config::new(
+            settings,
+            self.server.address.to_string(),
+            self.server.port,
+            self.sni.clone().unwrap_or_default(),
+        )?;
+        self.upgrade = ClientUpgrade::HttpCustom(config);
+        Ok(self)
+    }
+    /// REALITY client: TLS SNI becomes the reality server name
+    /// and websocket dials use the `wss` scheme.
+    pub fn with_reality(mut self, client: super::reality::RealityClient) -> Self {
+        self.reality = Some(Arc::new(client));
+        self
+    }
+    /// Freedom-style fragment wrapping of TCP writes, below TLS.
+    pub fn with_fragment(mut self, config: super::finalmask::fragment::Config) -> Self {
+        self.fragment = Some(config);
         self
     }
     pub fn with_finalmask(mut self, finalmask: Arc<super::finalmask::FinalMask>) -> Self {
@@ -207,6 +279,35 @@ impl ClientTransport {
         Ok(Arc::new(crate::common::net::ConnectedUdp::new(socket)))
     }
     pub async fn open(&self, owner: &str, session: &SessionContext) -> Result<BoxStream> {
+        Ok(self.open_inner(owner, session, None, true).await?.0)
+    }
+    /// Like `open`, also returning the negotiated TLS ALPN
+    /// (HTTP outbound h2 CONNECT selection). Carrier/XHTTP/KCP
+    /// dials report `None`.
+    pub async fn open_with_alpn(
+        &self,
+        owner: &str,
+        session: &SessionContext,
+    ) -> Result<(BoxStream, Option<Vec<u8>>)> {
+        self.open_inner(owner, session, None, true).await
+    }
+    /// Dial immediately with websocket early data instead of the
+    /// delayed-dial wrapper `open` installs (VLESS retry path).
+    pub(crate) async fn open_with_early_data(
+        &self,
+        owner: &str,
+        session: &SessionContext,
+        early_data: Option<&[u8]>,
+    ) -> Result<BoxStream> {
+        Ok(self.open_inner(owner, session, early_data, false).await?.0)
+    }
+    async fn open_inner(
+        &self,
+        owner: &str,
+        session: &SessionContext,
+        early_data: Option<&[u8]>,
+        delay_ws: bool,
+    ) -> Result<(BoxStream, Option<Vec<u8>>)> {
         // Go websocket/grpc/httpupgrade Dial entry log.
         if matches!(
             self.upgrade,
@@ -220,7 +321,7 @@ impl ClientTransport {
             ));
         }
         if let Some(carrier) = &self.carrier {
-            return carrier.open_stream().await;
+            return Ok((carrier.open_stream().await?, None));
         }
         if let ClientUpgrade::XHttp(config) = &self.upgrade {
             if self.xhttp_manager.get().is_none() {
@@ -234,7 +335,7 @@ impl ClientTransport {
                 )?;
                 let _ = self.xhttp_manager.set(runtime);
             }
-            return self.xhttp_manager.get().unwrap().dial().await;
+            return Ok((self.xhttp_manager.get().unwrap().dial().await?, None));
         }
         if let ClientUpgrade::Kcp(config) = &self.upgrade {
             crate::common::errors::log_info(format!(
@@ -266,34 +367,33 @@ impl ClientTransport {
                 }
             };
             let stream = super::kcp::client_stream(conn, remote, config);
-            let sni = self.sni.as_deref().unwrap_or(match &self.server.address {
-                Address::Domain(domain) => domain.as_str(),
-                _ => "localhost",
-            });
             return match &self.tls {
-                Some(tls) => tls.connect(sni, stream).await,
-                None => Ok(stream),
+                Some(tls) => Ok((tls.connect(self.effective_sni(), stream).await?, None)),
+                None => Ok((stream, None)),
             };
         }
-        if let ClientUpgrade::WebSocket { early_data, .. } = &self.upgrade
+        if delay_ws
+            && let ClientUpgrade::WebSocket { early_data, .. } = &self.upgrade
             && *early_data > 0
         {
             let (transport, owner, session) = (self.clone(), owner.to_owned(), session.clone());
             let dial_fn: super::websocket::DialWsFn = Arc::new(move |ed| {
                 let (transport, owner, session) =
                     (transport.clone(), owner.clone(), session.clone());
-                Box::pin(async move { transport.connect(&owner, &session, ed.as_deref()).await })
+                Box::pin(
+                    async move { Ok(transport.connect(&owner, &session, ed.as_deref()).await?.0) },
+                )
             });
-            return Ok(Box::pin(DelayDialConn::new(dial_fn, *early_data)));
+            return Ok((Box::pin(DelayDialConn::new(dial_fn, *early_data)), None));
         }
-        self.connect(owner, session, None).await
+        self.connect(owner, session, early_data).await
     }
     async fn connect(
         &self,
         owner: &str,
         session: &SessionContext,
         early_data: Option<&[u8]>,
-    ) -> Result<BoxStream> {
+    ) -> Result<(BoxStream, Option<Vec<u8>>)> {
         let future = async {
             // Go transport dialers call FinalMask.DialTCP below TLS and
             // the HTTP upgrade; the raw dial is DialSystem/dialerProxy.
@@ -307,20 +407,27 @@ impl ClientTransport {
                 }
                 _ => self.proxy.dial(owner, session, &self.server).await?,
             };
-            let sni = self.sni.as_deref().unwrap_or(match &self.server.address {
-                Address::Domain(domain) => domain.as_str(),
-                _ => "localhost",
-            });
-            let stream = if let Some(tls) = &self.tls {
-                tls.connect(sni, stream).await?
+            let stream: BoxStream = match &self.fragment {
+                Some(config) => Box::pin(super::finalmask::fragment::FragmentConn::new_client(
+                    config.clone(),
+                    stream,
+                )),
+                None => stream,
+            };
+            let sni = match &self.reality {
+                Some(reality) => reality.server_name.as_str(),
+                None => self.effective_sni(),
+            };
+            let (stream, alpn) = if let Some(tls) = &self.tls {
+                tls.connect_with_alpn(sni, stream).await?
             } else {
-                stream
+                (stream, None)
             };
             let fallback = self
                 .sni
                 .clone()
                 .unwrap_or_else(|| self.server.address.to_string());
-            match &self.upgrade {
+            let stream = match &self.upgrade {
                 ClientUpgrade::XHttp(_) => unreachable!("XHTTP opens its own HTTP connections"),
                 ClientUpgrade::Kcp(_) => unreachable!("KCP opens its own UDP connection"),
                 ClientUpgrade::Grpc(config) => {
@@ -338,6 +445,7 @@ impl ClientTransport {
                     Ok(super::headers::http::new_authenticator(config.clone())
                         .client_stream(stream))
                 }
+                ClientUpgrade::HttpCustom(config) => config.connect(stream).await,
                 ClientUpgrade::WebSocket {
                     path,
                     host,
@@ -352,7 +460,11 @@ impl ClientTransport {
                     };
                     let url = format!(
                         "{}://{}{}",
-                        if self.tls.is_some() { "wss" } else { "ws" },
+                        if self.tls.is_some() || self.reality.is_some() {
+                            "wss"
+                        } else {
+                            "ws"
+                        },
                         address,
                         path
                     );
@@ -399,7 +511,8 @@ impl ClientTransport {
                         }
                     }
                 }
-            }
+            }?;
+            Ok((stream, alpn))
         };
         if matches!(self.upgrade, ClientUpgrade::WebSocket { .. }) {
             tokio::time::timeout(std::time::Duration::from_secs(8), future)

@@ -1,3 +1,4 @@
+#[cfg(not(feature = "client-only"))]
 pub mod command_test;
 pub mod common;
 pub mod common_coverage;
@@ -6,16 +7,21 @@ pub mod dns_test;
 pub mod dokodemo_test;
 pub mod feature_test;
 pub mod http_test;
+#[cfg(not(feature = "client-only"))]
 pub mod main_test;
 pub mod masque_test;
+#[cfg(not(feature = "client-only"))]
 pub mod metrics_test;
 pub mod policy_test;
 pub mod reverse_test;
+#[cfg(not(feature = "client-only"))]
 pub mod shadowsocks_2022_test;
+#[cfg(not(feature = "client-only"))]
 pub mod shadowsocks_test;
 pub mod socks_test;
 pub mod tls_test;
 pub mod transport_test;
 pub mod vless_test;
 pub mod vmess_test;
+#[cfg(not(feature = "client-only"))]
 pub mod wireguard_test;

@@ -176,3 +176,81 @@ pub async fn dial(dest: &Destination, settings: &DialSettings) -> Result<Arc<Cli
         remote,
     }))
 }
+
+/// One QUIC handshake that only reads the leaf certificate
+/// fingerprint (Android FFI certificate inspection for
+/// Hysteria profiles); no auth or application data. The
+/// salamander finalmask is applied when a password is given,
+/// exactly as a profile dial would wrap the UDP socket.
+pub async fn inspect_certificate(
+    dest: &Destination,
+    server_name: &str,
+    salamander_password: Option<&str>,
+) -> Result<[u8; 32]> {
+    let remote = resolve(dest).await?;
+    let name = if server_name.is_empty() {
+        match &dest.address {
+            Address::Domain(domain) => domain.clone(),
+            Address::Ipv4(ip) => ip.to_string(),
+            Address::Ipv6(ip) => ip.to_string(),
+        }
+    } else {
+        server_name.to_string()
+    };
+    let tls = TlsClient::new(&name, true, vec![b"h3".to_vec()])?;
+    let mut tls_config = tls.dial_client_config(&name, true, false).await?;
+    tls_config.alpn_protocols = vec![b"h3".to_vec()];
+    tls_config.enable_early_data = false;
+    let crypto = quinn::crypto::rustls::QuicClientConfig::try_from(tls_config)
+        .map_err(|e| Error::Message(e.to_string()))?;
+    let client_config = quinn::ClientConfig::new(Arc::new(crypto));
+    let bind = crate::transport::internet::system_dialer::gateway_bind_addr(remote);
+    let mask = salamander_password
+        .filter(|password| !password.is_empty())
+        .map(|password| {
+            Arc::new(FinalMask::new(
+                Vec::new(),
+                vec![
+                    crate::transport::internet::finalmask::UdpMaskLayer::Salamander(
+                        crate::transport::internet::finalmask::salamander::Config {
+                            password: password.to_string(),
+                        },
+                    ),
+                ],
+            ))
+        });
+    let mut endpoint = match mask.as_ref() {
+        Some(mask) => {
+            let conn = mask.dial_udp(remote, system_dial_udp()).await?;
+            let runtime = quinn::default_runtime()
+                .ok_or_else(|| Error::Message("no async runtime found".into()))?;
+            quinn::Endpoint::new_with_abstract_socket(
+                quinn::EndpointConfig::default(),
+                None,
+                quinn_socket(conn, bind),
+                runtime,
+            )
+            .map_err(|e| Error::Message(format!("failed to dial to dest > {e}")))?
+        }
+        None => crate::transport::internet::finalmask::quinn_client_endpoint_parrot(bind, false)
+            .map_err(|e| Error::Message(format!("failed to dial to dest > {e}")))?,
+    };
+    endpoint.set_default_client_config(client_config);
+    let conn = endpoint
+        .connect(remote, &name)
+        .map_err(|e| Error::Message(e.to_string()))?
+        .await
+        .map_err(|e| Error::Message(e.to_string()))?;
+    let chain = conn
+        .peer_identity()
+        .ok_or_else(|| Error::Message("peer sent no certificate".into()))?
+        .downcast::<Vec<rustls::pki_types::CertificateDer<'static>>>()
+        .map_err(|_| Error::Message("peer identity is unsupported".into()))?;
+    let leaf = chain
+        .first()
+        .ok_or_else(|| Error::Message("peer sent no certificate".into()))?;
+    let digest = crate::transport::internet::tls::generate_cert_hash(leaf.as_ref());
+    conn.close(CLOSE_ERR_CODE_OK.into(), b"");
+    endpoint.close(CLOSE_ERR_CODE_OK.into(), b"");
+    Ok(digest)
+}

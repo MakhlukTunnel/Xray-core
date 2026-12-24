@@ -11,13 +11,14 @@
       "settings": {
         "clients": [
           {
-            "username": "alice",
+            "email": "alice@example.com",
             "password": "example-password-change-me"
           }
         ],
         "maxChannels": 256,
         "authenticationTimeout": 60,
-        "idleTimeout": 600
+        "idleTimeout": 600,
+        "sshId": "SSH-2.0-OpenSSH_9.6"
       },
       "streamSettings": {
         "network": "ws",

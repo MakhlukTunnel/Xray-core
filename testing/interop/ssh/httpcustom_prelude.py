@@ -108,7 +108,7 @@ def stop(proc):
 
 
 SSH_SETTINGS = {
-    "clients": [{"username": "alice", "password": "example-password"}],
+    "clients": [{"email": "alice@example.com", "password": "example-password"}],
     "maxChannels": 256,
     "authenticationTimeout": 60,
     "idleTimeout": 600,
@@ -401,7 +401,7 @@ def main():
                 "tag": "proxy", "protocol": "ssh",
                 "settings": {
                     "address": "127.0.0.1", "port": custom_port,
-                    "username": "alice", "password": "example-password",
+                    "username": "alice@example.com", "password": "example-password",
                 },
                 "streamSettings": {
                     "network": "httpcustom", "security": "none",

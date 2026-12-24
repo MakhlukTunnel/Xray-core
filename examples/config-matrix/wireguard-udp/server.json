@@ -1,0 +1,44 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "wg-in",
+      "listen": "0.0.0.0",
+      "port": 51820,
+      "protocol": "wireguard",
+      "settings": {
+        "secretKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "address": [
+          "10.0.0.1/32"
+        ],
+        "peers": [
+          {
+            "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "allowedIPs": [
+              "10.0.0.2/32"
+            ],
+            "email": "user@example.com"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "udp"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "firewall": [
+          {
+            "action": "allow"
+          }
+        ]
+      }
+    }
+  ]
+}

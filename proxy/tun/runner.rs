@@ -47,7 +47,12 @@ impl Drop for ResolverGuard {
     }
 }
 
+/// Go `tun.FlowAdmission` (#7528): decides whether an incoming TUN
+/// flow may be dispatched; false closes it before routing.
+pub type FlowAdmission = std::sync::Arc<dyn Fn(Destination, Destination) -> bool + Send + Sync>;
+
 pub struct TunRunner {
+    flow_admission: std::sync::Mutex<Option<FlowAdmission>>,
     #[cfg(target_os = "linux")]
     resolver: Arc<std::sync::Mutex<ResolverLink>>,
     pub cfg: TunConfig,
@@ -57,11 +62,16 @@ pub struct TunRunner {
 impl TunRunner {
     pub fn new(cfg: TunConfig) -> Self {
         Self {
+            flow_admission: std::sync::Mutex::new(None),
             cfg,
             #[cfg(target_os = "linux")]
             resolver: Default::default(),
             cancellation_token: CancellationToken::new(),
         }
+    }
+    /// Go `Handler.SetFlowAdmission`; `None` clears it.
+    pub fn set_flow_admission(&self, admission: Option<FlowAdmission>) {
+        *self.flow_admission.lock().unwrap() = admission;
     }
     pub fn shutdown(&self) {
         crate::common::errors::log_info("shutting down tun runner");
@@ -259,6 +269,7 @@ impl TunRunner {
         let cancel_run = cancellation_token.clone();
         let dsp = dispatcher.clone();
         let sniffing = cfg.sniffing.clone();
+        let flow_admission = self.flow_admission.lock().unwrap().clone();
         crate::common::errors::log_info(format!("{tun_name} up"));
         let handle = tokio::spawn(async move {
             #[cfg(target_os = "linux")]
@@ -274,6 +285,15 @@ impl TunRunner {
                     res = ip_stack.accept() => match res {
                         Ok(stream) => {
                             if should_drop_tun_addr(stream.local_addr().ip(), stream.peer_addr().ip()) { continue; }
+                            if let Some(admit) = &flow_admission {
+                                let network = match &stream {
+                                    IpStackStream::Udp(_) => Network::Udp,
+                                    _ => Network::Tcp,
+                                };
+                                let source = Destination { network, address: Address::ip(stream.local_addr().ip()), port: stream.local_addr().port() };
+                                let destination = Destination { network, address: Address::ip(stream.peer_addr().ip()), port: stream.peer_addr().port() };
+                                if !admit(source, destination) { continue; }
+                            }
                             let d = dsp.clone();
                             let sniffing = sniffing.clone();
                             let tag = cfg.inbound_tag.clone();
@@ -352,6 +372,32 @@ async fn dispatch_tagged_stream_inner(
     );
     session.inbound_name = Some("tun".into());
     session.source = Some(local);
+    if let Some(admission) = super::socket_helpers::tun_admission() {
+        let protocol = match network {
+            Network::Udp => 17,
+            _ => 6,
+        };
+        let callback = admission.callback.clone();
+        let flow_id = i64::from(crate::common::ctx::current_session_id());
+        let verdict = tokio::time::timeout(
+            std::time::Duration::from_millis(u64::from(admission.timeout_ms.max(1))),
+            tokio::task::spawn_blocking(move || callback(flow_id, protocol, local, peer)),
+        )
+        .await;
+        let admitted = match verdict {
+            Ok(Ok(Ok(admitted))) => admitted,
+            // Callback exception/panic: deny, fail-open does not apply.
+            Ok(_) => false,
+            // No answer in time: the host fail policy decides.
+            Err(_) => admission.fail_open,
+        };
+        if !admitted {
+            crate::common::errors::log_info(format!(
+                "tun flow {local} -> {peer} denied by host admission"
+            ));
+            return Ok(());
+        }
+    }
     session.sniffing_request = sniffing;
     crate::common::errors::log_info(format!(
         "processing from {} to {}",

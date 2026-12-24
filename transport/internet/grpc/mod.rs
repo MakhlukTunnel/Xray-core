@@ -10,7 +10,7 @@ pub mod config_test;
 pub use config::GrpcConfig;
 pub use dial::{GrpcDialer, client_stream};
 pub use grpc::{DEFAULT_SERVICE_NAME, PROTOCOL_NAME};
-pub use hub::{GrpcListener, server_requests};
+pub use hub::{GrpcListener, server_requests, server_requests_resolved};
 
 use crate::common::errors::{Error, Result};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};

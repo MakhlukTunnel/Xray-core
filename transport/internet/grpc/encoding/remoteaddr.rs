@@ -10,7 +10,6 @@
 //! which lowercases the lookup key (incoming keys arrive already
 //! lowercased on the wire).
 
-use crate::common::errors::{log_error, log_warning};
 use crate::common::net::Address;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
@@ -53,54 +52,40 @@ fn any_tcp_addr() -> SocketAddr {
     SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0)
 }
 
-/// Go `remoteAddrFromContext`: the peer address, overridden by a
-/// trusted `X-Forwarded-For` first hop (port 0) when it parses as
-/// an IP. Without a peer the address is `0.0.0.0:0`.
+/// Go `remoteAddrFromContext`, extended with the shared
+/// client-IP resolution: the peer address, overridden (port 0)
+/// by CF-Connecting-IP / X-Real-IP / X-Forwarded-For when a
+/// configured trusted marker is present, or — with no marker
+/// list configured — when the peer is loopback (localhost
+/// listen behind a proxy/CDN tunnel). Without a peer the
+/// address is `0.0.0.0:0`.
 pub fn remote_addr_from_context(ctx: &GrpcPeerContext, trusted: &[String]) -> SocketAddr {
-    let mut remote_addr = ctx.remote_addr.unwrap_or_else(any_tcp_addr);
-    if let Some(forwarded) = parse_trusted_x_forwarded_for(ctx, trusted, remote_addr)
-        && let Some(ip) = forwarded.to_ip()
-    {
-        remote_addr = SocketAddr::new(ip, 0);
-    }
-    remote_addr
+    let remote_addr = ctx.remote_addr.unwrap_or_else(any_tcp_addr);
+    let headers: Vec<(&str, &str)> = ctx
+        .metadata
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    crate::common::protocol::http::resolve_client_addr(&headers, trusted, remote_addr)
 }
 
-/// Go `parseTrustedXForwardedFor`: returns the parsed first hop
-/// only when one of the trusted marker headers is present in the
-/// metadata (the marker may be `X-Forwarded-For` itself). An
-/// untrusted header is logged and ignored.
+/// Go `parseTrustedXForwardedFor` shape: the resolved client
+/// address as an `Address`, or `None` when no forwarded header
+/// is believed (untrusted headers are logged and ignored).
 pub fn parse_trusted_x_forwarded_for(
     ctx: &GrpcPeerContext,
     trusted: &[String],
     remote_addr: SocketAddr,
 ) -> Option<Address> {
-    let values = ctx.metadata_values("X-Forwarded-For");
-    let first = values.first()?;
-    if first.is_empty() {
-        return None;
-    }
-    let mut value = *first;
-    for marker in trusted {
-        if !ctx.metadata_values(marker).is_empty() {
-            if let Some(idx) = value.find(',') {
-                value = &value[..idx];
-            }
-            return Some(parse_address_go(value));
-        }
-    }
-    if trusted.is_empty() {
-        log_warning(format!(
-            "received \"X-Forwarded-For\" from {remote_addr} but \
-             \"sockopt.trustedXForwardedFor\" is not configured; ignoring it \
-             and using the real remote address"
-        ));
+    let resolved = remote_addr_from_context(
+        &GrpcPeerContext::new(Some(remote_addr), ctx.local_addr, ctx.metadata.clone()),
+        trusted,
+    );
+    if resolved == remote_addr {
+        None
     } else {
-        log_error(format!(
-            "ignored potentially forged \"X-Forwarded-For\" from {remote_addr}: {value}"
-        ));
+        Some(Address::from(resolved.ip()))
     }
-    None
 }
 
 /// Go `localAddrFromContext`: the peer local address, or

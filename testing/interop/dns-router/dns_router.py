@@ -119,7 +119,7 @@ def main():
              "timeoutMs": 5000, "maxInflight": 8192, "statsSeconds": 0}},
         {"tag": "ssh-slowdns", "listen": "127.0.0.1", "port": ssh_backend,
          "protocol": "ssh",
-         "settings": {"clients": [{"username": "alice", "password": "probe-pass"}]},
+         "settings": {"clients": [{"email": "alice@example.com", "password": "probe-pass"}]},
          "streamSettings": slow("ssh.probe.example")},
         {"tag": "socks-slowdns", "listen": "127.0.0.1", "port": socks_backend,
          "protocol": "socks", "settings": {"auth": "noauth", "udp": True},
@@ -191,7 +191,7 @@ def main():
     ssh_port = client("ssh-client.json", {
         "tag": "proxy", "protocol": "ssh",
         "settings": {"address": "127.0.0.1", "port": 2222,
-                     "username": "alice", "password": "probe-pass",
+                     "username": "alice@example.com", "password": "probe-pass",
                      "connectTimeout": 15, "udpEnabled": True},
         "streamSettings": slow_client("ssh.probe.example")})
     got = socks_echo(ssh_port, echo_port, payload)

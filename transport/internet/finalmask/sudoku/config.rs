@@ -2,19 +2,25 @@ use crate::common::errors::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ::prost::Message)]
 pub struct SudokuConfig {
     #[serde(default)]
+    #[prost(string, tag = "1")]
     pub password: String,
     #[serde(default)]
+    #[prost(string, tag = "2")]
     pub ascii: String,
-    #[serde(default)]
+    #[serde(default, alias = "customTable")]
+    #[prost(string, tag = "3")]
     pub custom_table: String,
-    #[serde(default)]
+    #[serde(default, alias = "paddingMin")]
+    #[prost(uint32, tag = "4")]
     pub padding_min: u32,
-    #[serde(default)]
+    #[serde(default, alias = "paddingMax")]
+    #[prost(uint32, tag = "5")]
     pub padding_max: u32,
-    #[serde(default)]
+    #[serde(default, alias = "customTables")]
+    #[prost(string, repeated, tag = "7")]
     pub custom_tables: Vec<String>,
 }
 

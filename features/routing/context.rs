@@ -8,6 +8,10 @@ pub trait RoutingContext: Send + Sync {
     fn get_source_port(&self) -> u16;
     fn get_target_ips(&self) -> Vec<IpAddr>;
     fn get_target_port(&self) -> u16;
+    /// Original (pre-resolution) IP target for process lookup (Go #7623).
+    fn get_original_target(&self) -> Option<(IpAddr, u16)> {
+        None
+    }
     fn get_local_ips(&self) -> Vec<IpAddr> {
         Vec::new()
     }

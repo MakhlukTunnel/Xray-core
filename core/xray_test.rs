@@ -245,12 +245,12 @@ mod tests {
     #[test]
     fn test_version_info() {
         assert_eq!(VERSION_X, 26);
-        assert_eq!(VERSION_Y, 11);
-        assert_eq!(VERSION_Z, 9);
-        assert_eq!(version(), "26.11.9");
+        assert_eq!(VERSION_Y, 12);
+        assert_eq!(VERSION_Z, 22);
+        assert_eq!(version(), "26.12.22");
         let stmt = version_statement();
         assert_eq!(stmt.len(), 2);
-        assert!(stmt[0].starts_with("Xray 26.11.9"));
+        assert!(stmt[0].starts_with("Xray 26.12.22"));
         assert_eq!(stmt[1], "A unified platform for anti-censorship.");
     }
 
@@ -668,6 +668,7 @@ mod tests {
         instance.close().unwrap();
     }
 
+    #[cfg(not(feature = "client-only"))]
     #[test]
     fn test_burst_observatory_config_errors() {
         // Missing pingConfig is a startup error, as Go.

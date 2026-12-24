@@ -245,3 +245,327 @@ async fn user_rpc_rejects_non_user_handlers_and_static_json_exposes_registry() {
         .unwrap();
     assert_eq!(handler.user_manager().unwrap().get_users_count(), 0);
 }
+
+#[tokio::test]
+async fn ssh_user_rpc_add_list_remove_through_handler_service() {
+    // SSH joins the HandlerService user manager like trojan/vless:
+    // AlterInbound add/remove + GetInboundUsers[/Count] against the
+    // live inbound registry (email = SSH login username).
+    let instance = Instance::new(
+        serde_json::from_value(serde_json::json!({"inbounds":[
+            {"tag":"ssh","protocol":"ssh","port":12347,"settings":{"clients":[
+                {"email":"alice@example.com","password":"secret"}
+            ]}}
+        ]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let service = HandlerService::new(Some(instance.inbound_manager.clone()), None)
+        .with_dispatcher(instance.dispatcher.clone());
+    let ssh_user = |email: &str, password: &str, level: u32| {
+        crate::proxy::ssh::config_pb::Account {
+            password: password.into(),
+        }
+        .to_user(email.into(), level)
+    };
+    let alter_ssh = |operation: TypedMessage| AlterInboundRequest {
+        tag: "ssh".into(),
+        operation: Some(operation),
+    };
+    let add = |user: User| {
+        typed(
+            "xray.app.proxyman.command.AddUserOperation",
+            &AddUserOperation { user: Some(user) },
+        )
+    };
+    let req = |email: &str| GetInboundUserRequest {
+        tag: "ssh".into(),
+        email: email.into(),
+    };
+    assert_eq!(
+        service
+            .get_inbound_users_count_rpc(req(""))
+            .await
+            .unwrap()
+            .count,
+        1
+    );
+    service
+        .alter_inbound_rpc(alter_ssh(add(ssh_user("bob@example.com", "hunter2", 3))))
+        .await
+        .unwrap();
+    // Duplicate and invalid users are rejected, registry unchanged.
+    assert!(
+        service
+            .alter_inbound_rpc(alter_ssh(add(ssh_user("bob@example.com", "x", 0))))
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .alter_inbound_rpc(alter_ssh(add(ssh_user("not-an-email", "x", 0))))
+            .await
+            .is_err()
+    );
+    let users = service.get_inbound_users_rpc(req("")).await.unwrap().users;
+    assert_eq!(
+        users.iter().map(|u| u.email.as_str()).collect::<Vec<_>>(),
+        ["alice@example.com", "bob@example.com"]
+    );
+    assert_eq!(users[1].level, 3);
+    assert_eq!(
+        users[1].account.as_ref().unwrap().type_name(),
+        "xray.proxy.ssh.Account"
+    );
+    let one = service
+        .get_inbound_users_rpc(req("bob@example.com"))
+        .await
+        .unwrap()
+        .users;
+    assert_eq!(one.len(), 1);
+    assert_eq!(one[0].email, "bob@example.com");
+    service
+        .alter_inbound_rpc(alter_ssh(typed(
+            "xray.app.proxyman.command.RemoveUserOperation",
+            &RemoveUserOperation {
+                email: "alice@example.com".into(),
+            },
+        )))
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .get_inbound_users_count_rpc(req(""))
+            .await
+            .unwrap()
+            .count,
+        1
+    );
+    assert!(
+        service
+            .alter_inbound_rpc(alter_ssh(typed(
+                "xray.app.proxyman.command.RemoveUserOperation",
+                &RemoveUserOperation {
+                    email: "alice@example.com".into(),
+                },
+            )))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_children() {
+    // Every protocol dispatches through the same registry
+    // under (inbound tag, user email): removing the user via
+    // AlterInbound must force-close the live relay, and a
+    // carrier that outlives the removal (mux/SSH/QUIC) must
+    // not dispatch new children for that user until re-added.
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let echo = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let echo_port = echo.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = echo.accept().await {
+                tokio::spawn(async move {
+                    let (mut read, mut write) = socket.split();
+                    let _ = tokio::io::copy(&mut read, &mut write).await;
+                });
+            }
+        });
+        let instance = Instance::new(
+            serde_json::from_value(serde_json::json!({
+                "inbounds":[{"tag":"ssh","protocol":"ssh","port":12348,"settings":{"clients":[
+                    {"email":"alice@example.com","password":"secret"}
+                ]}}],
+                "outbounds":[{"protocol":"freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8"]}]},"tag":"direct"}]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let service = HandlerService::new(Some(instance.inbound_manager.clone()), None)
+            .with_dispatcher(instance.dispatcher.clone());
+        let alter_ssh = |operation: TypedMessage| AlterInboundRequest {
+            tag: "ssh".into(),
+            operation: Some(operation),
+        };
+        let dispatch_alice = |instance: &Instance| {
+            let (client, server) = tokio::io::duplex(1024);
+            let mut session = crate::common::protocol::SessionContext::new(
+                "ssh",
+                crate::common::net::Destination::tcp(
+                    "127.0.0.1".parse().unwrap(),
+                    echo_port,
+                ),
+            );
+            session.user = Some(crate::common::protocol::User::with_email(
+                crate::common::uuid::Uuid::nil(),
+                "alice@example.com",
+                0,
+            ));
+            let dispatcher = instance.dispatcher.clone();
+            let task = tokio::spawn(async move {
+                dispatcher.dispatch(Box::pin(server), session).await
+            });
+            (client, task)
+        };
+
+        let (mut client, task) = dispatch_alice(&instance);
+        client.write_all(b"hello").await.unwrap();
+        let mut buf = [0u8; 5];
+        client.read_exact(&mut buf).await.unwrap();
+        assert_eq!(&buf, b"hello");
+
+        service
+            .alter_inbound_rpc(alter_ssh(typed(
+                "xray.app.proxyman.command.RemoveUserOperation",
+                &RemoveUserOperation {
+                    email: "alice@example.com".into(),
+                },
+            )))
+            .await
+            .unwrap();
+        // Live relay is force-closed.
+        let mut byte = [0u8; 1];
+        assert_eq!(client.read(&mut byte).await.unwrap(), 0);
+        let _ = task.await.unwrap();
+
+        // New child dispatch for the removed user is refused.
+        let (mut client, task) = dispatch_alice(&instance);
+        assert_eq!(client.read(&mut byte).await.unwrap(), 0);
+        let _ = task.await.unwrap();
+
+        // Re-adding lifts the block.
+        service
+            .alter_inbound_rpc(alter_ssh(typed(
+                "xray.app.proxyman.command.AddUserOperation",
+                &AddUserOperation {
+                    user: Some(
+                        crate::proxy::ssh::config_pb::Account {
+                            password: "secret".into(),
+                        }
+                        .to_user("alice@example.com".into(), 0),
+                    ),
+                },
+            )))
+            .await
+            .unwrap();
+        let (mut client, task) = dispatch_alice(&instance);
+        client.write_all(b"again").await.unwrap();
+        client.read_exact(&mut buf).await.unwrap();
+        assert_eq!(&buf, b"again");
+        drop(client);
+        let _ = task.await.unwrap();
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn vmess_user_rpc_add_list_remove_through_handler_service() {
+    // VMess joins the HandlerService user manager like
+    // trojan/vless/ssh; JSON client email/level are kept so
+    // removal by email (and live-connection force-close)
+    // works for statically configured users too.
+    let instance = Instance::new(
+        serde_json::from_value(serde_json::json!({"inbounds":[
+            {"tag":"vmess","protocol":"vmess","port":12349,"settings":{"clients":[
+                {"id":"a0000000-0000-0000-0000-000000000001","email":"alice@example.com","level":2}
+            ]}}
+        ]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let service = HandlerService::new(Some(instance.inbound_manager.clone()), None)
+        .with_dispatcher(instance.dispatcher.clone());
+    let alter_vmess = |operation: TypedMessage| AlterInboundRequest {
+        tag: "vmess".into(),
+        operation: Some(operation),
+    };
+    let vmess_user = |email: &str, id: &str, level: u32| User {
+        email: email.into(),
+        level,
+        account: Some(typed(
+            "xray.proxy.vmess.Account",
+            &crate::proxy::vmess::account_pb::Account {
+                id: id.into(),
+                ..Default::default()
+            },
+        )),
+    };
+    let req = |email: &str| GetInboundUserRequest {
+        tag: "vmess".into(),
+        email: email.into(),
+    };
+    let users = service.get_inbound_users_rpc(req("")).await.unwrap().users;
+    assert_eq!(users.len(), 1);
+    assert_eq!(users[0].email, "alice@example.com");
+    assert_eq!(users[0].level, 2);
+    assert_eq!(
+        users[0].account.as_ref().unwrap().type_name(),
+        "xray.proxy.vmess.Account"
+    );
+    service
+        .alter_inbound_rpc(alter_vmess(typed(
+            "xray.app.proxyman.command.AddUserOperation",
+            &AddUserOperation {
+                user: Some(vmess_user(
+                    "bob@example.com",
+                    "a0000000-0000-0000-0000-000000000002",
+                    3,
+                )),
+            },
+        )))
+        .await
+        .unwrap();
+    assert!(
+        service
+            .alter_inbound_rpc(alter_vmess(typed(
+                "xray.app.proxyman.command.AddUserOperation",
+                &AddUserOperation {
+                    user: Some(vmess_user(
+                        "bob@example.com",
+                        "a0000000-0000-0000-0000-000000000003",
+                        0,
+                    )),
+                },
+            )))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        service
+            .get_inbound_users_count_rpc(req(""))
+            .await
+            .unwrap()
+            .count,
+        2
+    );
+    service
+        .alter_inbound_rpc(alter_vmess(typed(
+            "xray.app.proxyman.command.RemoveUserOperation",
+            &RemoveUserOperation {
+                email: "alice@example.com".into(),
+            },
+        )))
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .get_inbound_users_count_rpc(req(""))
+            .await
+            .unwrap()
+            .count,
+        1
+    );
+    assert!(
+        service
+            .alter_inbound_rpc(alter_vmess(typed(
+                "xray.app.proxyman.command.RemoveUserOperation",
+                &RemoveUserOperation {
+                    email: "alice@example.com".into(),
+                },
+            )))
+            .await
+            .is_err()
+    );
+}

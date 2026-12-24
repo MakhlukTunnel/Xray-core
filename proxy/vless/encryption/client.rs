@@ -9,7 +9,7 @@ use crate::common::net::BoxStream;
 use ml_kem::{Decapsulate, Encapsulate, EncapsulationKey768, Kem, KeyExport, MlKem768};
 use rand::Rng;
 use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, SystemTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use x25519_dalek::{PublicKey, StaticSecret};
 
@@ -35,7 +35,7 @@ pub struct ClientInstance {
 
 #[derive(Default)]
 struct ClientState {
-    expire: Option<Instant>,
+    expire: Option<SystemTime>, // wall clock: monotonic stops while device sleeps (Go #7692)
     pfs_key: Vec<u8>,
     ticket: Vec<u8>,
 }
@@ -91,7 +91,7 @@ impl ClientInstance {
     pub fn expire_if_current(&self, united_key: &[u8]) {
         let mut state = self.state.write().unwrap();
         if united_key.starts_with(&state.pfs_key) {
-            state.expire = Some(Instant::now());
+            state.expire = Some(SystemTime::now());
         }
     }
 
@@ -167,7 +167,10 @@ impl ClientInstance {
 
         if self.seconds > 0 {
             let state = self.state.read().unwrap();
-            if state.expire.is_some_and(|expire| Instant::now() < expire) {
+            if state
+                .expire
+                .is_some_and(|expire| SystemTime::now() < expire)
+            {
                 c.client = Some(self.clone());
                 c.united_key = [state.pfs_key.clone(), nfs_key.clone()].concat();
                 let sealed = nfs_aead.seal(None, &encode_length(32), &[]);
@@ -268,7 +271,7 @@ impl ClientInstance {
 
         if self.seconds > 0 && seconds > 0 {
             let mut state = self.state.write().unwrap();
-            state.expire = Some(Instant::now() + Duration::from_secs(seconds as u64));
+            state.expire = Some(SystemTime::now() + Duration::from_secs(seconds as u64));
             state.pfs_key = pfs_key;
             state.ticket = ticket[..16].to_vec();
         }

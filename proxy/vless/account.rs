@@ -81,4 +81,8 @@ pub struct MultiplexProto {
     pub xudp_concurrency: i32,
     #[prost(string, tag = "3")]
     pub xudp_proxy_udp443: String,
+    #[prost(int32, tag = "4")]
+    pub max_reuse_times: i32,
+    #[prost(int32, tag = "5")]
+    pub xudp_max_reuse_times: i32,
 }
