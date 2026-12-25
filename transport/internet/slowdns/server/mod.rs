@@ -53,6 +53,22 @@ impl Settings {
     }
 }
 
+/// Effective resolver IP for the online map: a dns-router on the
+/// same host stamps the original resolver IP into a private EDNS
+/// option before forwarding, because the backend UDP source is
+/// then the router itself. Trusted only from a loopback peer
+/// (same model as X-Forwarded-For); a direct public query
+/// carrying the option cannot spoof another resolver.
+fn effective_resolver_ip(
+    peer: std::net::IpAddr,
+    forwarded: Option<std::net::IpAddr>,
+) -> std::net::IpAddr {
+    match forwarded {
+        Some(ip) if peer.is_loopback() && !ip.is_unspecified() && !ip.is_multicast() => ip,
+        _ => peer,
+    }
+}
+
 /// Resolver source is available for diagnostics, never the original client IP.
 pub struct AcceptedStream {
     stream: smux::Stream,
@@ -247,11 +263,12 @@ async fn run(
             received=socket.recv_from(&mut buf)=>{
                 let (len,addr)=match received {Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::ConnectionReset=>continue,Err(e)=>break Err(e)};
                 let Ok(query)=dns::parse_query(&buf[..len]) else {continue};
+                let resolver_ip=effective_resolver_ip(addr.ip(),query.forwarded_resolver_ip);
                 let (response,decoded)=dns::policy::response_for_with_scratch(query,&domain,settings.udp_limit,&mut scratch);
                 let mut record=DnsRecord{response,addr,client_id:None};
                 if let Some(decoded)=decoded {
                     let id=ClientId(decoded.client_id);
-                    if !clients.observe(id,addr.ip(),record.response.query.qtype(),settings.max_sessions.saturating_mul(2)).await {continue}
+                    if !clients.observe(id,resolver_ip,record.response.query.qtype(),settings.max_sessions.saturating_mul(2)).await {continue}
                     record.client_id=Some(id);
                     for packet in decoded.packets { if input.try_send(InboundPacket{client_id:id,packet}).is_err(){break} }
                 }
@@ -310,6 +327,34 @@ mod tests {
             outbound_queue_bytes: 4 * 1024 * 1024,
             kcp_window: 1024,
         }
+    }
+    #[test]
+    fn forwarded_resolver_trusted_only_from_loopback() {
+        let forwarded: std::net::IpAddr = "203.0.113.7".parse().unwrap();
+        // dns-router on the same host: stamp wins over 127.0.0.1.
+        assert_eq!(
+            effective_resolver_ip("127.0.0.1".parse().unwrap(), Some(forwarded)),
+            forwarded
+        );
+        assert_eq!(
+            effective_resolver_ip("::1".parse().unwrap(), Some(forwarded)),
+            forwarded
+        );
+        // Direct public query: stamp ignored, peer is the resolver.
+        let peer: std::net::IpAddr = "198.51.100.9".parse().unwrap();
+        assert_eq!(effective_resolver_ip(peer, Some(forwarded)), peer);
+        // No stamp / bogus stamp: peer unchanged.
+        assert_eq!(
+            effective_resolver_ip("127.0.0.1".parse().unwrap(), None),
+            "127.0.0.1".parse::<std::net::IpAddr>().unwrap()
+        );
+        assert_eq!(
+            effective_resolver_ip(
+                "127.0.0.1".parse().unwrap(),
+                Some("0.0.0.0".parse().unwrap())
+            ),
+            "127.0.0.1".parse::<std::net::IpAddr>().unwrap()
+        );
     }
     fn client_settings(address: SocketAddr, key: [u8; 32]) -> super::super::config::Settings {
         let public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(key));

@@ -4,8 +4,13 @@
 //! user's dns-router reference (/root/proyek/dns-router) and the
 //! dnsdist setup script as specification: longest label-boundary
 //! suffix wins, case-insensitive, unknown domain gets REFUSED, the
-//! payload is forwarded untouched (no Noise/KCP decryption), only
-//! the DNS ID is rewritten and restored on the reply. Bounded
+//! payload is forwarded untouched (no Noise/KCP decryption); the
+//! DNS ID is rewritten and restored on the reply, and the original
+//! resolver IP is stamped into a private EDNS option
+//! (`EDNS_OPTION_FORWARDED_RESOLVER`) so the SlowDNS backend's
+//! online map shows the resolver instead of this router's
+//! loopback source. The backend trusts that stamp only from a
+//! loopback peer. Bounded
 //! inflight table per upstream socket with ID quarantine until the
 //! original deadline; replies with a mismatched ID, question
 //! fingerprint, or direction flag are dropped. UDP only: no TCP DNS
@@ -223,6 +228,136 @@ pub fn suffix(name: &[u8], domain: &[u8]) -> bool {
         offset += len + 1;
     }
     false
+}
+
+/// End offset of a DNS name at `pos` (compression pointer ends the
+/// name in place), or None when malformed.
+fn name_end(packet: &[u8], mut pos: usize) -> Option<usize> {
+    loop {
+        let len = *packet.get(pos)? as usize;
+        if len & 0xc0 == 0xc0 {
+            packet.get(pos + 1)?;
+            return Some(pos + 2);
+        }
+        if len > 63 {
+            return None;
+        }
+        pos += 1 + len;
+        if len == 0 {
+            return Some(pos);
+        }
+        if pos > packet.len() {
+            return None;
+        }
+    }
+}
+
+/// Stamp the original resolver IP into the query as a private EDNS
+/// option for the SlowDNS backend (see
+/// `EDNS_OPTION_FORWARDED_RESOLVER`). An existing stamp from the
+/// client is replaced, never trusted. Queries whose additional
+/// section cannot be walked safely, or that would grow past
+/// `max_packet`, are forwarded unchanged: the backend then falls
+/// back to the router's own source address, as before.
+fn stamp_resolver_ip(
+    packet: &mut Vec<u8>,
+    question_end: usize,
+    ip: std::net::IpAddr,
+    max_packet: usize,
+) {
+    use crate::transport::internet::slowdns::dns::EDNS_OPTION_FORWARDED_RESOLVER;
+    let ip = match ip {
+        std::net::IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => std::net::IpAddr::V4(v4),
+            None => ip,
+        },
+        v4 => v4,
+    };
+    if ip.is_unspecified() || ip.is_multicast() || packet.len() < 12 {
+        return;
+    }
+    let addr: Vec<u8> = match ip {
+        std::net::IpAddr::V4(v4) => v4.octets().to_vec(),
+        std::net::IpAddr::V6(v6) => v6.octets().to_vec(),
+    };
+    let mut option = Vec::with_capacity(4 + addr.len());
+    option.extend_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
+    option.extend_from_slice(&(addr.len() as u16).to_be_bytes());
+    option.extend_from_slice(&addr);
+
+    let count = |offset: usize| u16::from_be_bytes([packet[offset], packet[offset + 1]]) as usize;
+    let (an, ns, ar) = (count(6), count(8), count(10));
+    // Walk answer/authority/additional records to find the OPT.
+    let mut pos = question_end;
+    let mut opt_rdata: Option<(usize, usize)> = None; // (rdlen offset, rdata end)
+    for section in 0..(an + ns + ar) {
+        let Some(name_stop) = name_end(packet, pos) else {
+            return;
+        };
+        if name_stop + 10 > packet.len() {
+            return;
+        }
+        let typ = u16::from_be_bytes([packet[name_stop], packet[name_stop + 1]]);
+        let rdlen = u16::from_be_bytes([packet[name_stop + 8], packet[name_stop + 9]]) as usize;
+        let rdata = name_stop + 10;
+        if rdata + rdlen > packet.len() {
+            return;
+        }
+        if typ == 41 && section >= an + ns && opt_rdata.is_none() {
+            opt_rdata = Some((name_stop + 8, rdata + rdlen));
+        }
+        pos = rdata + rdlen;
+    }
+    if pos != packet.len() {
+        return; // trailing bytes: forward untouched, backend judges
+    }
+    match opt_rdata {
+        Some((rdlen_pos, rdata_end)) => {
+            // Rebuild OPT RDATA without any client-supplied stamp.
+            let rdata_start = rdlen_pos + 2;
+            let mut kept = Vec::new();
+            let mut opt_pos = rdata_start;
+            while opt_pos + 4 <= rdata_end {
+                let code = u16::from_be_bytes([packet[opt_pos], packet[opt_pos + 1]]);
+                let len = u16::from_be_bytes([packet[opt_pos + 2], packet[opt_pos + 3]]) as usize;
+                if opt_pos + 4 + len > rdata_end {
+                    return; // malformed options: forward untouched
+                }
+                if code != EDNS_OPTION_FORWARDED_RESOLVER {
+                    kept.extend_from_slice(&packet[opt_pos..opt_pos + 4 + len]);
+                }
+                opt_pos += 4 + len;
+            }
+            if opt_pos != rdata_end {
+                return;
+            }
+            kept.extend_from_slice(&option);
+            if kept.len() > u16::MAX as usize
+                || packet.len() - (rdata_end - rdata_start) + kept.len() > max_packet
+            {
+                return;
+            }
+            let rdlen = (kept.len() as u16).to_be_bytes();
+            packet.splice(rdata_start..rdata_end, kept);
+            packet[rdlen_pos..rdlen_pos + 2].copy_from_slice(&rdlen);
+        }
+        None => {
+            // No EDNS yet: append an OPT advertising the classic
+            // 512-byte limit, so the backend's adaptive-EDNS cap
+            // for this query is unchanged.
+            if ar >= u16::MAX as usize || packet.len() + 11 + option.len() > max_packet {
+                return;
+            }
+            packet.push(0); // root owner
+            packet.extend_from_slice(&41u16.to_be_bytes());
+            packet.extend_from_slice(&512u16.to_be_bytes());
+            packet.extend_from_slice(&0u32.to_be_bytes());
+            packet.extend_from_slice(&(option.len() as u16).to_be_bytes());
+            packet.extend_from_slice(&option);
+            let ar = (ar as u16 + 1).to_be_bytes();
+            packet[10..12].copy_from_slice(&ar);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -606,6 +741,9 @@ impl InboundHandler for Server {
             return Ok(());
         };
         packet[..2].copy_from_slice(&id.to_be_bytes());
+        // Forward the original resolver IP to the backend; its UDP
+        // source here would only show this router (127.0.0.1).
+        stamp_resolver_ip(&mut packet, end, remote_addr.ip(), self.settings.max_packet);
         match upstream.socket.send(&packet).await {
             Ok(_) => Stats::inc(&self.stats.forwarded),
             Err(_) => {
@@ -663,6 +801,82 @@ mod tests {
         let mut p = p;
         p[5] = 2;
         assert!(question(&p, &mut scratch).is_none());
+    }
+
+    #[test]
+    fn stamp_resolver_ip_adds_replaces_and_preserves() {
+        use crate::transport::internet::slowdns::dns::parse_query;
+        let name = domain_wire("t.example").unwrap();
+        let resolver: std::net::IpAddr = "203.0.113.7".parse().unwrap();
+
+        // No EDNS: OPT appended with 512 payload, stamp readable
+        // by the SlowDNS parser, question untouched.
+        let mut p = query(&name, 0x1234);
+        let end = p.len();
+        stamp_resolver_ip(&mut p, end, resolver, 4096);
+        let parsed = parse_query(&p).unwrap();
+        assert_eq!(parsed.forwarded_resolver_ip, Some(resolver));
+        assert_eq!(parsed.edns_payload, 512);
+        // Question bytes untouched (only arcount grew in header).
+        assert_eq!(&p[12..end], &query(&name, 0x1234)[12..]);
+
+        // Existing OPT 1232 with another option: payload and the
+        // other option survive, stamp appended.
+        let mut p = query(&name, 1);
+        let end = p.len();
+        p[10..12].copy_from_slice(&1u16.to_be_bytes());
+        p.extend_from_slice(&[0, 0, 41]);
+        p.extend_from_slice(&1232u16.to_be_bytes());
+        p.extend_from_slice(&0u32.to_be_bytes());
+        p.extend_from_slice(&8u16.to_be_bytes()); // rdlen
+        p.extend_from_slice(&10u16.to_be_bytes()); // cookie option
+        p.extend_from_slice(&4u16.to_be_bytes());
+        p.extend_from_slice(&[1, 2, 3, 4]);
+        stamp_resolver_ip(&mut p, end, resolver, 4096);
+        let parsed = parse_query(&p).unwrap();
+        assert_eq!(parsed.forwarded_resolver_ip, Some(resolver));
+        assert_eq!(parsed.edns_payload, 1232);
+        assert!(p.windows(8).any(|w| w == [0, 10, 0, 4, 1, 2, 3, 4]));
+
+        // Client-supplied stamp is replaced, not trusted.
+        let spoof: std::net::IpAddr = "198.51.100.99".parse().unwrap();
+        let mut p = query(&name, 1);
+        let end = p.len();
+        stamp_resolver_ip(&mut p, end, spoof, 4096);
+        stamp_resolver_ip(&mut p, end, resolver, 4096);
+        let parsed = parse_query(&p).unwrap();
+        assert_eq!(parsed.forwarded_resolver_ip, Some(resolver));
+        assert_eq!(parsed.opt_count, 1);
+
+        // IPv6 resolver, and IPv4-mapped normalization.
+        let mut p = query(&name, 1);
+        let end = p.len();
+        stamp_resolver_ip(&mut p, end, "2001:db8::7".parse().unwrap(), 4096);
+        assert_eq!(
+            parse_query(&p).unwrap().forwarded_resolver_ip,
+            Some("2001:db8::7".parse().unwrap())
+        );
+        let mut p = query(&name, 1);
+        let end = p.len();
+        stamp_resolver_ip(&mut p, end, "::ffff:203.0.113.7".parse().unwrap(), 4096);
+        assert_eq!(
+            parse_query(&p).unwrap().forwarded_resolver_ip,
+            Some(resolver)
+        );
+
+        // Malformed additional section / size cap: unchanged.
+        let mut p = query(&name, 1);
+        let end = p.len();
+        p[10..12].copy_from_slice(&1u16.to_be_bytes());
+        p.extend_from_slice(&[0, 0, 41, 0]); // truncated OPT
+        let before = p.clone();
+        stamp_resolver_ip(&mut p, end, resolver, 4096);
+        assert_eq!(p, before);
+        let mut p = query(&name, 1);
+        let end = p.len();
+        let before = p.clone();
+        stamp_resolver_ip(&mut p, end, resolver, end + 4);
+        assert_eq!(p, before);
     }
 
     #[test]

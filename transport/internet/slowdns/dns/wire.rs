@@ -6,6 +6,15 @@ pub const RCODE_NXDOMAIN: u8 = 3;
 pub const RCODE_NOTIMP: u8 = 4;
 pub const RCODE_BADVERS: u8 = 16;
 
+/// Private-use EDNS option (RFC 6891 range 65001..=65534) carrying
+/// the original resolver IP (4 or 16 raw bytes) stamped by a local
+/// dns-router before forwarding to a SlowDNS backend, whose UDP
+/// source would otherwise be the router itself (127.0.0.1). The
+/// SlowDNS server only trusts it from a loopback peer, mirroring
+/// the X-Forwarded-For trust model; direct public queries carrying
+/// it are ignored, so it cannot spoof the online map.
+pub const EDNS_OPTION_FORWARDED_RESOLVER: u16 = 65001;
+
 #[derive(Debug, Clone, Default)]
 pub struct DnsQuestion {
     pub labels: Vec<Vec<u8>>,
@@ -21,6 +30,9 @@ pub struct DnsQuery {
     pub edns_payload: usize,
     pub edns_version: u8,
     pub opt_count: usize,
+    /// Resolver IP forwarded by a local dns-router via
+    /// [`EDNS_OPTION_FORWARDED_RESOLVER`], when present and exact.
+    pub forwarded_resolver_ip: Option<std::net::IpAddr>,
     pub questions: Vec<DnsQuestion>,
 }
 
@@ -136,7 +148,13 @@ fn decode_name(buf: &[u8], start: usize) -> io::Result<(Vec<Vec<u8>>, usize)> {
     Ok((labels, next.unwrap_or(pos)))
 }
 
-fn skip_rr(buf: &[u8], mut pos: usize) -> io::Result<(usize, Option<(usize, u8)>)> {
+struct OptInfo {
+    payload: usize,
+    version: u8,
+    forwarded_resolver_ip: Option<std::net::IpAddr>,
+}
+
+fn skip_rr(buf: &[u8], mut pos: usize) -> io::Result<(usize, Option<OptInfo>)> {
     let (_, next) = decode_name(buf, pos)?;
     pos = next;
     if pos + 10 > buf.len() {
@@ -153,12 +171,42 @@ fn skip_rr(buf: &[u8], mut pos: usize) -> io::Result<(usize, Option<(usize, u8)>
     if data_pos + rdlen > buf.len() {
         return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "DNS RR data"));
     }
-    let opt_payload = if typ == 41 {
-        Some((class, ((ttl >> 16) & 0xff) as u8))
+    let opt = if typ == 41 {
+        // Scan EDNS options tolerantly: a malformed option tail is
+        // ignored rather than rejecting the whole query (the Go
+        // reference does not validate option bodies either).
+        let mut forwarded_resolver_ip = None;
+        let mut opt_pos = data_pos;
+        let end = data_pos + rdlen;
+        while opt_pos + 4 <= end {
+            let code = read_u16(buf, opt_pos)?;
+            let len = read_u16(buf, opt_pos + 2)? as usize;
+            let value = opt_pos + 4;
+            if value + len > end {
+                break;
+            }
+            if code == EDNS_OPTION_FORWARDED_RESOLVER {
+                forwarded_resolver_ip = match &buf[value..value + len] {
+                    bytes @ [_, _, _, _] => {
+                        Some(std::net::IpAddr::from(<[u8; 4]>::try_from(bytes).unwrap()))
+                    }
+                    bytes @ [_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _] => {
+                        Some(std::net::IpAddr::from(<[u8; 16]>::try_from(bytes).unwrap()))
+                    }
+                    _ => None,
+                };
+            }
+            opt_pos = value + len;
+        }
+        Some(OptInfo {
+            payload: class,
+            version: ((ttl >> 16) & 0xff) as u8,
+            forwarded_resolver_ip,
+        })
     } else {
         None
     };
-    Ok((data_pos + rdlen, opt_payload))
+    Ok((data_pos + rdlen, opt))
 }
 
 pub fn parse_query(buf: &[u8]) -> io::Result<DnsQuery> {
@@ -196,15 +244,17 @@ pub fn parse_query(buf: &[u8]) -> io::Result<DnsQuery> {
     let mut opt_count = 0usize;
     let mut edns_payload = 0usize;
     let mut edns_version = 0u8;
+    let mut forwarded_resolver_ip = None;
     for section in 0..(an + ns + ar) {
         let (next, opt) = skip_rr(buf, pos)?;
-        if let Some((size, version)) = opt
+        if let Some(opt) = opt
             && section >= an + ns
         {
             has_opt = true;
             if opt_count == 0 {
-                edns_payload = size;
-                edns_version = version;
+                edns_payload = opt.payload;
+                edns_version = opt.version;
+                forwarded_resolver_ip = opt.forwarded_resolver_ip;
             }
             opt_count += 1;
         }
@@ -223,6 +273,7 @@ pub fn parse_query(buf: &[u8]) -> io::Result<DnsQuery> {
         edns_payload,
         edns_version,
         opt_count,
+        forwarded_resolver_ip,
         questions,
     })
 }
@@ -390,6 +441,54 @@ mod tests {
         assert!(parsed.has_opt);
         assert_eq!(parsed.edns_payload, 1232);
         assert_eq!(parsed.edns_version, 0);
+    }
+
+    #[test]
+    fn parses_forwarded_resolver_option() {
+        // dns-router stamp: private EDNS option with the raw
+        // resolver IP, alongside the usual payload size.
+        let mut packet = query_with_opt(16, &[b"ABC", b"t"]);
+        let rdlen_pos = packet.len() - 2;
+        packet[rdlen_pos..].copy_from_slice(&8u16.to_be_bytes());
+        packet.extend_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
+        packet.extend_from_slice(&4u16.to_be_bytes());
+        packet.extend_from_slice(&[203, 0, 113, 7]);
+        let parsed = parse_query(&packet).unwrap();
+        assert_eq!(
+            parsed.forwarded_resolver_ip,
+            Some("203.0.113.7".parse().unwrap())
+        );
+        assert_eq!(parsed.edns_payload, 1232);
+
+        // IPv6 stamp.
+        let mut packet = query_with_opt(16, &[b"ABC", b"t"]);
+        let rdlen_pos = packet.len() - 2;
+        packet[rdlen_pos..].copy_from_slice(&20u16.to_be_bytes());
+        packet.extend_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
+        packet.extend_from_slice(&16u16.to_be_bytes());
+        packet.extend_from_slice(
+            &"2001:db8::7"
+                .parse::<std::net::Ipv6Addr>()
+                .unwrap()
+                .octets(),
+        );
+        let parsed = parse_query(&packet).unwrap();
+        assert_eq!(
+            parsed.forwarded_resolver_ip,
+            Some("2001:db8::7".parse().unwrap())
+        );
+
+        // Wrong length and absent option both yield None, query
+        // still parses.
+        let mut packet = query_with_opt(16, &[b"ABC", b"t"]);
+        let rdlen_pos = packet.len() - 2;
+        packet[rdlen_pos..].copy_from_slice(&7u16.to_be_bytes());
+        packet.extend_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
+        packet.extend_from_slice(&3u16.to_be_bytes());
+        packet.extend_from_slice(&[203, 0, 113]);
+        assert_eq!(parse_query(&packet).unwrap().forwarded_resolver_ip, None);
+        let packet = query_with_opt(16, &[b"ABC", b"t"]);
+        assert_eq!(parse_query(&packet).unwrap().forwarded_resolver_ip, None);
     }
 
     #[test]
