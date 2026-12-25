@@ -151,10 +151,10 @@ impl Stream {
 
     // Register before try_send to avoid a lost wake when the consumer frees a slot.
     fn wait_for_capacity(&mut self, cx: &mut Context<'_>) {
-        if let Some(wait) = &mut self.capacity_wait {
-            if wait.as_mut().poll(cx).is_pending() {
-                return;
-            }
+        if let Some(wait) = &mut self.capacity_wait
+            && wait.as_mut().poll(cx).is_pending()
+        {
+            return;
         }
         let mut wait = Box::pin(self.session_state.send_capacity.clone().notified_owned());
         let _ = wait.as_mut().poll(cx);
