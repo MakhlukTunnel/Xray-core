@@ -16,11 +16,11 @@ name: Build and Release
 
 "on":
   workflow_dispatch:
+  # No tag-push trigger: moving/creating a tag must not start an
+  # 8-target build. Publishing the release (or dispatch) is the one
+  # trigger that builds and uploads.
   release:
     types: [published]
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read

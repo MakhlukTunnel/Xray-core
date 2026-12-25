@@ -15,12 +15,9 @@ name: Scheduled assets update
   schedule:
     # Update assets every day (22:30 UTC)
     - cron: "30 22 * * *"
-  push:
-    paths:
-      - ".github/workflows/scheduled-assets-update.yml"
-  pull_request:
-    paths:
-      - ".github/workflows/scheduled-assets-update.yml"
+  # No push/PR trigger: tag moves used to fire this too. The daily
+  # schedule keeps the geodat/wintun cache warm for release.yml;
+  # dispatch refreshes it on demand.
 
 permissions:
   contents: read
@@ -109,7 +106,7 @@ jobs:
             echo "LICENSE for Wintun is missing."
             missing=true
           fi
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             missing=true
           fi
           if [ "${missing}" != "true" ]; then

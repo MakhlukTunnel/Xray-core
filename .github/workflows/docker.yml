@@ -6,10 +6,11 @@ name: Build and Push Docker Image
 # The two builds are merged into one manifest list, as upstream does.
 
 "on":
+  # published alone fires once for both full and prereleases;
+  # adding released started a second (skipped) run per release.
   release:
     types:
       - published
-      - released
   workflow_dispatch:
     inputs:
       tag:
@@ -22,7 +23,6 @@ name: Build and Push Docker Image
 
 jobs:
   build-and-push:
-    if: (github.event.action != 'published') || (github.event.action == 'published' && github.event.release.prerelease == true)
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -7,8 +7,8 @@ name: Tests and Checkings
 "on":
   push:
     branches: ["**"]
-    # Tag pushes are covered by release.yml; the same commit already
-    # ran these tests on main.
+    # Tag pushes build nothing; the same commit already ran
+    # these tests on main, release builds on publish.
     tags-ignore: ["v*"]
     # Docs-only changes do not need a 3-OS test matrix.
     paths-ignore: ["**/*.md", "docs/**", "md/**", "examples/**"]
