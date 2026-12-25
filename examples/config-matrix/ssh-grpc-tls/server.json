@@ -81,7 +81,7 @@
           ]
         },
         "grpcSettings": {
-          "serviceName": "ssh"
+          "serviceName": "grpc-service"
         }
       }
     }

@@ -739,11 +739,10 @@ mod tests {
     }
 
     #[test]
-    fn httpcustom_inbound_all_stream_protocols_outbound_ssh_only() {
-        // Outbound httpcustom stays SSH-only.
-        for protocol in [
-            "socks", "socks5", "http", "vmess", "vless", "trojan", "freedom",
-        ] {
+    fn httpcustom_all_stream_protocols() {
+        // Outbound httpcustom: stream protocols only, and
+        // httpcustomSettings requires network=httpcustom.
+        for protocol in ["freedom", "blackhole", "dns", "loopback"] {
             for stream in [
                 serde_json::json!({"network":"httpcustom"}),
                 serde_json::json!({"method":"HttpCustom", "network":"tcp"}),
@@ -756,9 +755,7 @@ mod tests {
                     crate::common::errors::Error::Unsupported(_)
                 ));
                 assert!(
-                    error
-                        .to_string()
-                        .contains("only supported on SSH outbounds"),
+                    error.to_string().contains("requires a stream protocol"),
                     "{config}: {error}"
                 );
             }

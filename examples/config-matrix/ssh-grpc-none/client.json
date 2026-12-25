@@ -35,7 +35,7 @@
       "streamSettings": {
         "network": "grpc",
         "grpcSettings": {
-          "serviceName": "ssh"
+          "serviceName": "grpc-service"
         }
       }
     },

@@ -29,11 +29,11 @@ memory, no garbage-collector pauses, a single static binary, and
 | Area | Supported |
 |---|---|
 | Protocols | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
-| Transports | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom |
+| Transports | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom (all stream protocols) |
 | Security | TLS (uTLS fingerprints: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
 | Extensions | SSH client+server (email+password, usermanage/gRPC, tcp/ws/httpupgrade/grpc/httpcustom/slowdns), SlowDNS carrier (key optional), HTTP-custom, UDPGW, dns-router, OneRing TLS |
 | Core | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
-| Config | Full JSON config compatibility, 305 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Full JSON config compatibility, 313 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
 Three deliberate deviations from upstream, by maintainer decision:
 VLESS/Trojan without TLS are accepted, `allowInsecure=true`
@@ -50,7 +50,7 @@ SlowDNS defaults to no key (Noise NN, no server authentication).
   server) for wire protocols: REALITY, ECH, uTLS ClientHello
   shape (JA3-identical), VLESS encryption, XUDP/GlobalID, SSH
   prelude, finalmask carriers, gRPC API, config matrix
-  (305 pairs / 610 JSON).
+  (313 pairs / 626 JSON).
 - Test suite: **1,768 passed / 1 flake (rerun green) / 90 ignored** (Linux);
   CI (format/lint + Ubuntu/Windows/macOS) is green.
 - Known remaining gaps, stated openly: `tls-360` legacy ciphers

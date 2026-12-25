@@ -31,14 +31,13 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 mod http {
-    use std::net::IpAddr;
 
     pub(crate) struct Request<'a> {
         pub method: &'a str,
         pub path: &'a str,
         pub version: &'a str,
         pub end: usize,
-        pub client_ip: Option<IpAddr>,
+        pub headers: Vec<(&'a str, &'a str)>,
         pub upgrade: bool,
         pub websocket_upgrade: bool,
         pub connection_upgrade: bool,
@@ -115,7 +114,7 @@ mod http {
         let path = std::str::from_utf8(line.path).map_err(|_| "HTTP: invalid path")?;
         let version = std::str::from_utf8(line.version).map_err(|_| "HTTP: invalid version")?;
         let end = header_end(buffer).ok_or("HTTP: incomplete headers")?;
-        let mut client_ips = [None; 3];
+        let mut headers = Vec::new();
         let (mut upgrade_present, mut websocket, mut connection_upgrade, mut has_body) =
             (false, false, false, false);
         let (mut websocket_key, mut websocket_key_count) = (None, 0);
@@ -136,16 +135,11 @@ mod http {
                 return Err("HTTP: invalid header name");
             }
             let text = std::str::from_utf8(value).map_err(|_| "HTTP: invalid header value")?;
-            if let Some(index) = [
-                b"cf-connecting-ip".as_slice(),
-                b"x-real-ip",
-                b"x-forwarded-for",
-            ]
-            .iter()
-            .position(|n| name.eq_ignore_ascii_case(n))
-            {
-                client_ips[index] = text.split(',').next().and_then(|ip| ip.trim().parse().ok());
-            } else if name.eq_ignore_ascii_case(b"upgrade") {
+            headers.push((
+                std::str::from_utf8(name).map_err(|_| "HTTP: invalid header name")?,
+                text,
+            ));
+            if name.eq_ignore_ascii_case(b"upgrade") {
                 upgrade_present = true;
                 websocket |= contains_token(value, b"websocket");
             } else if name.eq_ignore_ascii_case(b"connection") {
@@ -170,7 +164,7 @@ mod http {
             path,
             version,
             end,
-            client_ip: client_ips.into_iter().flatten().next(),
+            headers,
             upgrade: websocket || (!upgrade_present && connection_upgrade),
             websocket_upgrade: websocket,
             connection_upgrade,
@@ -396,6 +390,7 @@ impl Handshake {
     pub(crate) fn parse_request(
         buffer: &[u8],
         peer: SocketAddr,
+        trusted: &[String],
     ) -> Result<ParsedRequest, &'static str> {
         if buffer.is_empty() {
             return Err("Empty buffer");
@@ -468,15 +463,17 @@ impl Handshake {
             }
             parsed.method = Some(request.method.to_owned());
             parsed.path = Some(request.path.to_owned());
-            // Forwarded client-IP headers are only believed
-            // from a loopback peer (localhost listen behind a
-            // proxy/CDN tunnel); a direct client could spoof
-            // them. PROXY protocol above already won if present.
-            if proxy_addr.is_none()
-                && peer.ip().is_loopback()
-                && let Some(ip) = request.client_ip
-            {
-                parsed.addr = SocketAddr::new(ip, peer.port());
+            // Accurate client IP: cf-connecting-ip >
+            // x-real-ip > x-forwarded-for, believed only from
+            // a loopback peer or with a trustedXForwardedFor
+            // marker (shared trust model). PROXY protocol
+            // above already won if present.
+            if proxy_addr.is_none() {
+                parsed.addr = crate::common::protocol::http::headers::resolve_client_addr(
+                    &request.headers,
+                    trusted,
+                    peer,
+                );
             }
         } else if payload.starts_with(b"SSH-") {
             parsed.method = Some("SSH".into());
@@ -592,6 +589,7 @@ pub struct Hub {
     /// pre-banner lines); every other protocol needs the
     /// prelude removed or its first bytes are the prelude.
     strip_prelude: bool,
+    trusted_x_forwarded_for: Vec<String>,
 }
 
 impl Hub {
@@ -599,10 +597,15 @@ impl Hub {
         Self {
             custom_response: custom_response.into(),
             strip_prelude: false,
+            trusted_x_forwarded_for: Vec::new(),
         }
     }
     pub fn with_strip_prelude(mut self, strip: bool) -> Self {
         self.strip_prelude = strip;
+        self
+    }
+    pub fn with_trusted_x_forwarded_for(mut self, trusted: Vec<String>) -> Self {
+        self.trusted_x_forwarded_for = trusted;
         self
     }
 
@@ -614,7 +617,14 @@ impl Hub {
         stream: &mut S,
         peer: SocketAddr,
     ) -> io::Result<Accepted> {
-        accept(stream, peer, &self.custom_response, self.strip_prelude).await
+        accept(
+            stream,
+            peer,
+            &self.custom_response,
+            self.strip_prelude,
+            &self.trusted_x_forwarded_for,
+        )
+        .await
     }
 }
 
@@ -624,8 +634,9 @@ async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     peer: SocketAddr,
     custom: &[u8],
     strip_prelude: bool,
+    trusted: &[String],
 ) -> io::Result<Accepted> {
-    let result = accept_inner(stream, peer, custom, strip_prelude).await;
+    let result = accept_inner(stream, peer, custom, strip_prelude, trusted).await;
     if result
         .as_ref()
         .is_err_and(|e| e.kind() == io::ErrorKind::InvalidData)
@@ -641,8 +652,9 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
     peer: SocketAddr,
     custom: &[u8],
     strip_prelude: bool,
+    trusted: &[String],
 ) -> io::Result<Accepted> {
-    let (mut request, mut prefix) = read(stream, peer).await?;
+    let (mut request, mut prefix) = read(stream, peer, trusted).await?;
     let proxied_peer = Handshake::proxy_address(&prefix);
     let mut previous = Vec::new();
     let mut preludes = 0;
@@ -706,7 +718,7 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
         previous.extend_from_slice(&prefix);
         preludes += 1;
         let (mut next_request, next_prefix) =
-            tokio::time::timeout(HANDSHAKE_TIMEOUT, read_next(stream, pending, peer))
+            tokio::time::timeout(HANDSHAKE_TIMEOUT, read_next(stream, pending, peer, trusted))
                 .await
                 .map_err(|_| {
                     io::Error::new(io::ErrorKind::TimedOut, "rawRequest handshake timeout")
@@ -757,20 +769,22 @@ async fn read_next<S: AsyncRead + Unpin>(
     stream: &mut S,
     pending: Vec<u8>,
     peer: SocketAddr,
+    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
     if pending.is_empty() {
-        read_inner(stream, peer, true).await
+        read_inner(stream, peer, true, trusted).await
     } else {
         let mut buffered = ReplayStream::new(stream, pending);
-        read_inner(&mut buffered, peer, true).await
+        read_inner(&mut buffered, peer, true, trusted).await
     }
 }
 
 pub(crate) async fn read<S: AsyncRead + Unpin>(
     stream: &mut S,
     peer: SocketAddr,
+    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
-    tokio::time::timeout(HANDSHAKE_TIMEOUT, read_inner(stream, peer, true))
+    tokio::time::timeout(HANDSHAKE_TIMEOUT, read_inner(stream, peer, true, trusted))
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Handshake timeout"))?
 }
@@ -779,6 +793,7 @@ async fn read_inner<S: AsyncRead + Unpin>(
     stream: &mut S,
     peer: SocketAddr,
     allow_server_first: bool,
+    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
     let mut chunk = [0; 512];
     let first = if allow_server_first {
@@ -836,7 +851,8 @@ async fn read_inner<S: AsyncRead + Unpin>(
             {
                 Ok(result) => result?,
                 Err(_) => {
-                    let mut parsed = Handshake::parse_request(&prefix, peer).map_err(invalid)?;
+                    let mut parsed =
+                        Handshake::parse_request(&prefix, peer, trusted).map_err(invalid)?;
                     parsed.method = Some("SSH".into());
                     parsed.connection_type = ConnectionType::SshDirect;
                     return Ok((parsed, prefix));
@@ -905,7 +921,7 @@ async fn read_inner<S: AsyncRead + Unpin>(
         scan = prefix.len().saturating_sub(3).max(payload);
         append(stream, &mut prefix, &mut chunk).await?;
     }
-    let parsed = Handshake::parse_request(&prefix, peer).map_err(invalid)?;
+    let parsed = Handshake::parse_request(&prefix, peer, trusted).map_err(invalid)?;
     Ok((parsed, prefix))
 }
 
@@ -1508,7 +1524,7 @@ mod tests {
             )
             .await
             .unwrap();
-        let accepted = accept(&mut server, peer(), &[], false).await.unwrap();
+        let accepted = accept(&mut server, peer(), &[], false, &[]).await.unwrap();
         assert_eq!(
             accepted.request.connection_type,
             ConnectionType::HttpConnect
@@ -1529,7 +1545,7 @@ mod tests {
                 .unwrap();
         }
         client.write_all(b"SSH-2.0-x\r\n").await.unwrap();
-        let accepted = accept(&mut server, peer(), &[], false).await.unwrap();
+        let accepted = accept(&mut server, peer(), &[], false, &[]).await.unwrap();
         assert_eq!(accepted.request.connection_type, ConnectionType::SshDirect);
         let mut responses = vec![0u8; 4 * 38];
         client.read_exact(&mut responses).await.unwrap();
@@ -1550,7 +1566,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(accept(&mut server, peer(), &[], false).await.is_err());
+        assert!(accept(&mut server, peer(), &[], false, &[]).await.is_err());
         drop(server);
         let mut response = Vec::new();
         client.read_to_end(&mut response).await.unwrap();
@@ -1581,17 +1597,34 @@ mod tests {
             (b"\x16\x03\x01\x00\x00", ConnectionType::TlsSni),
             (b"hello\r\n", ConnectionType::Other),
         ] {
-            let parsed = Handshake::parse_request(input, peer()).unwrap();
+            let parsed = Handshake::parse_request(input, peer(), &[]).unwrap();
             assert_eq!(parsed.connection_type, expected, "{input:?}");
         }
         let proxied = Handshake::parse_request(
             b"PROXY TCP4 203.0.113.7 127.0.0.1 12345 2222\r\nSSH-2.0-x\r\n",
             peer(),
+            &[],
         )
         .unwrap();
         assert_eq!(
             proxied.addr,
             "203.0.113.7:12345".parse::<SocketAddr>().unwrap()
         );
+    }
+
+    #[test]
+    fn client_ip_headers_trust_model() {
+        let req = b"GET / HTTP/1.1\r\nHost: a\r\nCF-Connecting-IP: 198.51.100.3\r\nX-Forwarded-For: 198.51.100.1\r\n\r\n";
+        // Loopback peer: cf-connecting-ip wins.
+        let parsed = Handshake::parse_request(req, peer(), &[]).unwrap();
+        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.3");
+        // Remote peer without marker: ignored (spoofable).
+        let remote: SocketAddr = "203.0.113.9:443".parse().unwrap();
+        let parsed = Handshake::parse_request(req, remote, &[]).unwrap();
+        assert_eq!(parsed.addr, remote);
+        // Remote peer with trusted marker present: believed.
+        let parsed =
+            Handshake::parse_request(req, remote, &["CF-Connecting-IP".to_string()]).unwrap();
+        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.3");
     }
 }

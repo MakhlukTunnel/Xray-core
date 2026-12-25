@@ -221,7 +221,7 @@ SSH_SERVER = {"clients": [{"email": "alice@example.com", "password": PASSWORD}],
 for name, desc, css, sss in [
     ("ssh-tcp-none", "SSH / tcp / none (+UDPGW client options)", {"network": "tcp", "security": "none"}, {"network": "tcp", "security": "none"}),
     ("ssh-tcp-tls", "SSH / tcp / tls", stream("tcp", "tls", "client"), stream("tcp", "tls", "server")),
-    ("ssh-httpcustom", "SSH / HTTP Custom rawRequest (SSH-only carrier, prelude inbound)",
+    ("ssh-httpcustom", "SSH / HTTP Custom rawRequest (dialer+hub)",
      {"network": "httpcustom", "security": "none",
       "httpcustomSettings": {"host": "example.com", "path": "/tunnel", "readResponse": True,
                              "rawRequest": {"template": "GET [path] [protocol][crlf]Host: [host][crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf*2]",
@@ -273,9 +273,33 @@ for name, desc, css, sss in [
     out = {"tag": "proxy", "protocol": "ssh", "settings": SSH_CLIENT, "streamSettings": css}
     inbound = {"tag": "in", "listen": "0.0.0.0", "port": 2222, "protocol": "ssh", "settings": SSH_SERVER, "streamSettings": sss}
     pair("carriers", name, desc, client([out, freedom()]), server([inbound]))
+# HTTP Custom dialer+hub for every stream protocol + SSH gRPC
+HTTPCUSTOM_CLIENT = {"network": "httpcustom", "security": "none",
+                     "httpcustomSettings": {"host": "example.com", "path": "/tunnel", "readResponse": True,
+                                            "rawRequest": {"template": "GET [path] [protocol][crlf]Host: [host][crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf*2]",
+                                                           "responseTimeoutMs": 10000}}}
+HTTPCUSTOM_SERVER = {"network": "httpcustom", "security": "none"}
+for proto in ["vless", "vmess", "trojan", "shadowsocks", "socks", "http"]:
+    if proto in ("socks", "http"):
+        port = 1080 if proto == "socks" else 8080
+        cset = {"servers": [{"address": ADDR, "port": port, "users": [{"user": "example-user", "pass": PASSWORD}]}]}
+        sset = {"auth": "password", "accounts": [{"user": "example-user", "pass": PASSWORD}], "udp": True} if proto == "socks" else {"accounts": [{"user": "example-user", "pass": PASSWORD}]}
+    else:
+        port = 8388 if proto == "shadowsocks" else 443
+        cset, sset = proto_settings(proto, "client", port), proto_settings(proto, "server", port)
+    out = {"tag": "proxy", "protocol": proto, "settings": cset, "streamSettings": HTTPCUSTOM_CLIENT}
+    inbound = {"tag": "in", "listen": "0.0.0.0", "port": port, "protocol": proto, "settings": sset, "streamSettings": HTTPCUSTOM_SERVER}
+    pair("carriers", f"{proto}-httpcustom", f"{proto} over HTTP Custom rawRequest (dialer+hub)",
+         client([out, freedom()]), server([inbound]))
+for name, desc, css, sss in [
+    ("ssh-grpc-none", "SSH / grpc / none", stream("grpc", "none", "client"), stream("grpc", "none", "server")),
+    ("ssh-grpc-tls", "SSH / grpc / tls", stream("grpc", "tls", "client"), stream("grpc", "tls", "server")),
+]:
+    out = {"tag": "proxy", "protocol": "ssh", "settings": SSH_CLIENT, "streamSettings": css}
+    inbound = {"tag": "in", "listen": "0.0.0.0", "port": 2222, "protocol": "ssh", "settings": SSH_SERVER, "streamSettings": sss}
+    pair("carriers", name, desc, client([out, freedom()]), server([inbound]))
 INVALID.append(("ssh ws/httpupgrade + tcp header http / httpcustom / slowdns", "two HTTP preludes / carriers at once; rejected clearly"))
-INVALID.append(("ssh grpc/xhttp/kcp outbound", "SSH outbound supports tcp/ws/httpupgrade/httpcustom/slowdns only"))
-INVALID.append(("httpcustom on non-SSH protocols", "HTTP Custom is SSH-outbound only; other protocols reject it as Unsupported"))
+INVALID.append(("ssh xhttp/kcp outbound", "SSH outbound supports tcp/ws/httpupgrade/grpc/httpcustom/slowdns only"))
 # SlowDNS without keys (default, Noise NN; keyed pairs above are Noise NK)
 SLOWDNS_CLIENT_NOKEY = {"network": "slowdns", "security": "none",
                         "slowdnsSettings": {"domain": "t.example.com",

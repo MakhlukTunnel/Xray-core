@@ -1934,8 +1934,18 @@ pub(crate) fn outbound_with_policy(
     {
         return Err(unsupported("SlowDNS API on this outbound protocol"));
     }
-    if httpcustom.is_some() && proxy.type_name() != crate::proxy::ssh::config::OUTBOUND_TYPE_URL {
-        // JSON runtime: HTTP Custom is only supported on SSH outbounds.
+    if httpcustom.is_some()
+        && !matches!(
+            proxy.type_name(),
+            "xray.proxy.shadowsocks.ClientConfig"
+                | crate::proxy::trojan::config::OUTBOUND
+                | "xray.proxy.http.ClientConfig"
+                | "xray.proxy.socks.ClientConfig"
+                | crate::proxy::ssh::config::OUTBOUND_TYPE_URL
+                | "xray.proxy.vless.outbound.Config"
+                | "xray.proxy.vmess.outbound.Config"
+        )
+    {
         return Err(unsupported("httpcustom on this outbound protocol"));
     }
     let mut hub_transport = None;
@@ -2027,6 +2037,9 @@ pub(crate) fn outbound_with_policy(
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
             }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
+            }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);
             }
@@ -2055,6 +2068,9 @@ pub(crate) fn outbound_with_policy(
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
             }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
+            }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);
             }
@@ -2078,6 +2094,9 @@ pub(crate) fn outbound_with_policy(
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
             }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
+            }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);
             }
@@ -2097,6 +2116,9 @@ pub(crate) fn outbound_with_policy(
             client = client.with_transport(tls, sni, upgrade.clone());
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
+            }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
             }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);
@@ -2489,6 +2511,9 @@ pub(crate) fn outbound_with_policy(
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
             }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
+            }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);
             }
@@ -2560,6 +2585,9 @@ pub(crate) fn outbound_with_policy(
             }
             if let Some(carrier) = carrier {
                 client = client.with_carrier(carrier);
+            }
+            if let Some(custom) = httpcustom.clone() {
+                client = client.with_httpcustom(custom)?;
             }
             if let Some(manager) = finalmask.clone() {
                 client = client.with_finalmask(manager);

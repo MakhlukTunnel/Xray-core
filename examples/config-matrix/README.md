@@ -1,6 +1,6 @@
 # Configuration matrix examples
 
-305 client+server JSON pairs (610 files) covering the
+313 client+server JSON pairs (626 files) covering the
 supported protocol x transport x security matrix, carriers
 (SOCKS/HTTP/SSH/SlowDNS/HTTP Custom), other protocols,
 finalmask layers, top-level features, and settings variants.
@@ -91,7 +91,7 @@ firewall allow rule.
 | shadowsocks / kcp / tls | [`shadowsocks-kcp-tls/client.json`](shadowsocks-kcp-tls/client.json) | [`shadowsocks-kcp-tls/server.json`](shadowsocks-kcp-tls/server.json) |
 | VMess security none | [`vmess-security-none/client.json`](vmess-security-none/client.json) | [`vmess-security-none/server.json`](vmess-security-none/server.json) |
 
-## SOCKS/HTTP/SSH carriers and SlowDNS (28 pairs)
+## SOCKS/HTTP/SSH carriers and SlowDNS (36 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ firewall allow rule.
 | http proxy with auth / ws / tls | [`http-ws-tls-auth/client.json`](http-ws-tls-auth/client.json) | [`http-ws-tls-auth/server.json`](http-ws-tls-auth/server.json) |
 | SSH / tcp / none (+UDPGW client options) | [`ssh-tcp-none/client.json`](ssh-tcp-none/client.json) | [`ssh-tcp-none/server.json`](ssh-tcp-none/server.json) |
 | SSH / tcp / tls | [`ssh-tcp-tls/client.json`](ssh-tcp-tls/client.json) | [`ssh-tcp-tls/server.json`](ssh-tcp-tls/server.json) |
-| SSH / HTTP Custom rawRequest (SSH-only carrier, prelude inbound) | [`ssh-httpcustom/client.json`](ssh-httpcustom/client.json) | [`ssh-httpcustom/server.json`](ssh-httpcustom/server.json) |
+| SSH / HTTP Custom rawRequest (dialer+hub) | [`ssh-httpcustom/client.json`](ssh-httpcustom/client.json) | [`ssh-httpcustom/server.json`](ssh-httpcustom/server.json) |
 | ssh over SlowDNS (needs DNS delegation for t.example.com) | [`ssh-slowdns/client.json`](ssh-slowdns/client.json) | [`ssh-slowdns/server.json`](ssh-slowdns/server.json) |
 | socks over SlowDNS (needs DNS delegation for t.example.com) | [`socks-slowdns/client.json`](socks-slowdns/client.json) | [`socks-slowdns/server.json`](socks-slowdns/server.json) |
 | http over SlowDNS (needs DNS delegation for t.example.com) | [`http-slowdns/client.json`](http-slowdns/client.json) | [`http-slowdns/server.json`](http-slowdns/server.json) |
@@ -117,10 +117,16 @@ firewall allow rule.
 | SSH / tcp / tls + header type http (inside TLS) | [`ssh-tcp-tls-header-http/client.json`](ssh-tcp-tls-header-http/client.json) | [`ssh-tcp-tls-header-http/server.json`](ssh-tcp-tls-header-http/server.json) |
 | SSH / ws / none | [`ssh-ws-none/client.json`](ssh-ws-none/client.json) | [`ssh-ws-none/server.json`](ssh-ws-none/server.json) |
 | SSH / ws / tls (SSH-WSS) | [`ssh-ws-tls/client.json`](ssh-ws-tls/client.json) | [`ssh-ws-tls/server.json`](ssh-ws-tls/server.json) |
-| SSH / grpc / none | [`ssh-grpc-none/client.json`](ssh-grpc-none/client.json) | [`ssh-grpc-none/server.json`](ssh-grpc-none/server.json) |
-| SSH / grpc / tls | [`ssh-grpc-tls/client.json`](ssh-grpc-tls/client.json) | [`ssh-grpc-tls/server.json`](ssh-grpc-tls/server.json) |
 | SSH / httpupgrade / none | [`ssh-httpupgrade-none/client.json`](ssh-httpupgrade-none/client.json) | [`ssh-httpupgrade-none/server.json`](ssh-httpupgrade-none/server.json) |
 | SSH / httpupgrade / tls | [`ssh-httpupgrade-tls/client.json`](ssh-httpupgrade-tls/client.json) | [`ssh-httpupgrade-tls/server.json`](ssh-httpupgrade-tls/server.json) |
+| vless over HTTP Custom rawRequest (dialer+hub) | [`vless-httpcustom/client.json`](vless-httpcustom/client.json) | [`vless-httpcustom/server.json`](vless-httpcustom/server.json) |
+| vmess over HTTP Custom rawRequest (dialer+hub) | [`vmess-httpcustom/client.json`](vmess-httpcustom/client.json) | [`vmess-httpcustom/server.json`](vmess-httpcustom/server.json) |
+| trojan over HTTP Custom rawRequest (dialer+hub) | [`trojan-httpcustom/client.json`](trojan-httpcustom/client.json) | [`trojan-httpcustom/server.json`](trojan-httpcustom/server.json) |
+| shadowsocks over HTTP Custom rawRequest (dialer+hub) | [`shadowsocks-httpcustom/client.json`](shadowsocks-httpcustom/client.json) | [`shadowsocks-httpcustom/server.json`](shadowsocks-httpcustom/server.json) |
+| socks over HTTP Custom rawRequest (dialer+hub) | [`socks-httpcustom/client.json`](socks-httpcustom/client.json) | [`socks-httpcustom/server.json`](socks-httpcustom/server.json) |
+| http over HTTP Custom rawRequest (dialer+hub) | [`http-httpcustom/client.json`](http-httpcustom/client.json) | [`http-httpcustom/server.json`](http-httpcustom/server.json) |
+| SSH / grpc / none | [`ssh-grpc-none/client.json`](ssh-grpc-none/client.json) | [`ssh-grpc-none/server.json`](ssh-grpc-none/server.json) |
+| SSH / grpc / tls | [`ssh-grpc-tls/client.json`](ssh-grpc-tls/client.json) | [`ssh-grpc-tls/server.json`](ssh-grpc-tls/server.json) |
 | ssh over SlowDNS without keys (default Noise NN, no server authentication) | [`ssh-slowdns-nokey/client.json`](ssh-slowdns-nokey/client.json) | [`ssh-slowdns-nokey/server.json`](ssh-slowdns-nokey/server.json) |
 | vless over SlowDNS without keys (default Noise NN, no server authentication) | [`vless-slowdns-nokey/client.json`](vless-slowdns-nokey/client.json) | [`vless-slowdns-nokey/server.json`](vless-slowdns-nokey/server.json) |
 | SSH HTTP Custom prelude inbound with custom response (xray-rs extension) | [`ssh-httpcustom-response/client.json`](ssh-httpcustom-response/client.json) | [`ssh-httpcustom-response/server.json`](ssh-httpcustom-response/server.json) |
@@ -379,8 +385,7 @@ firewall allow rule.
 | shadowsocks / httpupgrade / reality | REALITY only supports tcp/xhttp/grpc transports |
 | shadowsocks / kcp / reality | REALITY only supports tcp/xhttp/grpc transports |
 | ssh ws/httpupgrade + tcp header http / httpcustom / slowdns | two HTTP preludes / carriers at once; rejected clearly |
-| ssh grpc/xhttp/kcp outbound | SSH outbound supports tcp/ws/httpupgrade/httpcustom/slowdns only |
-| httpcustom on non-SSH protocols | HTTP Custom is SSH-outbound only; other protocols reject it as Unsupported |
+| ssh xhttp/kcp outbound | SSH outbound supports tcp/ws/httpupgrade/grpc/httpcustom/slowdns only |
 | slowdns + tls/reality/ws/grpc/finalmask | SlowDNS includes Noise security and cannot combine with another transport/security layer |
 | shadowsocks method none/plain | unknown cipher method in infra/conf (only AEAD methods build) |
 | wireguard / shadowsocks-2022 / xdrive | excluded from the parity goal |

@@ -40,7 +40,7 @@
           "pinnedPeerCertSha256": "af722d7e9b34d07ea4c4426e37ae6797266834478b66819a1b2d342d494812b6"
         },
         "grpcSettings": {
-          "serviceName": "ssh"
+          "serviceName": "grpc-service"
         }
       }
     },

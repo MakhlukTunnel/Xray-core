@@ -29,11 +29,11 @@ binary statis tunggal, dan `#![forbid(unsafe_code)]` di crate inti.
 | Area | Didukung |
 |---|---|
 | Protokol | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
-| Transport | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom |
+| Transport | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom (semua protokol stream) |
 | Security | TLS (fingerprint uTLS: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
 | Ekstensi | SSH client+server (email+password, usermanage/gRPC, tcp/ws/httpupgrade/grpc/httpcustom/slowdns), carrier SlowDNS (key optional), HTTP-custom, UDPGW, dns-router, OneRing TLS |
 | Core | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
-| Config | Kompatibilitas config JSON penuh, 305 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Kompatibilitas config JSON penuh, 313 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
 Tiga deviasi sadar dari upstream atas keputusan maintainer:
 VLESS/Trojan tanpa TLS diterima, `allowInsecure=true`
@@ -49,7 +49,7 @@ default tanpa key (Noise NN, tanpa autentikasi server).
   (client Rust ↔ server Go dan client Go ↔ server Rust) untuk
   protokol wire: REALITY, ECH, bentuk ClientHello uTLS (JA3
   identik), enkripsi VLESS, XUDP/GlobalID, prelude SSH, carrier
-  finalmask, API gRPC, matrix config (305 pasangan / 610 JSON).
+  finalmask, API gRPC, matrix config (313 pasangan / 626 JSON).
 - Suite tes: **1.768 lulus / 1 flake (rerun hijau) / 90 ignored** (Linux);
   CI (format/lint + Ubuntu/Windows/macOS) hijau.
 - Gap tersisa, dinyatakan terbuka: cipher legacy `tls-360`

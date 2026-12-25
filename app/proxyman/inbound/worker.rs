@@ -327,7 +327,8 @@ impl StreamInboundHandler {
     pub fn with_httpcustom_hub(mut self, custom_response: Vec<u8>, strip_prelude: bool) -> Self {
         self.httpcustom_hub = Some(
             crate::transport::internet::httpcustom::Hub::new(custom_response)
-                .with_strip_prelude(strip_prelude),
+                .with_strip_prelude(strip_prelude)
+                .with_trusted_x_forwarded_for(self.trusted_x_forwarded_for()),
         );
         self
     }

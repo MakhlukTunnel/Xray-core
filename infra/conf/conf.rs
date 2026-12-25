@@ -997,6 +997,12 @@ fn tcp_built(
     }
 }
 
+fn httpcustom_settings(
+    stream: Option<&StreamSettingsConfig>,
+) -> Option<crate::transport::internet::httpcustom::Settings> {
+    stream.and_then(|s| s.httpcustom_settings.clone())
+}
+
 fn build_http_client_upgrade(
     stream: Option<&StreamSettingsConfig>,
 ) -> Result<Option<crate::transport::internet::carrier::ClientUpgrade>> {
@@ -1246,7 +1252,6 @@ impl Config {
             path: &str,
             protocol: &str,
             is_outbound: bool,
-            ssh_outbound: bool,
             slowdns_outbound: bool,
             slowdns_inbound: bool,
         ) -> Result<()> {
@@ -1424,22 +1429,26 @@ impl Config {
                 )));
             }
             if custom || stream.httpcustom_settings.is_some() {
-                // Inbound: every stream protocol (generic
-                // worker prelude hub). Outbound: SSH only.
-                if is_outbound && !ssh_outbound {
-                    return Err(Error::Unsupported(format!(
-                        "{}: HTTP Custom outbound is only supported on SSH outbounds",
-                        path
-                    )));
-                }
-                if !is_outbound
-                    && matches!(
+                // Every stream protocol, inbound (generic
+                // worker prelude hub) and outbound (dialer).
+                if matches!(
+                    protocol.to_ascii_lowercase().as_str(),
+                    "hysteria" | "masque" | "wireguard" | "tun" | "tproxy"
+                ) || (is_outbound
+                    && !matches!(
                         protocol.to_ascii_lowercase().as_str(),
-                        "hysteria" | "masque" | "wireguard" | "tun" | "tproxy"
-                    )
+                        "vless"
+                            | "vmess"
+                            | "trojan"
+                            | "shadowsocks"
+                            | "socks"
+                            | "socks5"
+                            | "http"
+                            | "ssh"
+                    ))
                 {
                     return Err(Error::Unsupported(format!(
-                        "{}: HTTP Custom inbound requires a stream protocol, not {}",
+                        "{}: HTTP Custom requires a stream protocol, not {}",
                         path, protocol
                     )));
                 }
@@ -1449,7 +1458,7 @@ impl Config {
                         path
                     )));
                 }
-                if ssh_outbound {
+                if is_outbound {
                     stream
                         .httpcustom_settings
                         .as_ref()
@@ -1612,7 +1621,6 @@ impl Config {
                 &inbound.protocol,
                 false,
                 false,
-                false,
                 matches!(
                     inbound.protocol.to_ascii_lowercase().as_str(),
                     "ssh"
@@ -1647,7 +1655,6 @@ impl Config {
                 &format!("outbounds[{}].streamSettings", index),
                 &outbound.protocol,
                 true,
-                outbound.protocol.eq_ignore_ascii_case("ssh"),
                 matches!(
                     outbound.protocol.to_ascii_lowercase().as_str(),
                     "ssh"
@@ -2003,6 +2010,9 @@ impl Config {
                     if let Some(carrier) = carrier.clone() {
                         client = client.with_carrier(carrier);
                     }
+                    if let Some(custom) = httpcustom_settings(out_cfg.stream_settings.as_ref()) {
+                        client = client.with_httpcustom(custom)?;
+                    }
                     if let Some(manager) = finalmask_manager(out_cfg.stream_settings.as_ref())? {
                         client = client.with_finalmask(manager);
                     }
@@ -2072,6 +2082,10 @@ impl Config {
                     } else {
                         client
                     };
+                    let client = match httpcustom_settings(out_cfg.stream_settings.as_ref()) {
+                        Some(custom) => client.with_httpcustom(custom)?,
+                        None => client,
+                    };
                     let client = match finalmask_manager(out_cfg.stream_settings.as_ref())? {
                         Some(manager) => client.with_finalmask(manager),
                         None => client,
@@ -2114,6 +2128,10 @@ impl Config {
                         if let Some(carrier) = carrier.clone() {
                             client = client.with_carrier(carrier);
                         }
+                        if let Some(custom) = httpcustom_settings(out_cfg.stream_settings.as_ref())
+                        {
+                            client = client.with_httpcustom(custom)?;
+                        }
                         if let Some(manager) = finalmask_manager(out_cfg.stream_settings.as_ref())?
                         {
                             client = client.with_finalmask(manager);
@@ -2151,6 +2169,9 @@ impl Config {
                         .with_dialer_proxy(dialer_proxy);
                     if let Some(carrier) = carrier {
                         client = client.with_carrier(carrier);
+                    }
+                    if let Some(custom) = httpcustom_settings(out_cfg.stream_settings.as_ref()) {
+                        client = client.with_httpcustom(custom)?;
                     }
                     if let Some(manager) = finalmask_manager(out_cfg.stream_settings.as_ref())? {
                         client = client.with_finalmask(manager);
@@ -2195,6 +2216,10 @@ impl Config {
                     }
                     let client = match carrier {
                         Some(carrier) => client.with_carrier(carrier),
+                        None => client,
+                    };
+                    let client = match httpcustom_settings(out_cfg.stream_settings.as_ref()) {
+                        Some(custom) => client.with_httpcustom(custom)?,
                         None => client,
                     };
                     let client = match finalmask_manager(out_cfg.stream_settings.as_ref())? {
@@ -3515,6 +3540,9 @@ fn build_vless_outbound(
         }
         if let Some(carrier) = carrier.clone() {
             client = client.with_carrier(carrier);
+        }
+        if let Some(custom) = httpcustom_settings(stream_settings.as_ref()) {
+            client = client.with_httpcustom(custom)?;
         }
         if let Some(ref flow) = user.flow
             && !flow.is_empty()
