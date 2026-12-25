@@ -3348,8 +3348,8 @@ fn build_vless_outbound(
             .users
             .first()
             .ok_or_else(|| Error::Config("VLESS users is empty".into()))?;
-        let user_uuid =
-            crate::common::uuid::parse_id(&user.id).map_err(|e| Error::Config(format!("Invalid id: {}", e)))?;
+        let user_uuid = crate::common::uuid::parse_id(&user.id)
+            .map_err(|e| Error::Config(format!("Invalid id: {}", e)))?;
         let addr_str = server.address.as_deref().unwrap_or("127.0.0.1");
         let port_val = server.port.unwrap_or(443);
         let dest = Destination::from_str(&format!("{}:{}", addr_str, port_val))?;
