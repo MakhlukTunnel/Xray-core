@@ -323,10 +323,14 @@ impl DefaultDispatcher {
             .system_counters()
             .map(|stats| stats.outbound(&tag))
             .unwrap_or_default();
+        let (user_uplink, user_downlink, online) = self.user_stats(&session);
         Ok(Arc::new(PacketStats {
             inner: connection,
             uplink: counters.uplink,
             downlink: counters.downlink,
+            user_uplink,
+            user_downlink,
+            _online: online,
             guard,
         }))
     }
@@ -342,6 +346,58 @@ impl DefaultDispatcher {
             .as_ref()
             .map(|policy| policy.for_level(level).timeouts)
             .unwrap_or_default()
+    }
+    // Per-user traffic counters + online IP, shared by stream and packet
+    // dispatch so UDP flows show up in statsonlineiplist too.
+    fn user_stats(
+        &self,
+        session: &SessionContext,
+    ) -> (
+        Option<Arc<crate::features::stats::Counter>>,
+        Option<Arc<crate::features::stats::Counter>>,
+        Option<OnlineGuard>,
+    ) {
+        let (Some(user), Some(policy_mgr), Some(stats_mgr)) =
+            (&session.user, &self.policy, &self.stats)
+        else {
+            return (None, None, None);
+        };
+        if user.email.is_empty() {
+            return (None, None, None);
+        }
+        let p = policy_mgr.for_level(user.level);
+        let up = p
+            .stats
+            .user_uplink
+            .then(|| {
+                stats_mgr
+                    .get_or_register_counter(&format!("user>>>{}>>>traffic>>>uplink", user.email))
+            })
+            .and_then(Result::ok);
+        let down = p
+            .stats
+            .user_downlink
+            .then(|| {
+                stats_mgr
+                    .get_or_register_counter(&format!("user>>>{}>>>traffic>>>downlink", user.email))
+            })
+            .and_then(Result::ok);
+        let online = if p.stats.user_online {
+            let ip = session
+                .source
+                .map(|s| Address::ip(s.ip()).to_string())
+                .unwrap_or_else(|| "127.0.0.1".into());
+            stats_mgr
+                .get_or_register_online_map(&format!("user>>>{}>>>online", user.email))
+                .ok()
+                .map(|map| {
+                    map.add_ip(&ip);
+                    OnlineGuard(map, ip)
+                })
+        } else {
+            None
+        };
+        (up, down, online)
     }
     pub fn should_override(
         &self,
@@ -676,57 +732,12 @@ impl DefaultDispatcher {
             .policy_level
             .unwrap_or_else(|| session.user.as_ref().map_or(0, |user| user.level));
         let timeouts = self.timeouts_for_level(level);
-        let (uplink_counter, downlink_counter, online_map, user_ip) =
-            match (&session.user, &self.policy, &self.stats) {
-                (Some(user), Some(policy_mgr), Some(stats_mgr)) if !user.email.is_empty() => {
-                    let p = policy_mgr.for_level(user.level);
-                    let up = p
-                        .stats
-                        .user_uplink
-                        .then(|| {
-                            stats_mgr.get_or_register_counter(&format!(
-                                "user>>>{}>>>traffic>>>uplink",
-                                user.email
-                            ))
-                        })
-                        .and_then(Result::ok);
-                    let down = p
-                        .stats
-                        .user_downlink
-                        .then(|| {
-                            stats_mgr.get_or_register_counter(&format!(
-                                "user>>>{}>>>traffic>>>downlink",
-                                user.email
-                            ))
-                        })
-                        .and_then(Result::ok);
-                    if initial_len > 0
-                        && let Some(c) = &up
-                    {
-                        c.add(initial_len as i64);
-                    }
-                    let (om, ip_str) = if p.stats.user_online {
-                        let om = stats_mgr
-                            .get_or_register_online_map(&format!("user>>>{}>>>online", user.email))
-                            .ok();
-                        let ip = session
-                            .source
-                            .map(|s| Address::ip(s.ip()).to_string())
-                            .unwrap_or_else(|| "127.0.0.1".into());
-                        if let Some(map) = &om {
-                            map.add_ip(&ip);
-                        }
-                        (om, Some(ip))
-                    } else {
-                        (None, None)
-                    };
-                    (up, down, om, ip_str)
-                }
-                _ => (None, None, None, None),
-            };
-        let _online = online_map
-            .zip(user_ip)
-            .map(|(map, ip)| OnlineGuard(map, ip));
+        let (uplink_counter, downlink_counter, _online) = self.user_stats(&session);
+        if initial_len > 0
+            && let Some(c) = &uplink_counter
+        {
+            c.add(initial_len as i64);
+        }
         let outbound = self
             .system_counters()
             .map(|stats| stats.outbound(&outbound_tag))
@@ -853,6 +864,9 @@ struct PacketStats {
     inner: crate::common::net::BoxPacketConn,
     uplink: Option<Arc<crate::features::stats::Counter>>,
     downlink: Option<Arc<crate::features::stats::Counter>>,
+    user_uplink: Option<Arc<crate::features::stats::Counter>>,
+    user_downlink: Option<Arc<crate::features::stats::Counter>>,
+    _online: Option<OnlineGuard>,
     guard: ConnectionGuard,
 }
 
@@ -868,6 +882,9 @@ impl crate::common::net::PacketConn for PacketStats {
         if let Some(counter) = &self.uplink {
             counter.add(payload.len() as i64);
         }
+        if let Some(counter) = &self.user_uplink {
+            counter.add(payload.len() as i64);
+        }
         self.guard.add_uplink(payload.len() as u64);
         Ok(())
     }
@@ -879,6 +896,9 @@ impl crate::common::net::PacketConn for PacketStats {
             result = self.inner.recv() => result?,
         };
         if let Some(counter) = &self.downlink {
+            counter.add(payload.len() as i64);
+        }
+        if let Some(counter) = &self.user_downlink {
             counter.add(payload.len() as i64);
         }
         self.guard.add_downlink(payload.len() as u64);
@@ -894,6 +914,9 @@ impl crate::common::net::PacketConn for PacketStats {
         if let Some(counter) = &self.uplink {
             counter.add(payload.len() as i64);
         }
+        if let Some(counter) = &self.user_uplink {
+            counter.add(payload.len() as i64);
+        }
         self.guard.add_uplink(payload.len() as u64);
         Ok(())
     }
@@ -905,6 +928,9 @@ impl crate::common::net::PacketConn for PacketStats {
             result = self.inner.recv_from() => result?,
         };
         if let Some(counter) = &self.downlink {
+            counter.add(payload.len() as i64);
+        }
+        if let Some(counter) = &self.user_downlink {
             counter.add(payload.len() as i64);
         }
         self.guard.add_downlink(payload.len() as u64);

@@ -68,7 +68,7 @@ async fn independent_go_client_queries_runtime_stats_service() {
                 vec!["192.0.2.1", "192.0.2.1", "2001:db8::1"],
             ),
             ("user>>>bob>>>online", vec![]),
-            ("user>>>offline>>>online", vec!["127.0.0.1", "[::1]"]),
+            ("user>>>offline>>>online", vec![]),
             ("other>>>odd>>>online", vec!["::ffff:192.0.2.9"]),
             ("literal", vec!["::1"]),
         ] {

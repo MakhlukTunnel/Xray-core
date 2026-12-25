@@ -54,28 +54,28 @@ mod tests {
 
         map.add_ip("127.0.0.1");
         map.add_ip("[::1]");
-        assert_eq!(map.count(), 0);
-
-        map.add_ip("192.168.1.100");
-        assert_eq!(map.count(), 1);
-        map.add_ip("192.168.1.100");
-        assert_eq!(map.count(), 1);
-
-        map.add_ip("10.0.0.1");
         assert_eq!(map.count(), 2);
 
+        map.add_ip("192.168.1.100");
+        assert_eq!(map.count(), 3);
+        map.add_ip("192.168.1.100");
+        assert_eq!(map.count(), 3);
+
+        map.add_ip("10.0.0.1");
+        assert_eq!(map.count(), 4);
+
         let list = map.list();
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 4);
         assert!(list.contains(&"192.168.1.100".to_string()));
 
         map.remove_ip("192.168.1.100");
-        assert_eq!(map.count(), 2);
+        assert_eq!(map.count(), 4);
 
         map.remove_ip("192.168.1.100");
-        assert_eq!(map.count(), 1);
+        assert_eq!(map.count(), 3);
 
         let times = map.ip_time_map();
-        assert_eq!(times.len(), 1);
+        assert_eq!(times.len(), 3);
         assert!(times.contains_key("10.0.0.1"));
     }
 }
@@ -417,7 +417,7 @@ fn manager_counter_online_contract_matches_independent_go_fixture() {
     visits = 0;
     online.for_each(&mut |_, _| {
         visits += 1;
-        assert_eq!(online.count(), 6);
+        assert_eq!(online.count(), 8);
         false
     });
     result.insert("online_visitor_stop".into(), json!(visits));

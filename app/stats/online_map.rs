@@ -19,10 +19,9 @@ impl OnlineMap {
         Self::default()
     }
     pub fn add_ip(&self, ip: &str) {
-        // The primary compares strings literally: raw "::1" is tracked.
-        if ip == "127.0.0.1" || ip == "[::1]" {
-            return;
-        }
+        // Loopback is tracked too: behind a local front (HAProxy/nginx/
+        // dns-router) the source is 127.0.0.1, and dropping it left
+        // statsonlineiplist empty for live SlowDNS users.
         let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(duration) => duration.as_secs() as i64,
             Err(error) => {
