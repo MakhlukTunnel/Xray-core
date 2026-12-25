@@ -287,11 +287,11 @@ impl ListeningInbound {
                         result=listener.accept()=>{
                             let stream=match result {Ok(stream)=>stream,Err(error)=>{crate::common::errors::log_warning_inner(error, "SlowDNS accept");break}};
                             let (handler,dispatcher)=(handler.clone(),dispatcher.clone());
+                            // Online map / source IP shows the resolver that
+                            // carried the queries, not the original client.
+                            let remote=SocketAddr::new(stream.resolver_ip.unwrap_or(std::net::IpAddr::from([0,0,0,0])),0);
                             let stream = counters.wrap_inbound(Box::pin(stream));
                             connections.spawn(crate::common::ctx::scope_session_id(crate::common::session::new_id(), async move {
-                                // The DNS resolver is not the original peer. Do not
-                                // feed its IP into source-IP routing/authentication.
-                                let remote=SocketAddr::from(([0,0,0,0],0));
                                 let dispatcher=Arc::new(dispatcher.with_inbound_local(address));
                                 if let Err(error)=handler.serve_connection(stream,remote,dispatcher).await {
                                     log_connection_ends(error);

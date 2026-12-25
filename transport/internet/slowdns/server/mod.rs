@@ -357,6 +357,7 @@ mod tests {
             let mut first = listener.accept().await.unwrap();
             let mut second = listener.accept().await.unwrap();
             assert_eq!(first.client_id, second.client_id);
+            assert_eq!(first.resolver_ip, Some("127.0.0.1".parse().unwrap()));
             for stream in [&mut first, &mut second] {
                 let mut bytes = [0; 3];
                 stream.read_exact(&mut bytes).await.unwrap();
