@@ -31,9 +31,15 @@ mod tests {
         let u5 = parse_string("feb54431-301b-52bb-a6dd-e1e93e81bb9e").unwrap();
         assert_eq!(u0, u5);
 
-        assert!(parse_string("2418d087-648k-4990-86e8-19dca1d006d3").is_err());
-
-        assert!(parse_string("2418d087-648d-4990-86e8-19dca1d0").is_err());
+        // Free-form ids are password-like: hashed, never rejected
+        // for UUID format, and deterministic.
+        let free = parse_string("2418d087-648k-4990-86e8-19dca1d006d3").unwrap();
+        assert_eq!(
+            free,
+            parse_string("2418d087-648k-4990-86e8-19dca1d006d3").unwrap()
+        );
+        assert!(parse_string("a very long free-form client id password").is_ok());
+        assert!(parse_string("").is_err());
     }
 
     #[test]

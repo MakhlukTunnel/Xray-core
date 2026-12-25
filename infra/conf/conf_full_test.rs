@@ -714,7 +714,6 @@ mod tests {
             // Email + password only: username/publicKey clients are gone.
             serde_json::json!({"clients":[{"username":"alice", "password":"secret"}]}),
             serde_json::json!({"clients":[{"email":"alice@example.com", "password":"secret", "publicKey":"ssh-ed25519 AAAA"}]}),
-            serde_json::json!({"clients":[{"email":"not-an-email", "password":"secret"}]}),
         ] {
             let invalid = serde_json::json!({"inbounds":[{
                 "protocol":"ssh", "listen":"127.0.0.1", "port":2222,

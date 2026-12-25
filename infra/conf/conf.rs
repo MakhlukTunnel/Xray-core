@@ -3,7 +3,6 @@ pub const CONF_DIR: &str = "conf";
 use crate::app::router::Router;
 use crate::common::errors::{Error, Result};
 use crate::common::net::Destination;
-use crate::common::uuid::Uuid;
 use crate::features::inbound::InboundHandler;
 use crate::features::outbound::OutboundHandler;
 use crate::proxy as p;
@@ -2108,8 +2107,8 @@ impl Config {
                             .users
                             .first()
                             .ok_or_else(|| Error::Config("VMess users is empty".into()))?;
-                        let uid = Uuid::from_str(&user.id)
-                            .map_err(|e| Error::Config(format!("Invalid UUID: {}", e)))?;
+                        let uid = crate::common::uuid::parse_id(&user.id)
+                            .map_err(|e| Error::Config(format!("Invalid id: {}", e)))?;
                         let addr = srv.address.as_deref().unwrap_or("127.0.0.1");
                         let port = srv.port.unwrap_or(443);
                         let dest = Destination::from_str(&format!("{}:{}", addr, port))?;
@@ -2709,8 +2708,8 @@ impl Config {
                         .iter()
                         .map(|client| {
                             Ok(crate::common::protocol::User::with_email(
-                                Uuid::from_str(&client.id)
-                                    .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?,
+                                crate::common::uuid::parse_id(&client.id)
+                                    .map_err(|e| Error::Config(format!("Invalid id: {e}")))?,
                                 client.email.clone().unwrap_or_default(),
                                 client.level.unwrap_or_default(),
                             ))
@@ -3350,7 +3349,7 @@ fn build_vless_outbound(
             .first()
             .ok_or_else(|| Error::Config("VLESS users is empty".into()))?;
         let user_uuid =
-            Uuid::from_str(&user.id).map_err(|e| Error::Config(format!("Invalid UUID: {}", e)))?;
+            crate::common::uuid::parse_id(&user.id).map_err(|e| Error::Config(format!("Invalid id: {}", e)))?;
         let addr_str = server.address.as_deref().unwrap_or("127.0.0.1");
         let port_val = server.port.unwrap_or(443);
         let dest = Destination::from_str(&format!("{}:{}", addr_str, port_val))?;

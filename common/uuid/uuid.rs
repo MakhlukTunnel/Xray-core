@@ -42,30 +42,30 @@ pub fn parse_bytes(b: &[u8]) -> Result<UUID> {
     Ok(UUID(out))
 }
 
+/// Parse a client id: a real UUID is used as-is, any other
+/// non-empty string is a free-form password-like id hashed
+/// deterministically (UUIDv5-style, same derivation as Go
+/// `uuid.ParseString` for short strings), so client and server
+/// derive identical bytes without UUID format validation.
 pub fn parse_string(str: &str) -> Result<UUID> {
-    let text = str.as_bytes();
-    if !(32..=36).contains(&text.len()) {
-        if text.is_empty() || text.len() > 30 {
-            return Err(Error::Protocol(format!("invalid UUID: {}", str)));
-        }
-        let mut h = Sha1::new();
-        h.update([0u8; 16]);
-        h.update(text);
-        let mut u: [u8; 16] = h.finalize()[..16].try_into().unwrap();
-        u[6] = (u[6] & 0x0f) | (5 << 4);
-        u[8] = (u[8] & 0x3f) | 0x80;
-        return Ok(UUID(u));
+    if str.is_empty() {
+        return Err(Error::Protocol("invalid UUID: empty id".into()));
     }
-    let cleaned: String = str.chars().filter(|&c| c != '-').collect();
-    if cleaned.len() != 32 {
-        return Err(Error::Protocol(format!("invalid UUID: {}", str)));
+    if let Ok(uuid) = Uuid::parse_str(str) {
+        return Ok(UUID(*uuid.as_bytes()));
     }
-    let mut out = [0u8; 16];
-    for (i, b) in out.iter_mut().enumerate() {
-        *b = u8::from_str_radix(&cleaned[i * 2..i * 2 + 2], 16)
-            .map_err(|e| Error::Protocol(format!("invalid UUID hex: {}", e)))?;
-    }
-    Ok(UUID(out))
+    let mut h = Sha1::new();
+    h.update([0u8; 16]);
+    h.update(str.as_bytes());
+    let mut u: [u8; 16] = h.finalize()[..16].try_into().unwrap();
+    u[6] = (u[6] & 0x0f) | (5 << 4);
+    u[8] = (u[8] & 0x3f) | 0x80;
+    Ok(UUID(u))
+}
+
+/// `parse_string` as the internal `Uuid` type.
+pub fn parse_id(str: &str) -> Result<Uuid> {
+    Ok(Uuid::from_bytes(*parse_string(str)?.bytes()))
 }
 
 impl fmt::Display for UUID {

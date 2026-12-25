@@ -175,7 +175,13 @@ fn validate_ssh_id(ssh_id: &str) -> Result<()> {
 /// it with a canonical `xray.proxy.ssh.Account` typed message.
 fn canonical_user(mut user: user_pb::User) -> Result<user_pb::User> {
     let account = super::config_pb::Account::from_user(&user)?;
-    validate_client(&user.email, &account.password)?;
+    // Email is a free-form label (the SSH login username), not
+    // format-validated, like every other Xray protocol account.
+    if account.password.is_empty() || account.password.len() > 4096 {
+        return Err(Error::Config(
+            "Invalid SSH inbound client credentials: password 1..4096 bytes".into(),
+        ));
+    }
     user.account = Some(account.typed());
     Ok(user)
 }
@@ -186,22 +192,6 @@ fn user_password(user: &user_pb::User) -> Option<String> {
     super::config_pb::Account::from_user(user)
         .ok()
         .map(|account| account.password)
-}
-
-/// Shared credential rules for JSON clients and runtime
-/// `AddUserOperation` users: the email is the SSH login username.
-fn validate_client(email: &str, password: &str) -> Result<()> {
-    let email_valid = email.len() <= 255
-        && !email.chars().any(|c| c.is_control() || c.is_whitespace())
-        && email.split_once('@').is_some_and(|(local, domain)| {
-            !local.is_empty() && !domain.is_empty() && !domain.contains('@')
-        });
-    if !email_valid || password.is_empty() || password.len() > 4096 {
-        return Err(Error::Config(
-            "Invalid SSH inbound client credentials: email must be a valid address and password 1..4096 bytes".into(),
-        ));
-    }
-    Ok(())
 }
 
 const MAX_CLIENTS: usize = 100_000;
@@ -834,7 +824,8 @@ mod tests {
         assert!(server.get_user("carol@example.com").is_none());
         // Duplicate, invalid credentials, wrong account type.
         assert!(server.add_user(user("bob@example.com", "x", 0)).is_err());
-        assert!(server.add_user(user("not-an-email", "x", 0)).is_err());
+        server.add_user(user("not-an-email", "x", 0)).unwrap(); // free-form label
+        server.remove_user("not-an-email").unwrap();
         assert!(server.add_user(user("carol@example.com", "", 0)).is_err());
         let mut wrong_type = user("carol@example.com", "x", 0);
         wrong_type.account = Some(crate::common::serial::TypedMessage::new(

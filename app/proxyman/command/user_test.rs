@@ -301,12 +301,20 @@ async fn ssh_user_rpc_add_list_remove_through_handler_service() {
             .await
             .is_err()
     );
-    assert!(
-        service
-            .alter_inbound_rpc(alter_ssh(add(ssh_user("not-an-email", "x", 0))))
-            .await
-            .is_err()
-    );
+    // Free-form email label is accepted.
+    service
+        .alter_inbound_rpc(alter_ssh(add(ssh_user("not-an-email", "x", 0))))
+        .await
+        .unwrap();
+    service
+        .alter_inbound_rpc(alter_ssh(typed(
+            "xray.app.proxyman.command.RemoveUserOperation",
+            &RemoveUserOperation {
+                email: "not-an-email".into(),
+            },
+        )))
+        .await
+        .unwrap();
     let users = service.get_inbound_users_rpc(req("")).await.unwrap().users;
     assert_eq!(
         users.iter().map(|u| u.email.as_str()).collect::<Vec<_>>(),

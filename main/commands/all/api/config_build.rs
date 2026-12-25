@@ -832,7 +832,6 @@ mod tests {
     #[test]
     fn api_adu_rejects_unsupported_vless_account_settings() {
         for settings in [
-            serde_json::json!({"decryption":"none","clients":[{"id":"not-a-uuid"}]}),
             serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","encryption":"none"}]}),
             serde_json::json!({"decryption":"none","clients":[{"id":"66ad4540-b58c-4ad2-9926-ea63445a9b57","ignored":true}]}),
         ] {

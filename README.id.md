@@ -73,7 +73,9 @@ Client dan server SSH modular. Akunnya entri
 `xray.common.protocol.User` biasa — **email + password saja**,
 tanpa field public/private key — dikelola lewat API usermanage
 gRPC standar. User yang dihapus via gRPC **koneksi live-nya
-dipaksa putus di semua protokol**, tanpa restart. `sshId`
+dipaksa putus di semua protokol**, tanpa restart. Email label
+bebas tanpa validasi format; `id` VLESS/VMess juga bebas seperti
+password (di-hash deterministik bila bukan UUID). `sshId`
 opsional mengatur identification string RFC 4253. Transport:
 TCP (termasuk header HTTP), WebSocket, HTTPUpgrade, gRPC,
 HTTP Custom, SlowDNS.

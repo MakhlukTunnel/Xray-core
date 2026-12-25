@@ -1528,7 +1528,7 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
                     .ok_or_else(|| Error::Config("VMess user missing account".into()))?;
                 let account: crate::proxy::vmess::account_pb::Account =
                     decode(account, "xray.proxy.vmess.Account")?;
-                let id = crate::common::uuid::Uuid::parse_str(&account.id)
+                let id = crate::common::uuid::parse_id(&account.id)
                     .map_err(|e| Error::Config(format!("VMess user id: {e}")))?;
                 let level = if user.level != 0 {
                     user.level
@@ -2367,8 +2367,8 @@ pub(crate) fn outbound_with_policy(
                     account.flow
                 )));
             }
-            let user_id = crate::common::uuid::Uuid::parse_str(&account.id)
-                .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?;
+            let user_id = crate::common::uuid::parse_id(&account.id)
+                .map_err(|e| Error::Config(format!("Invalid id: {e}")))?;
             let host = server
                 .address
                 .as_ref()
@@ -2560,8 +2560,8 @@ pub(crate) fn outbound_with_policy(
                     )));
                 }
             };
-            let user_id = crate::common::uuid::Uuid::parse_str(&account.id)
-                .map_err(|e| Error::Config(format!("Invalid UUID: {e}")))?;
+            let user_id = crate::common::uuid::parse_id(&account.id)
+                .map_err(|e| Error::Config(format!("Invalid id: {e}")))?;
             let host = server
                 .address
                 .as_ref()

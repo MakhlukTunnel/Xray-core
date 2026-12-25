@@ -61,7 +61,7 @@ impl MemoryValidator {
                 account.flow
             )));
         }
-        let id = Uuid::parse_str(&account.id)
+        let id = crate::common::uuid::parse_id(&account.id)
             .map_err(|error| Error::Config(format!("failed to parse ID: {error}")))?;
         Ok(User {
             id,

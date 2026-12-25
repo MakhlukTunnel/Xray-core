@@ -72,7 +72,9 @@ A modular SSH client and server. Accounts are plain
 `xray.common.protocol.User` entries — **email + password only**, no
 public/private key fields — managed through the standard gRPC
 usermanage API. Removing a user via gRPC **force-closes their live
-connections across every protocol**, no restart needed. Optional
+connections across every protocol**, no restart needed. Email is a free-form label, never format-validated — same for
+VLESS/VMess client `id`, which may be any password-like string
+(hashed deterministically when not a UUID). Optional
 `sshId` sets the RFC 4253 identification string. Transports:
 TCP (incl. HTTP header), WebSocket, HTTPUpgrade, gRPC, HTTP Custom,
 SlowDNS.

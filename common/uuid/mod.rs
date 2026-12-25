@@ -4,7 +4,7 @@ pub mod uuid;
 pub mod uuid_test;
 
 use crate::common::errors::{Error, Result};
-pub use uuid::{UUID, Uuid, new_uuid, parse_bytes, parse_string, parse_uuid};
+pub use uuid::{UUID, Uuid, new_uuid, parse_bytes, parse_id, parse_string, parse_uuid};
 
 pub fn process_uuid(uuid_bytes: [u8; 16]) -> [u8; 16] {
     uuid_bytes

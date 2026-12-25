@@ -61,14 +61,10 @@ fn handler_user_manager_rejects_bad_accounts_and_duplicate_emails() {
     wrong_type.account.as_mut().unwrap().r#type = "xray.proxy.vmess.Account".into();
     assert!(manager.add_user(wrong_type).is_err());
 
-    let mut bad_id = user("bad-id@example.test", "not-a-uuid");
-    bad_id.account.as_mut().unwrap().value = AccountProto {
-        id: "not-a-uuid".into(),
-        ..Default::default()
-    }
-    .encode_to_vec();
-    assert!(manager.add_user(bad_id).is_err());
-    assert_eq!(manager.get_users_count(), 1);
+    // Free-form id + free-form email label are accepted.
+    let free_id = user("bukan-email", "not-a-uuid");
+    manager.add_user(free_id).unwrap();
+    assert_eq!(manager.get_users_count(), 2);
 }
 
 #[test]

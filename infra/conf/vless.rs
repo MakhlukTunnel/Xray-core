@@ -261,7 +261,7 @@ impl VlessServerConfig {
         crate::common::task::parallel_for_n(clients.len(), |index| {
             let client = &clients[index];
             let user = (|| {
-                let id = crate::common::uuid::Uuid::parse_str(&client.id)
+                let id = crate::common::uuid::parse_id(&client.id)
                     .map_err(|error| Error::Config(format!("VLESS user[{index}].id: {error}")))?;
                 let requested_flow = client.flow.as_deref().unwrap_or("");
                 let flow = if requested_flow.is_empty() {

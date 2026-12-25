@@ -62,7 +62,7 @@ impl crate::proxy::UserManager for Server {
             "xray.proxy.vmess.Account",
             "vmess",
         )?;
-        let id = Uuid::parse_str(&account.id)
+        let id = crate::common::uuid::parse_id(&account.id)
             .map_err(|e| Error::Config(format!("VMess user id: {e}")))?;
         if !user.email.is_empty() && self.validator.get_by_email(&user.email).is_some() {
             return Err(Error::Config(format!(
