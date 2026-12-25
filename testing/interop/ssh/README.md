@@ -20,9 +20,11 @@ routes xray-rs SOCKS5 CONNECT requests through an SSH outbound using an inline
 GET/PATCH HTTP Custom payload and `[split_delay=1]`. It reads the baseline HTTP
 responses, authenticates the SSH session, opens four concurrent `direct-tcpip`
 channels, and checks exact echo bytes in both directions. All four channels
-passed. This covers the SSH-only HTTP Custom outbound against this baseline
-server path; it does not test an xray-rs HTTP Custom acceptor, TLS, UDPGW,
-proxy authentication/redirects or full SSH parity.
+passed. This covers the SSH HTTP Custom outbound against this baseline
+server path (increment 72; httpcustom has since become a generic
+dialer+hub transport for every stream protocol, inbound and outbound);
+it does not test TLS, UDPGW, proxy authentication/redirects or full
+SSH parity.
 
 The read-only baseline source files used for this result are identified by
 SHA-256 in increment 72 of `md/COMPATIBILITY_ROADMAP.md`. License enforcement

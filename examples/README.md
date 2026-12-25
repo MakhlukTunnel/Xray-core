@@ -13,11 +13,11 @@
   MASQUE, SOCKS, HTTP, dokodemo-door inbounds with fallbacks,
   sniffing, api listen, policy/stats/metrics/observatory
   (server). Both pass `xray run -test` with xray-rs and with
-  official Go Xray-core 26.11.9 (no xray-rs extensions inside).
+  official Go Xray-core baseline 26.12.22 (no xray-rs extensions inside).
 - [`config-matrix/`](config-matrix/): the complete
   protocol x transport x security matrix plus carriers,
   finalmask layers, top-level features, settings variants and
-  every TLS fingerprint name (305 client+server pairs), with
+  every TLS fingerprint name (313 client+server pairs / 626 JSON), with
   invalid/unsupported combinations recorded in its README.
 
 Before use, replace the example values everywhere:
@@ -47,5 +47,5 @@ What cannot live in these two files, and where it is instead:
   `.dat` assets), reverse portal/bridge, WARP identity:
   `config-matrix/feature-*-lua-script`, `feature-reverse-*`,
   `masque-warp`.
-- `allowInsecure` (accepted by xray-rs, removed in Go 26.11.9):
+- `allowInsecure` (accepted by xray-rs, removed in Go 26.11.9 and later):
   `config-matrix/vless-tls-allow-insecure`.
