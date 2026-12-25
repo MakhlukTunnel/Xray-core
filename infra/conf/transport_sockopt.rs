@@ -17,7 +17,6 @@ pub fn build_inbound(value: &serde_json::Value) -> Result<Option<SocketOptions>>
                 | "tcpKeepAliveIdle"
                 | "tcpKeepAliveInterval"
                 | "tcpCongestion"
-                | "trustedXForwardedFor"
         )
     }) {
         return Err(Error::Unsupported(format!("inbound sockopt.{key}")));
@@ -25,7 +24,7 @@ pub fn build_inbound(value: &serde_json::Value) -> Result<Option<SocketOptions>>
     #[cfg(not(target_os = "linux"))]
     if object
         .keys()
-        .any(|key| !matches!(key.as_str(), "trustedXForwardedFor" | "acceptProxyProtocol"))
+        .any(|key| key.as_str() != "acceptProxyProtocol")
     {
         return Err(Error::Unsupported(
             "inbound sockopt on this platform".into(),
@@ -49,23 +48,6 @@ pub fn build_inbound(value: &serde_json::Value) -> Result<Option<SocketOptions>>
                 .to_string(),
         ),
     };
-    // Go passes the marker list through verbatim.
-    let trusted_x_forwarded_for = match object.get("trustedXForwardedFor") {
-        None | Some(serde_json::Value::Null) => Vec::new(),
-        Some(serde_json::Value::Array(values)) => values
-            .iter()
-            .map(|value| {
-                value.as_str().map(str::to_string).ok_or_else(|| {
-                    Error::Config("sockopt.trustedXForwardedFor must be an array of strings".into())
-                })
-            })
-            .collect::<Result<Vec<String>>>()?,
-        Some(_) => {
-            return Err(Error::Config(
-                "sockopt.trustedXForwardedFor must be an array of strings".into(),
-            ));
-        }
-    };
     let accept_proxy_protocol = match object.get("acceptProxyProtocol") {
         None | Some(serde_json::Value::Null) => false,
         Some(value) => value
@@ -78,7 +60,6 @@ pub fn build_inbound(value: &serde_json::Value) -> Result<Option<SocketOptions>>
         tcp_keep_alive_idle: integer(object, "tcpKeepAliveIdle")?,
         tcp_keep_alive_interval: integer(object, "tcpKeepAliveInterval")?,
         tcp_congestion: congestion,
-        trusted_x_forwarded_for,
         ..Default::default()
     }))
 }
@@ -112,8 +93,7 @@ mod tests {
             json!({"tcpFastOpen":true}),
             json!({"receiveOriginalDestAddress":true}),
             json!({"v6only":true}),
-            json!({"trustedXForwardedFor":"X-Trusted-CDN"}),
-            json!({"trustedXForwardedFor":[1]}),
+            json!({"trustedXForwardedFor":["X-Trusted-CDN"]}),
         ] {
             assert!(build_inbound(&value).is_err(), "{value}");
         }
@@ -122,16 +102,6 @@ mod tests {
             build_inbound(&json!({"mark":null,"tcpKeepAliveIdle":null,"tcpCongestion":null}))
                 .unwrap(),
             Some(SocketOptions::default())
-        );
-        // trustedXForwardedFor passes through verbatim (Go []string).
-        let options = build_inbound(&json!({
-            "trustedXForwardedFor":["X-Trusted-CDN","X-Forwarded-For"]
-        }))
-        .unwrap()
-        .unwrap();
-        assert_eq!(
-            options.trusted_x_forwarded_for,
-            ["X-Trusted-CDN", "X-Forwarded-For"]
         );
     }
 
@@ -147,7 +117,6 @@ mod tests {
             tcp_keep_alive_idle: 17,
             tcp_keep_alive_interval: 7,
             tcp_congestion: "reno".into(),
-            trusted_x_forwarded_for: vec!["X-Trusted-CDN".into()],
             ..Default::default()
         };
         let build = |socket| {
@@ -183,7 +152,6 @@ mod tests {
         assert_eq!(options.tcp_keep_alive_idle, 17);
         assert_eq!(options.tcp_keep_alive_interval, 7);
         assert_eq!(options.tcp_congestion.as_deref(), Some("reno"));
-        assert_eq!(options.trusted_x_forwarded_for, ["X-Trusted-CDN"]);
         assert!(
             build(wire::transport::internet::SocketConfig {
                 v6only: true,
@@ -250,21 +218,6 @@ pub(crate) fn socket_config_pb(
                     }
                 }
             }
-            "trustedXForwardedFor" => {
-                let Some(items) = field.as_array() else {
-                    return Err(Error::Config(format!(
-                        "{context}sockopt.trustedXForwardedFor must be an array of strings"
-                    )));
-                };
-                for item in items {
-                    let Some(text) = item.as_str() else {
-                        return Err(Error::Config(format!(
-                            "{context}sockopt.trustedXForwardedFor must be an array of strings"
-                        )));
-                    };
-                    socket.trusted_x_forwarded_for.push(text.to_owned());
-                }
-            }
             "acceptProxyProtocol" => {
                 socket.accept_proxy_protocol = field.as_bool().unwrap_or(false)
             }
@@ -306,6 +259,5 @@ pub(crate) fn socket_options_from_pb(
         interface: (!socket.interface.is_empty()).then(|| socket.interface.clone()),
         receive_original_dest_address: socket.receive_original_dest_address,
         accept_proxy_protocol: socket.accept_proxy_protocol,
-        trusted_x_forwarded_for: socket.trusted_x_forwarded_for.clone(),
     }
 }

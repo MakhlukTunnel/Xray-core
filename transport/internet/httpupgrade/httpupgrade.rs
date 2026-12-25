@@ -121,23 +121,16 @@ impl HttpUpgradeStream {
         super::hub::accept_stream(stream, expected_host, expected_path).await
     }
     /// Like `server_handshake`, also returning the resolved
-    /// client address (forwarded headers believed only from a
-    /// loopback peer or with a trusted CDN marker).
+    /// client address (X-Forwarded-For believed only from a
+    /// loopback peer).
     pub async fn server_handshake_with_remote(
         stream: BoxStream,
         expected_host: Option<&str>,
         expected_path: Option<&str>,
         remote_addr: std::net::SocketAddr,
-        trusted_x_forwarded_for: &[String],
     ) -> Result<(BoxStream, std::net::SocketAddr)> {
-        super::hub::accept_stream_with_remote(
-            stream,
-            expected_host,
-            expected_path,
-            remote_addr,
-            trusted_x_forwarded_for,
-        )
-        .await
+        super::hub::accept_stream_with_remote(stream, expected_host, expected_path, remote_addr)
+            .await
     }
 }
 

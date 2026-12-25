@@ -48,7 +48,7 @@ wire protocols — and reimplements them in safe Rust:
 | 🧩 **Everything in core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
 | 🚀 **Extensions** | SSH, SlowDNS, HTTP Custom for every stream protocol, OneRing TLS |
 | 🎯 **Accurate client IP** | PROXY protocol on global listen, `x-forwarded-for` behind localhost proxy |
-| 📚 **313 example pairs** | Complete protocol × transport × security [config matrix](examples/config-matrix/) (626 JSON) |
+| 📚 **312 example pairs** | Complete protocol × transport × security [config matrix](examples/config-matrix/) (624 JSON) |
 
 ## Features
 
@@ -59,7 +59,7 @@ wire protocols — and reimplements them in safe Rust:
 | **Security** | TLS with uTLS fingerprints (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
 | **Extensions** | SSH client+server, SlowDNS carrier, HTTP Custom transport, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
-| **Config** | Full JSON compatibility — 313 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
+| **Config** | Full JSON compatibility — 312 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
 ## Extensions
 
@@ -91,11 +91,12 @@ HTTP, SSH — inbound and outbound, with its own `config.proto`.
 Simple by design: a **global/public listen** gets the accurate
 client address from the **PROXY protocol** header at the listener
 layer (`acceptProxyProtocol`, e.g. HAProxy `send-proxy`) for every
-stream protocol. A **localhost listen** behind nginx/CDN recovers
-it on WS, HTTPUpgrade, XHTTP, gRPC, and HTTP Custom from
-`x-forwarded-for` alone — trusted **only** from a loopback peer or
-an explicit `sockopt.trustedXForwardedFor` marker, so direct
-clients cannot spoof it.
+stream protocol. Behind the **Cloudflare CDN**, `cf-connecting-ip`
+is trusted **only** from a peer in Cloudflare's published ranges.
+A **localhost listen** behind nginx recovers it on WS,
+HTTPUpgrade, XHTTP, gRPC, and HTTP Custom from `x-forwarded-for`
+— trusted **only** from a loopback peer, so direct clients
+cannot spoof either header.
 
 ### SlowDNS — DNS tunnel carrier, key optional
 

@@ -245,7 +245,6 @@ impl Handshake {
     pub(crate) fn parse_request(
         buffer: &[u8],
         peer: SocketAddr,
-        trusted: &[String],
     ) -> Result<ParsedRequest, &'static str> {
         if buffer.is_empty() {
             return Err("Empty buffer");
@@ -317,14 +316,13 @@ impl Handshake {
             }
             parsed.method = Some(request.method.to_owned());
             parsed.path = Some(request.path.to_owned());
-            // Accurate client IP from X-Forwarded-For alone,
-            // believed only from a loopback peer or with a
-            // trustedXForwardedFor marker (shared
+            // Accurate client IP: CF-Connecting-IP only from a
+            // Cloudflare peer, X-Forwarded-For only from a
+            // loopback peer (shared
             // parse_x_forwarded_for). A global listen gets it
             // from PROXY protocol at the listener, before here.
             parsed.addr = crate::common::protocol::http::headers::parse_x_forwarded_for(
                 &request.headers,
-                trusted,
                 peer,
             );
         } else if payload.starts_with(b"SSH-") {
@@ -426,7 +424,6 @@ pub struct Hub {
     /// pre-banner lines); every other protocol needs the
     /// prelude removed or its first bytes are the prelude.
     strip_prelude: bool,
-    trusted_x_forwarded_for: Vec<String>,
 }
 
 impl Hub {
@@ -434,15 +431,10 @@ impl Hub {
         Self {
             custom_response: custom_response.into(),
             strip_prelude: false,
-            trusted_x_forwarded_for: Vec::new(),
         }
     }
     pub fn with_strip_prelude(mut self, strip: bool) -> Self {
         self.strip_prelude = strip;
-        self
-    }
-    pub fn with_trusted_x_forwarded_for(mut self, trusted: Vec<String>) -> Self {
-        self.trusted_x_forwarded_for = trusted;
         self
     }
 
@@ -454,14 +446,7 @@ impl Hub {
         stream: &mut S,
         peer: SocketAddr,
     ) -> io::Result<Accepted> {
-        accept(
-            stream,
-            peer,
-            &self.custom_response,
-            self.strip_prelude,
-            &self.trusted_x_forwarded_for,
-        )
-        .await
+        accept(stream, peer, &self.custom_response, self.strip_prelude).await
     }
 }
 
@@ -471,9 +456,8 @@ async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     peer: SocketAddr,
     custom: &[u8],
     strip_prelude: bool,
-    trusted: &[String],
 ) -> io::Result<Accepted> {
-    let result = accept_inner(stream, peer, custom, strip_prelude, trusted).await;
+    let result = accept_inner(stream, peer, custom, strip_prelude).await;
     if result
         .as_ref()
         .is_err_and(|e| e.kind() == io::ErrorKind::InvalidData)
@@ -489,9 +473,8 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
     peer: SocketAddr,
     custom: &[u8],
     strip_prelude: bool,
-    trusted: &[String],
 ) -> io::Result<Accepted> {
-    let (mut request, mut prefix) = read(stream, peer, trusted).await?;
+    let (mut request, mut prefix) = read(stream, peer).await?;
     let mut previous = Vec::new();
     let mut preludes = 0;
     loop {
@@ -554,7 +537,7 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
         previous.extend_from_slice(&prefix);
         preludes += 1;
         let (next_request, next_prefix) =
-            tokio::time::timeout(HANDSHAKE_TIMEOUT, read_next(stream, pending, peer, trusted))
+            tokio::time::timeout(HANDSHAKE_TIMEOUT, read_next(stream, pending, peer))
                 .await
                 .map_err(|_| {
                     io::Error::new(io::ErrorKind::TimedOut, "rawRequest handshake timeout")
@@ -602,22 +585,20 @@ async fn read_next<S: AsyncRead + Unpin>(
     stream: &mut S,
     pending: Vec<u8>,
     peer: SocketAddr,
-    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
     if pending.is_empty() {
-        read_inner(stream, peer, true, trusted).await
+        read_inner(stream, peer, true).await
     } else {
         let mut buffered = ReplayStream::new(stream, pending);
-        read_inner(&mut buffered, peer, true, trusted).await
+        read_inner(&mut buffered, peer, true).await
     }
 }
 
 pub(crate) async fn read<S: AsyncRead + Unpin>(
     stream: &mut S,
     peer: SocketAddr,
-    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
-    tokio::time::timeout(HANDSHAKE_TIMEOUT, read_inner(stream, peer, true, trusted))
+    tokio::time::timeout(HANDSHAKE_TIMEOUT, read_inner(stream, peer, true))
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Handshake timeout"))?
 }
@@ -626,7 +607,6 @@ async fn read_inner<S: AsyncRead + Unpin>(
     stream: &mut S,
     peer: SocketAddr,
     allow_server_first: bool,
-    trusted: &[String],
 ) -> io::Result<(ParsedRequest, Vec<u8>)> {
     let mut chunk = [0; 512];
     let first = if allow_server_first {
@@ -690,7 +670,7 @@ async fn read_inner<S: AsyncRead + Unpin>(
         scan = prefix.len().saturating_sub(3);
         append(stream, &mut prefix, &mut chunk).await?;
     }
-    let parsed = Handshake::parse_request(&prefix, peer, trusted).map_err(invalid)?;
+    let parsed = Handshake::parse_request(&prefix, peer).map_err(invalid)?;
     Ok((parsed, prefix))
 }
 
@@ -1293,7 +1273,7 @@ mod tests {
             )
             .await
             .unwrap();
-        let accepted = accept(&mut server, peer(), &[], false, &[]).await.unwrap();
+        let accepted = accept(&mut server, peer(), &[], false).await.unwrap();
         assert_eq!(
             accepted.request.connection_type,
             ConnectionType::HttpConnect
@@ -1314,7 +1294,7 @@ mod tests {
                 .unwrap();
         }
         client.write_all(b"SSH-2.0-x\r\n").await.unwrap();
-        let accepted = accept(&mut server, peer(), &[], false, &[]).await.unwrap();
+        let accepted = accept(&mut server, peer(), &[], false).await.unwrap();
         assert_eq!(accepted.request.connection_type, ConnectionType::SshDirect);
         let mut responses = vec![0u8; 4 * 38];
         client.read_exact(&mut responses).await.unwrap();
@@ -1335,7 +1315,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(accept(&mut server, peer(), &[], false, &[]).await.is_err());
+        assert!(accept(&mut server, peer(), &[], false).await.is_err());
         drop(server);
         let mut response = Vec::new();
         client.read_to_end(&mut response).await.unwrap();
@@ -1368,7 +1348,7 @@ mod tests {
             (b"\x16\x03\x01\x00\x00", ConnectionType::Other),
             (b"hello\r\n", ConnectionType::Other),
         ] {
-            let parsed = Handshake::parse_request(input, peer(), &[]).unwrap();
+            let parsed = Handshake::parse_request(input, peer()).unwrap();
             assert_eq!(parsed.connection_type, expected, "{input:?}");
         }
         // PROXY protocol is consumed by the listener
@@ -1377,7 +1357,6 @@ mod tests {
         let proxied = Handshake::parse_request(
             b"PROXY TCP4 203.0.113.7 127.0.0.1 12345 2222\r\nSSH-2.0-x\r\n",
             peer(),
-            &[],
         )
         .unwrap();
         assert_eq!(proxied.connection_type, ConnectionType::Other);
@@ -1387,16 +1366,14 @@ mod tests {
     #[test]
     fn x_forwarded_for_trust_model() {
         let req = b"GET / HTTP/1.1\r\nHost: a\r\nCF-Connecting-IP: 198.51.100.3\r\nX-Forwarded-For: 198.51.100.1\r\n\r\n";
-        // Loopback peer: X-Forwarded-For alone, cf-connecting-ip ignored.
-        let parsed = Handshake::parse_request(req, peer(), &[]).unwrap();
+        // Loopback peer: X-Forwarded-For wins, cf-connecting-ip
+        // is believed only from a Cloudflare peer.
+        let parsed = Handshake::parse_request(req, peer()).unwrap();
         assert_eq!(parsed.addr.ip().to_string(), "198.51.100.1");
-        // Remote peer without marker: ignored (spoofable).
+        // Remote peer: ignored even with a marker header present
+        // (spoofable; no marker opt-in).
         let remote: SocketAddr = "203.0.113.9:443".parse().unwrap();
-        let parsed = Handshake::parse_request(req, remote, &[]).unwrap();
+        let parsed = Handshake::parse_request(req, remote).unwrap();
         assert_eq!(parsed.addr, remote);
-        // Remote peer with trusted marker present: believed.
-        let parsed =
-            Handshake::parse_request(req, remote, &["CF-Connecting-IP".to_string()]).unwrap();
-        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.1");
     }
 }

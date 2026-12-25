@@ -433,11 +433,6 @@
         "grpcSettings": {
           "serviceName": "grpc-service",
           "multiMode": true
-        },
-        "sockopt": {
-          "trustedXForwardedFor": [
-            "X-Forwarded-For"
-          ]
         }
       }
     },

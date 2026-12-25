@@ -15,6 +15,5 @@ pub use encoding::{
 pub use hunkconn::{GrpcHunkStream, GrpcStreamSide, HunkConnection};
 pub use multiconn::MultiConnection;
 pub use remoteaddr::{
-    GrpcPeerContext, local_addr_from_context, parse_trusted_x_forwarded_for,
-    remote_addr_from_context,
+    GrpcPeerContext, local_addr_from_context, parse_forwarded_for, remote_addr_from_context,
 };

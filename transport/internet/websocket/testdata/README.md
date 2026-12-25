@@ -53,6 +53,6 @@ cases): status/accept/header failures, token lists, arbitrary reason phrase and
 optional/unsolicited subprotocol. The fixture uses actual Go Dialer validation.
 
 Remaining boundaries include browser headers, complete HTTP parser and frame
-error/lifecycle parity (including invalid UTF-8 text), trusted proxy policy from
-the primary baseline, rawRequest protobuf/API and other protocols. Passing these cases is not proof
+error/lifecycle parity (including invalid UTF-8 text), the loopback-only X-Forwarded-For policy
+(deliberate deviation from the primary baseline's marker list), rawRequest protobuf/API and other protocols. Passing these cases is not proof
 of full WebSocket or project parity.

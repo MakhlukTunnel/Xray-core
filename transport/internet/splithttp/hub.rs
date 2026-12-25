@@ -53,8 +53,8 @@ impl Requests {
             .map(|item| item.map(|(stream, _remote)| stream))
     }
     /// Like `recv`, keeping each logical stream's resolved
-    /// client address (forwarded headers believed only from a
-    /// loopback peer or with a trusted CDN marker).
+    /// client address (X-Forwarded-For believed only from a
+    /// loopback peer).
     pub async fn recv_with_remote(&mut self) -> Option<Option<(BoxStream, SocketAddr)>> {
         self.rx.recv().await
     }
@@ -78,18 +78,9 @@ impl SplitHttpServer {
     pub fn config(&self) -> &SplitHttpConfig {
         &self.config
     }
+    /// X-Forwarded-For resolves the real client IP only from a
+    /// loopback peer (localhost listen behind a proxy).
     pub fn requests(&self, stream: BoxStream, remote: SocketAddr) -> Requests {
-        self.requests_with_trusted(stream, remote, Vec::new())
-    }
-    /// Like `requests`, with the `sockopt.trustedXForwardedFor`
-    /// marker list for resolving the real client IP behind a
-    /// CDN (without it, only a loopback peer is believed).
-    pub fn requests_with_trusted(
-        &self,
-        stream: BoxStream,
-        remote: SocketAddr,
-        trusted_x_forwarded_for: Vec<String>,
-    ) -> Requests {
         let (tx, rx) = mpsc::channel(64);
         let stop = CancellationToken::new();
         let cancel = stop.clone();
@@ -142,14 +133,12 @@ impl SplitHttpServer {
             } else {
                 stream
             };
-            let trusted = std::sync::Arc::new(trusted_x_forwarded_for);
             let service = hyper::service::service_fn(move |req| {
                 let (cfg, sessions, tx) = (cfg.clone(), sessions.clone(), tx.clone());
-                let trusted = trusted.clone();
                 let flush = flush.clone();
                 async move {
                     let req = req.map(http::reader);
-                    let response = serve(req, remote, &trusted, &cfg, &sessions, &tx, flush).await;
+                    let response = serve(req, remote, &cfg, &sessions, &tx, flush).await;
                     let response = response.unwrap_or_else(|_| {
                         Response::builder().status(500).body(http::empty()).unwrap()
                     });
@@ -177,7 +166,7 @@ impl SplitHttpServer {
         remote: SocketAddr,
     ) -> Result<Option<BoxStream>> {
         Ok(self
-            .accept_stream_with_remote(stream, remote, Vec::new())
+            .accept_stream_with_remote(stream, remote)
             .await?
             .map(|(stream, _remote)| stream))
     }
@@ -187,9 +176,8 @@ impl SplitHttpServer {
         &self,
         stream: BoxStream,
         remote: SocketAddr,
-        trusted_x_forwarded_for: Vec<String>,
     ) -> Result<Option<(BoxStream, SocketAddr)>> {
-        let mut requests = self.requests_with_trusted(stream, remote, trusted_x_forwarded_for);
+        let mut requests = self.requests(stream, remote);
         let result = requests.recv_with_remote().await.flatten();
         // Retain the driver until this logical stream is dropped. Core runtime
         // uses requests() instead, so multiplexed sessions are all dispatched.
@@ -212,15 +200,6 @@ impl SplitHttpServer {
     /// stream through the same session logic as TCP. Dropping the
     /// returned `Requests` stops accepting and closes the endpoint.
     pub fn serve_h3(&self, endpoint: quinn::Endpoint, remote_fallback: SocketAddr) -> Requests {
-        self.serve_h3_with_trusted(endpoint, remote_fallback, Vec::new())
-    }
-    /// Like `serve_h3`, with the trusted CDN marker list.
-    pub fn serve_h3_with_trusted(
-        &self,
-        endpoint: quinn::Endpoint,
-        remote_fallback: SocketAddr,
-        trusted_x_forwarded_for: Vec<String>,
-    ) -> Requests {
         if let Ok(addr) = endpoint.local_addr() {
             crate::common::errors::log_info(format!(
                 "listening QUIC for XHTTP/3 on {}:{}",
@@ -247,12 +226,11 @@ impl SplitHttpServer {
                 };
                 let (cfg, sessions, tx, cancel) =
                     (cfg.clone(), sessions.clone(), tx.clone(), cancel.clone());
-                let trusted = trusted_x_forwarded_for.clone();
                 tokio::spawn(async move {
                     let Ok(conn) = incoming.await else {
                         return;
                     };
-                    serve_h3_conn(conn, remote_fallback, &trusted, cfg, sessions, tx, cancel).await;
+                    serve_h3_conn(conn, remote_fallback, cfg, sessions, tx, cancel).await;
                 });
             }
             endpoint.close(quinn::VarInt::from_u32(0x100), b"");
@@ -264,7 +242,6 @@ impl SplitHttpServer {
 async fn serve_h3_conn(
     conn: quinn::Connection,
     remote_fallback: SocketAddr,
-    trusted_x_forwarded_for: &[String],
     cfg: SplitHttpConfig,
     sessions: Sessions,
     accepted: mpsc::Sender<Option<(BoxStream, SocketAddr)>>,
@@ -292,14 +269,13 @@ async fn serve_h3_conn(
             _ => break,
         };
         let (cfg, sessions, accepted) = (cfg.clone(), sessions.clone(), accepted.clone());
-        let trusted = trusted_x_forwarded_for.to_vec();
         tokio::spawn(async move {
             let Ok((request, stream)) = resolver.resolve_request().await else {
                 return;
             };
             let (reader, send) = super::h3_conn::split_server(stream);
             let request = request.map(|()| reader);
-            let response = serve(request, remote, &trusted, &cfg, &sessions, &accepted, None)
+            let response = serve(request, remote, &cfg, &sessions, &accepted, None)
                 .await
                 .unwrap_or_else(|_| Response::builder().status(500).body(http::empty()).unwrap());
             super::h3_conn::respond(send, response).await;
@@ -383,24 +359,19 @@ async fn session(id: &str, cfg: &SplitHttpConfig, sessions: &Sessions) -> Arc<Ht
 async fn serve(
     mut req: Request<Reader>,
     remote: SocketAddr,
-    trusted_x_forwarded_for: &[String],
     cfg: &SplitHttpConfig,
     sessions: &Sessions,
     accepted: &mpsc::Sender<Option<(BoxStream, SocketAddr)>>,
     flush: Option<Arc<super::response_writer::FlushAcks>>,
 ) -> Result<Response<Body>> {
     let headers = req.headers().clone();
-    // Real client IP behind a localhost proxy / CDN; the
-    // download (GET) request carries it for packet-up sessions.
+    // Real client IP behind a localhost proxy; the download
+    // (GET) request carries it for packet-up sessions.
     let header_refs: Vec<(&str, &str)> = headers
         .iter()
         .filter_map(|(name, value)| value.to_str().ok().map(|value| (name.as_str(), value)))
         .collect();
-    let remote = crate::common::protocol::http::parse_x_forwarded_for(
-        &header_refs,
-        trusted_x_forwarded_for,
-        remote,
-    );
+    let remote = crate::common::protocol::http::parse_x_forwarded_for(&header_refs, remote);
     let path = cfg.get_normalized_path();
     let options = req.method() == "OPTIONS";
     let respond = |status, body, stream| {

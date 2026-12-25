@@ -134,10 +134,6 @@ pub struct SocketConfig {
     pub address_port_strategy: i32,
     #[prost(message, optional, tag = "22")]
     pub happy_eyeballs: ::core::option::Option<HappyEyeballsConfig>,
-    #[prost(string, repeated, tag = "23")]
-    pub trusted_x_forwarded_for: ::prost::alloc::vec::Vec<
-        ::prost::alloc::string::String,
-    >,
 }
 /// Nested message and enum types in `SocketConfig`.
 pub mod socket_config {

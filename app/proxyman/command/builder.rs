@@ -1254,11 +1254,10 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
         remainder.tcp_keep_alive_idle = 0;
         remainder.tcp_keep_alive_interval = 0;
         remainder.tcp_congestion.clear();
-        remainder.trusted_x_forwarded_for.clear();
         remainder.accept_proxy_protocol = false;
         if remainder != wire::transport::internet::SocketConfig::default() {
             return Err(unsupported(
-                "inbound socket fields beyond mark/keepalive/congestion/trustedXForwardedFor/acceptProxyProtocol",
+                "inbound socket fields beyond mark/keepalive/congestion/acceptProxyProtocol",
             ));
         }
         #[cfg(not(target_os = "linux"))]
@@ -1276,7 +1275,6 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
             tcp_keep_alive_idle: options.tcp_keep_alive_idle,
             tcp_keep_alive_interval: options.tcp_keep_alive_interval,
             tcp_congestion: Some(options.tcp_congestion),
-            trusted_x_forwarded_for: options.trusted_x_forwarded_for,
             accept_proxy_protocol: options.accept_proxy_protocol,
             ..Default::default()
         })
@@ -1687,7 +1685,6 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
             settings.validate_inbound()?;
             let mut hub_handler = StreamInboundHandler::new(handler, None, false, None, None);
             if let Some(options) = &socket_options {
-                // Before the hub, so it captures trustedXForwardedFor.
                 hub_handler = hub_handler.with_socket_options(options.clone());
             }
             handler = Arc::new(hub_handler.with_httpcustom_hub(

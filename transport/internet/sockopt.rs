@@ -21,12 +21,6 @@ pub struct SocketOptions {
     /// reader (distinct from receive_original_dest_address).
     #[serde(default)]
     pub accept_proxy_protocol: bool,
-    /// Go `SocketConfig.trusted_x_forwarded_for`: header names
-    /// whose presence trusts `X-Forwarded-For` for the remote
-    /// address (grpc encoding, websocket/httpupgrade/splithttp
-    /// hubs in Go).
-    #[serde(default)]
-    pub trusted_x_forwarded_for: Vec<String>,
 }
 
 pub type SocketConfig = SocketOptions;

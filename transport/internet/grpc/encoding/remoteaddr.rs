@@ -52,35 +52,29 @@ fn any_tcp_addr() -> SocketAddr {
     SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0)
 }
 
-/// Go `remoteAddrFromContext`, extended with the shared
-/// client-IP resolution: the peer address, overridden (port 0)
-/// by X-Forwarded-For alone when a
-/// configured trusted marker is present, or — with no marker
-/// list configured — when the peer is loopback (localhost
-/// listen behind a proxy/CDN tunnel). Without a peer the
+/// Peer address, overridden (port 0) by CF-Connecting-IP from
+/// a Cloudflare peer, or X-Forwarded-For from a loopback peer
+/// (localhost listen behind a proxy). Without a peer the
 /// address is `0.0.0.0:0`.
-pub fn remote_addr_from_context(ctx: &GrpcPeerContext, trusted: &[String]) -> SocketAddr {
+pub fn remote_addr_from_context(ctx: &GrpcPeerContext) -> SocketAddr {
     let remote_addr = ctx.remote_addr.unwrap_or_else(any_tcp_addr);
     let headers: Vec<(&str, &str)> = ctx
         .metadata
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    crate::common::protocol::http::parse_x_forwarded_for(&headers, trusted, remote_addr)
+    crate::common::protocol::http::parse_x_forwarded_for(&headers, remote_addr)
 }
 
-/// Go `parseTrustedXForwardedFor` shape: the resolved client
-/// address as an `Address`, or `None` when no forwarded header
-/// is believed (untrusted headers are logged and ignored).
-pub fn parse_trusted_x_forwarded_for(
-    ctx: &GrpcPeerContext,
-    trusted: &[String],
-    remote_addr: SocketAddr,
-) -> Option<Address> {
-    let resolved = remote_addr_from_context(
-        &GrpcPeerContext::new(Some(remote_addr), ctx.local_addr, ctx.metadata.clone()),
-        trusted,
-    );
+/// The resolved client address as an `Address`, or `None`
+/// when no forwarded header is believed (peer neither
+/// Cloudflare nor loopback; headers are logged and ignored).
+pub fn parse_forwarded_for(ctx: &GrpcPeerContext, remote_addr: SocketAddr) -> Option<Address> {
+    let resolved = remote_addr_from_context(&GrpcPeerContext::new(
+        Some(remote_addr),
+        ctx.local_addr,
+        ctx.metadata.clone(),
+    ));
     if resolved == remote_addr {
         None
     } else {

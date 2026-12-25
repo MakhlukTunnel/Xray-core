@@ -49,7 +49,7 @@ yang aman:
 | 🧩 **Semua di core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
 | 🚀 **Ekstensi** | SSH, SlowDNS, HTTP Custom semua protokol stream, OneRing TLS |
 | 🎯 **IP client akurat** | PROXY protocol di listen global, `x-forwarded-for` di belakang proxy localhost |
-| 📚 **313 pasangan contoh** | [Matrix config](examples/config-matrix/) lengkap protokol × transport × security (626 JSON) |
+| 📚 **312 pasangan contoh** | [Matrix config](examples/config-matrix/) lengkap protokol × transport × security (624 JSON) |
 
 ## Fitur
 
@@ -60,7 +60,7 @@ yang aman:
 | **Security** | TLS fingerprint uTLS (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
 | **Ekstensi** | SSH client+server, carrier SlowDNS, transport HTTP Custom, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
-| **Config** | Kompatibilitas JSON penuh — 313 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
+| **Config** | Kompatibilitas JSON penuh — 312 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
 ## Ekstensi
 
@@ -93,11 +93,12 @@ sendiri.
 Simple: **listen global/publik** mendapat alamat client akurat
 dari header **PROXY protocol** di layer listener
 (`acceptProxyProtocol`, misalnya HAProxy `send-proxy`) untuk semua
-protokol stream. **Listen localhost** di belakang nginx/CDN
-mengambilnya di WS, HTTPUpgrade, XHTTP, gRPC, dan HTTP Custom dari
-`x-forwarded-for` saja — dipercaya **hanya** dari peer loopback
-atau marker eksplisit `sockopt.trustedXForwardedFor`, jadi client
-langsung tidak bisa memalsukannya.
+protokol stream. Di belakang **CDN Cloudflare**,
+`cf-connecting-ip` dipercaya **hanya** dari peer di range resmi
+Cloudflare. **Listen localhost** di belakang nginx mengambilnya
+di WS, HTTPUpgrade, XHTTP, gRPC, dan HTTP Custom dari
+`x-forwarded-for` — dipercaya **hanya** dari peer loopback, jadi
+client langsung tidak bisa memalsukan kedua header itu.
 
 ### SlowDNS — carrier tunnel DNS, key optional
 

@@ -15,128 +15,64 @@ fn peer(metadata: Vec<(&str, &str)>) -> GrpcPeerContext {
     )
 }
 
-fn trusted(list: &[&str]) -> Vec<String> {
-    list.iter().map(|s| s.to_string()).collect()
-}
-
-/// The three cases of Go `TestRemoteAddrFromContext`, verbatim.
-#[test]
-fn remote_addr_from_context_go_cases() {
-    let cases = [
-        (
-            "trust X-Forwarded-For when configured",
-            vec![("X-Forwarded-For", "2.2.2.2, 3.3.3.3")],
-            vec!["X-Forwarded-For"],
-            "2.2.2.2:0",
-        ),
-        (
-            "trust X-Forwarded-For with trusted marker",
-            vec![("X-Forwarded-For", "4.4.4.4"), ("X-Trusted-CDN", "1")],
-            vec!["X-Trusted-CDN"],
-            "4.4.4.4:0",
-        ),
-        (
-            "ignore X-Forwarded-For without trusted marker",
-            vec![("X-Forwarded-For", "5.5.5.5")],
-            vec!["X-Trusted-CDN"],
-            "127.0.0.1:12345",
-        ),
-    ];
-    for (name, metadata, trusted_list, expected) in cases {
-        let remote = remote_addr_from_context(&peer(metadata), &trusted(&trusted_list));
-        assert_eq!(remote.to_string(), expected, "{name}");
-    }
-}
-
 #[test]
 fn remote_addr_from_context_matrix() {
     let peer_addr: SocketAddr = "127.0.0.1:12345".parse().unwrap();
-    // No metadata at all: peer address, trusted list irrelevant.
+    // No metadata at all: peer address.
+    assert_eq!(remote_addr_from_context(&peer(vec![])), peer_addr);
+    // Loopback peer (localhost listen behind a proxy):
+    // X-Forwarded-For believed, first hop, port 0.
     assert_eq!(
-        remote_addr_from_context(&peer(vec![]), &trusted(&["X-Trusted-CDN"])),
-        peer_addr
+        remote_addr_from_context(&peer(vec![("X-Forwarded-For", "2.2.2.2, 3.3.3.3")])).to_string(),
+        "2.2.2.2:0"
     );
-    // X-Forwarded-For present, no trusted list configured, but
-    // the peer is loopback (localhost listen behind a proxy):
-    // believed. This extends Go, which would ignore it.
-    assert_eq!(
-        remote_addr_from_context(&peer(vec![("X-Forwarded-For", "5.5.5.5")]), &trusted(&[]))
-            .to_string(),
-        "5.5.5.5:0"
-    );
-    // Same header from a non-loopback peer without a marker:
-    // ignored, real peer address kept.
+    // Non-loopback peer: ignored even with a marker header
+    // present (spoofable; no marker opt-in).
     let direct = GrpcPeerContext::new(
         Some("203.0.113.9:12345".parse().unwrap()),
         None,
-        vec![("X-Forwarded-For".into(), "5.5.5.5".into())],
+        vec![
+            ("X-Forwarded-For".into(), "5.5.5.5".into()),
+            ("X-Trusted-CDN".into(), "1".into()),
+        ],
     );
     assert_eq!(
-        remote_addr_from_context(&direct, &trusted(&[])).to_string(),
+        remote_addr_from_context(&direct).to_string(),
         "203.0.113.9:12345"
     );
     // Only X-Forwarded-For is consulted; other client-IP
     // headers never override it.
     assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![
-                ("X-Forwarded-For", "5.5.5.5"),
-                ("X-Real-IP", "6.6.6.6"),
-                ("CF-Connecting-IP", "7.7.7.7"),
-            ]),
-            &trusted(&[])
-        )
+        remote_addr_from_context(&peer(vec![
+            ("X-Forwarded-For", "5.5.5.5"),
+            ("X-Real-IP", "6.6.6.6"),
+            ("CF-Connecting-IP", "7.7.7.7"),
+        ]))
         .to_string(),
         "5.5.5.5:0"
     );
-    // Empty first value is treated as absent, even when trusted.
+    // Empty first value is treated as absent.
     assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![("X-Forwarded-For", ""), ("X-Trusted-CDN", "1")]),
-            &trusted(&["X-Trusted-CDN"])
-        ),
+        remote_addr_from_context(&peer(vec![("X-Forwarded-For", "")])),
         peer_addr
     );
     // Only the first X-Forwarded-For value is considered.
     assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![
-                ("X-Forwarded-For", "6.6.6.6"),
-                ("X-Forwarded-For", "7.7.7.7"),
-                ("X-Trusted-CDN", "1"),
-            ]),
-            &trusted(&["X-Trusted-CDN"])
-        )
+        remote_addr_from_context(&peer(vec![
+            ("X-Forwarded-For", "6.6.6.6"),
+            ("X-Forwarded-For", "7.7.7.7"),
+        ]))
         .to_string(),
         "6.6.6.6:0"
     );
     // Metadata keys match case-insensitively (grpc-go lowercases).
     assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![("x-forwarded-for", "8.8.8.8"), ("x-trusted-cdn", "1")]),
-            &trusted(&["X-Trusted-CDN"])
-        )
-        .to_string(),
+        remote_addr_from_context(&peer(vec![("x-forwarded-for", "8.8.8.8")])).to_string(),
         "8.8.8.8:0"
     );
-    // A trusted marker with an empty value still counts as present.
+    // First hop is a domain: peer address kept.
     assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![("X-Forwarded-For", "9.9.9.9"), ("X-Trusted-CDN", "")]),
-            &trusted(&["X-Trusted-CDN"])
-        )
-        .to_string(),
-        "9.9.9.9:0"
-    );
-    // Trusted but the first hop is a domain: peer address kept.
-    assert_eq!(
-        remote_addr_from_context(
-            &peer(vec![
-                ("X-Forwarded-For", "domain.example, 10.0.0.1"),
-                ("X-Trusted-CDN", "1"),
-            ]),
-            &trusted(&["X-Trusted-CDN"])
-        ),
+        remote_addr_from_context(&peer(vec![("X-Forwarded-For", "domain.example, 10.0.0.1")])),
         peer_addr
     );
     // IPv6 first hop, bracketed and bare; IPv4-mapped becomes IPv4.
@@ -147,33 +83,25 @@ fn remote_addr_from_context_matrix() {
         (" 198.51.100.10 , 10.0.0.1", "198.51.100.10:0"),
     ] {
         assert_eq!(
-            remote_addr_from_context(
-                &peer(vec![("X-Forwarded-For", value), ("X-Trusted-CDN", "1")]),
-                &trusted(&["X-Trusted-CDN"])
-            )
-            .to_string(),
+            remote_addr_from_context(&peer(vec![("X-Forwarded-For", value)])).to_string(),
             expected,
             "{value}"
         );
     }
-    // No peer in context: 0.0.0.0:0, and a trusted forwarded
-    // address still overrides it.
-    let no_peer = GrpcPeerContext::default();
+    // No peer in context: 0.0.0.0:0, and X-Forwarded-For does
+    // not override it (the peer is not loopback).
     assert_eq!(
-        remote_addr_from_context(&no_peer, &trusted(&[])).to_string(),
+        remote_addr_from_context(&GrpcPeerContext::default()).to_string(),
         "0.0.0.0:0"
     );
     let no_peer_forwarded = GrpcPeerContext::new(
         None,
         None,
-        vec![
-            ("x-forwarded-for".into(), "2.2.2.2".into()),
-            ("x-trusted-cdn".into(), "1".into()),
-        ],
+        vec![("x-forwarded-for".into(), "2.2.2.2".into())],
     );
     assert_eq!(
-        remote_addr_from_context(&no_peer_forwarded, &trusted(&["X-Trusted-CDN"])).to_string(),
-        "2.2.2.2:0"
+        remote_addr_from_context(&no_peer_forwarded).to_string(),
+        "0.0.0.0:0"
     );
 }
 
@@ -221,9 +149,7 @@ fn parse_address_go_matrix() {
 /// Interop: run testing/interop/grpc/remoteaddr.go built from the
 /// Go baseline; it prints family + String() for the same input
 /// matrix through common/net.ParseAddress, compared here against
-/// parse_address_go. The unexported remoteAddrFromContext itself
-/// is covered by the baseline's own TestRemoteAddrFromContext,
-/// whose three cases are mirrored above.
+/// parse_address_go.
 #[test]
 #[ignore = "needs Go interop driver via XRAY_GRPC189_GO"]
 fn parse_address_interop_go() {

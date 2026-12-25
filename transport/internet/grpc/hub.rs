@@ -22,10 +22,10 @@ use tokio::sync::{Mutex, mpsc};
 /// stream is accepted, and unknown services/methods get a
 /// trailers-only `grpc-status: 12` response, like grpc-go.
 ///
-/// `remote` is the peer address. Forwarded client-IP headers
-/// are believed only from a loopback peer here (this entry
-/// point takes no trusted-marker list); the resolved address
-/// is discarded, so callers needing it should use
+/// `remote` is the peer address. CF-Connecting-IP is believed
+/// only from a Cloudflare peer, X-Forwarded-For only from a
+/// loopback peer; the resolved address is
+/// discarded, so callers needing it should use
 /// [`server_requests_resolved`].
 ///
 /// The receiver closes when the connection ends; a handshake or
@@ -36,7 +36,7 @@ pub fn server_requests(
     remote: SocketAddr,
 ) -> mpsc::Receiver<Result<BoxStream>> {
     let (tx, rx) = mpsc::channel(64);
-    let mut inner = server_requests_resolved(stream, config, remote, Vec::new());
+    let mut inner = server_requests_resolved(stream, config, remote);
     tokio::spawn(async move {
         while let Some(item) = inner.recv().await {
             if tx.send(item.map(|(stream, _remote)| stream)).await.is_err() {
@@ -47,14 +47,13 @@ pub fn server_requests(
     rx
 }
 
-/// Like [`server_requests`], but each stream carries its remote
-/// address resolved through the trusted `X-Forwarded-For`
-/// markers, as Go `remoteAddrFromContext` does.
+/// Like [`server_requests`], but each stream carries its
+/// remote address (CF-Connecting-IP from a Cloudflare peer,
+/// X-Forwarded-For from a loopback peer).
 pub fn server_requests_resolved(
     stream: BoxStream,
     config: GrpcConfig,
     remote: SocketAddr,
-    trusted_x_forwarded_for: Vec<String>,
 ) -> mpsc::Receiver<Result<(BoxStream, SocketAddr)>> {
     let (tx, rx) = mpsc::channel(64);
     tokio::spawn(async move {
@@ -131,32 +130,19 @@ pub fn server_requests_resolved(
                 let _ = respond.send_response(response.body(()).unwrap(), true);
                 continue;
             };
-            // Resolve the remote address exactly like Go: peer
-            // address, overridden only by a trusted
-            // X-Forwarded-For marker (none via the public API,
-            // which logs and ignores the header).
+            // Peer address, overridden by CF-Connecting-IP from
+            // a Cloudflare peer or X-Forwarded-For from a
+            // loopback peer.
             let mut metadata: Vec<(String, String)> = Vec::new();
-            for name in ["x-forwarded-for"] {
+            for name in ["cf-connecting-ip", "x-forwarded-for"] {
                 for value in request.headers().get_all(name).iter() {
                     if let Ok(value) = value.to_str() {
                         metadata.push((name.to_string(), value.to_string()));
                     }
                 }
             }
-            // Marker headers other than X-Forwarded-For itself
-            // must also be visible to the trusted check.
-            for marker in &trusted_x_forwarded_for {
-                if marker.eq_ignore_ascii_case("x-forwarded-for") {
-                    continue;
-                }
-                for value in request.headers().get_all(marker.as_str()).iter() {
-                    if let Ok(value) = value.to_str() {
-                        metadata.push((marker.clone(), value.to_string()));
-                    }
-                }
-            }
             let ctx = GrpcPeerContext::new(Some(remote), None, metadata);
-            let resolved_remote = remote_addr_from_context(&ctx, &trusted_x_forwarded_for);
+            let resolved_remote = remote_addr_from_context(&ctx);
             let response = http::Response::builder()
                 .status(200)
                 .header("content-type", "application/grpc")
@@ -180,15 +166,12 @@ pub fn server_requests_resolved(
     rx
 }
 
-/// Counterpart of Go `grpc.Listener`: carries the
-/// `sockopt.trustedXForwardedFor` marker list from the stream
-/// socket settings into the Tun/TunMulti connection constructors,
-/// and accepts real HTTP/2 gRPC streams (one byte stream per
-/// Tun/TunMulti stream, multiplexed connections included).
+/// Counterpart of Go `grpc.Listener`: accepts real HTTP/2
+/// gRPC streams (one byte stream per Tun/TunMulti stream,
+/// multiplexed connections included).
 pub struct GrpcListener {
     config: GrpcConfig,
     local_addr: SocketAddr,
-    trusted_x_forwarded_for: Vec<String>,
     incoming: Mutex<mpsc::Receiver<Result<(BoxStream, SocketAddr)>>>,
     accept_task: tokio::task::JoinHandle<()>,
 }
@@ -230,12 +213,8 @@ impl GrpcListener {
             config.get_tun_multi_stream_name()
         ));
         let local_addr = listener.local_addr()?;
-        let trusted_x_forwarded_for = socket_options
-            .map(|options| options.trusted_x_forwarded_for.clone())
-            .unwrap_or_default();
         let (tx, rx) = mpsc::channel(64);
         let accept_config = config.clone();
-        let accept_trusted = trusted_x_forwarded_for.clone();
         let accept_task = tokio::spawn(async move {
             loop {
                 let (stream, remote) = match listener.accept().await {
@@ -246,12 +225,8 @@ impl GrpcListener {
                     }
                 };
                 let tx = tx.clone();
-                let mut requests = server_requests_resolved(
-                    Box::pin(stream),
-                    accept_config.clone(),
-                    remote,
-                    accept_trusted.clone(),
-                );
+                let mut requests =
+                    server_requests_resolved(Box::pin(stream), accept_config.clone(), remote);
                 tokio::spawn(async move {
                     while let Some(item) = requests.recv().await {
                         // A failed connection is logged by the
@@ -269,7 +244,6 @@ impl GrpcListener {
         Ok(Self {
             config,
             local_addr,
-            trusted_x_forwarded_for,
             incoming: Mutex::new(rx),
             accept_task,
         })
@@ -279,19 +253,15 @@ impl GrpcListener {
         &self.config
     }
 
-    pub fn trusted_x_forwarded_for(&self) -> &[String] {
-        &self.trusted_x_forwarded_for
-    }
-
     /// Go `Listener.Tun`: build the hunk connection for one stream,
     /// resolving its addresses from the stream context.
     pub fn tun(&self, ctx: &GrpcPeerContext) -> HunkConnection {
-        HunkConnection::new(ctx, &self.trusted_x_forwarded_for)
+        HunkConnection::new(ctx)
     }
 
     /// Go `Listener.TunMulti`: same for a multi-hunk stream.
     pub fn tun_multi(&self, ctx: &GrpcPeerContext) -> MultiConnection {
-        MultiConnection::new(ctx, &self.trusted_x_forwarded_for)
+        MultiConnection::new(ctx)
     }
 
     pub fn local_addr(&self) -> Result<SocketAddr> {

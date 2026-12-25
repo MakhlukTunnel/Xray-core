@@ -135,7 +135,6 @@ pub(super) async fn handshake(
     stream: BoxStream,
     heartbeat: u32,
     remote_addr: std::net::SocketAddr,
-    trusted_x_forwarded_for: &[String],
 ) -> Result<Accepted> {
     let mut stream = BufReader::new(stream);
     let result = tokio::time::timeout(Duration::from_secs(4), async {
@@ -217,11 +216,8 @@ pub(super) async fn handshake(
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    let remote_addr = crate::common::protocol::http::parse_x_forwarded_for(
-        &header_refs,
-        trusted_x_forwarded_for,
-        remote_addr,
-    );
+    let remote_addr =
+        crate::common::protocol::http::parse_x_forwarded_for(&header_refs, remote_addr);
     Ok(Accepted {
         stream,
         remote_addr,

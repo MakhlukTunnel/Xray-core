@@ -17,7 +17,7 @@
 - [`config-matrix/`](config-matrix/): the complete
   protocol x transport x security matrix plus carriers,
   finalmask layers, top-level features, settings variants and
-  every TLS fingerprint name (313 client+server pairs / 626 JSON), with
+  every TLS fingerprint name (312 client+server pairs / 624 JSON), with
   invalid/unsupported combinations recorded in its README.
 
 Before use, replace the example values everywhere:

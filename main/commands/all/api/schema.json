@@ -4716,13 +4716,6 @@
           "number": 22,
           "repeated": false,
           "type": "xray.transport.internet.HappyEyeballsConfig"
-        },
-        {
-          "kind": 9,
-          "name": "trustedXForwardedFor",
-          "number": 23,
-          "repeated": true,
-          "type": ""
         }
       ],
       "map_entry": false

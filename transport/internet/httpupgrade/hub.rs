@@ -35,7 +35,6 @@ impl HttpUpgradeHub {
             host,
             Some(path.as_str()),
             addr,
-            &[],
         )
         .await
         {
@@ -58,15 +57,14 @@ pub(super) async fn accept_stream(
     path: Option<&str>,
 ) -> Result<crate::common::net::BoxStream> {
     Ok(
-        accept_stream_with_remote(stream, host, path, SocketAddr::from(([0, 0, 0, 0], 0)), &[])
+        accept_stream_with_remote(stream, host, path, SocketAddr::from(([0, 0, 0, 0], 0)))
             .await?
             .0,
     )
 }
 
 /// Like `accept_stream`, also resolving the real client address
-/// from X-Forwarded-For when the peer is loopback or a
-/// `trustedXForwardedFor` marker header is present (see
+/// from X-Forwarded-For when the peer is loopback (see
 /// `common::protocol::http::parse_x_forwarded_for`). A global
 /// listen gets the accurate address from PROXY protocol.
 pub(super) async fn accept_stream_with_remote(
@@ -74,12 +72,11 @@ pub(super) async fn accept_stream_with_remote(
     host: Option<&str>,
     path: Option<&str>,
     remote_addr: SocketAddr,
-    trusted_x_forwarded_for: &[String],
 ) -> Result<(crate::common::net::BoxStream, SocketAddr)> {
     use crate::common::errors::Error;
     tokio::time::timeout(
         std::time::Duration::from_secs(10),
-        accept_inner(stream, host, path, remote_addr, trusted_x_forwarded_for),
+        accept_inner(stream, host, path, remote_addr),
     )
     .await
     .map_err(|_| Error::Protocol("HTTPUpgrade handshake timed out".into()))?
@@ -90,7 +87,6 @@ async fn accept_inner(
     host: Option<&str>,
     path: Option<&str>,
     remote_addr: SocketAddr,
-    trusted_x_forwarded_for: &[String],
 ) -> Result<(crate::common::net::BoxStream, SocketAddr)> {
     use crate::common::errors::Error;
     use tokio::io::AsyncWriteExt;
@@ -203,11 +199,8 @@ async fn accept_inner(
                     .map(|value| (h.name, value.trim()))
             })
             .collect();
-        let remote_addr = crate::common::protocol::http::parse_x_forwarded_for(
-            &header_refs,
-            trusted_x_forwarded_for,
-            remote_addr,
-        );
+        let remote_addr =
+            crate::common::protocol::http::parse_x_forwarded_for(&header_refs, remote_addr);
         return Ok((
             Box::pin(super::httpupgrade::UpgradedStream::new(stream, pending)),
             remote_addr,

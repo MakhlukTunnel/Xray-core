@@ -3,17 +3,17 @@ use std::net::SocketAddr;
 
 /// Counterpart of Go `encoding.NewMultiHunkConn`: like
 /// `NewHunkConn`, remote/local addresses are resolved from the
-/// stream context at construction, honoring trusted
-/// `X-Forwarded-For` markers.
+/// stream context at construction; CF-Connecting-IP is believed only
+/// from a Cloudflare peer, X-Forwarded-For only from loopback.
 pub struct MultiConnection {
     remote_addr: SocketAddr,
     local_addr: SocketAddr,
 }
 
 impl MultiConnection {
-    pub fn new(ctx: &GrpcPeerContext, trusted_x_forwarded_for: &[String]) -> Self {
+    pub fn new(ctx: &GrpcPeerContext) -> Self {
         Self {
-            remote_addr: remote_addr_from_context(ctx, trusted_x_forwarded_for),
+            remote_addr: remote_addr_from_context(ctx),
             local_addr: local_addr_from_context(ctx),
         }
     }
@@ -29,6 +29,6 @@ impl MultiConnection {
 
 impl Default for MultiConnection {
     fn default() -> Self {
-        Self::new(&GrpcPeerContext::default(), &[])
+        Self::new(&GrpcPeerContext::default())
     }
 }

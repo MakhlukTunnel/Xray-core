@@ -13,7 +13,8 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 /// Counterpart of Go `encoding.NewHunkConn`: the connection's
 /// remote/local addresses are resolved from the stream context at
-/// construction, honoring trusted `X-Forwarded-For` markers.
+/// construction; CF-Connecting-IP is believed only
+/// from a Cloudflare peer, X-Forwarded-For only from loopback.
 pub struct HunkConnection {
     pub buffer: Vec<u8>,
     remote_addr: SocketAddr,
@@ -21,10 +22,10 @@ pub struct HunkConnection {
 }
 
 impl HunkConnection {
-    pub fn new(ctx: &GrpcPeerContext, trusted_x_forwarded_for: &[String]) -> Self {
+    pub fn new(ctx: &GrpcPeerContext) -> Self {
         Self {
             buffer: Vec::new(),
-            remote_addr: remote_addr_from_context(ctx, trusted_x_forwarded_for),
+            remote_addr: remote_addr_from_context(ctx),
             local_addr: local_addr_from_context(ctx),
         }
     }
@@ -40,7 +41,7 @@ impl HunkConnection {
 
 impl Default for HunkConnection {
     fn default() -> Self {
-        Self::new(&GrpcPeerContext::default(), &[])
+        Self::new(&GrpcPeerContext::default())
     }
 }
 

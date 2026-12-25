@@ -576,7 +576,7 @@ mod tests {
                 "streamSettings": {"network": "kcp",
                     "kcpSettings": {"mtu": 1350, "tti": 50,
                         "header": {"type": "srtp"}, "seed": "example-password"},
-                    "sockopt": {"trustedXForwardedFor": ["X-Trusted-CDN"]}}
+                    "sockopt": {"acceptProxyProtocol": true}}
             }],
             "outbounds": [{"tag": "direct", "protocol": "freedom"}]
         }))
@@ -596,7 +596,7 @@ mod tests {
         let stream = receiver.stream_settings.unwrap();
         assert_eq!(stream.protocol_name, "mkcp");
         let socket = stream.socket_settings.unwrap();
-        assert_eq!(socket.trusted_x_forwarded_for, ["X-Trusted-CDN"]);
+        assert!(socket.accept_proxy_protocol);
         let loaded = crate::core::load_config("protobuf", &bytes).unwrap();
         assert_eq!(loaded.build().unwrap().inbounds.len(), 1);
         // tproxy enum: Go TProxyMode TProxy=1, Redirect=2

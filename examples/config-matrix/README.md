@@ -4,7 +4,7 @@
 
 ### Every supported combination. One client + server pair each.
 
-**313 pairs · 626 JSON files · all validated with `xray test`**
+**312 pairs · 624 JSON files · all validated with `xray test`**
 
 [Project README](../../README.md) · [Examples](../) ·
 [Releases](https://github.com/MakhlukTunnel/Xray-core/releases)
@@ -49,7 +49,9 @@ and exit via freedom with the firewall allow rule.
 > SSH, SlowDNS, HTTP Custom, UDPGW, dns-router and OneRing are
 > xray-rs extensions. Everything else tracks official Xray-core
 > 26.12.22. HTTP Custom works inbound + outbound for every stream
-> protocol, with accurate client IP from trusted proxy headers.
+> protocol, with accurate client IP: PROXY protocol on a global
+> listen, CF-Connecting-IP only from a Cloudflare peer,
+> X-Forwarded-For only from a loopback peer.
 
 ## Protocol x transport x security (61 pairs)
 
@@ -273,7 +275,7 @@ and exit via freedom with the firewall allow rule.
 | sniffing domainsExcluded + metadataOnly | [`feature-sniffing-domains-excluded/client.json`](feature-sniffing-domains-excluded/client.json) | [`feature-sniffing-domains-excluded/server.json`](feature-sniffing-domains-excluded/server.json) |
 | sniffing ipsExcluded + routeOnly | [`feature-sniffing-ips-excluded/client.json`](feature-sniffing-ips-excluded/client.json) | [`feature-sniffing-ips-excluded/server.json`](feature-sniffing-ips-excluded/server.json) |
 
-## Settings variants (116 pairs)
+## Settings variants (115 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -288,7 +290,6 @@ and exit via freedom with the firewall allow rule.
 | Shadowsocks method xchacha20-poly1305 | [`shadowsocks-method-xchacha20-poly1305/client.json`](shadowsocks-method-xchacha20-poly1305/client.json) | [`shadowsocks-method-xchacha20-poly1305/server.json`](shadowsocks-method-xchacha20-poly1305/server.json) |
 | VLESS XHTTP xmux + mode stream-up | [`vless-xhttp-xmux/client.json`](vless-xhttp-xmux/client.json) | [`vless-xhttp-xmux/server.json`](vless-xhttp-xmux/server.json) |
 | VLESS sockopt dialerProxy (chain via direct outbound) | [`vless-sockopt-dialer-proxy/client.json`](vless-sockopt-dialer-proxy/client.json) | [`vless-sockopt-dialer-proxy/server.json`](vless-sockopt-dialer-proxy/server.json) |
-| VLESS gRPC sockopt trustedXForwardedFor (server) | [`vless-grpc-trusted-xff/client.json`](vless-grpc-trusted-xff/client.json) | [`vless-grpc-trusted-xff/server.json`](vless-grpc-trusted-xff/server.json) |
 | VLESS gRPC multiMode + idle timeout | [`vless-grpc-multi-mode/client.json`](vless-grpc-multi-mode/client.json) | [`vless-grpc-multi-mode/server.json`](vless-grpc-multi-mode/server.json) |
 | VLESS WebSocket headers + heartbeatPeriod | [`vless-ws-headers-heartbeat/client.json`](vless-ws-headers-heartbeat/client.json) | [`vless-ws-headers-heartbeat/server.json`](vless-ws-headers-heartbeat/server.json) |
 | TLS fingerprint chrome + alpn h2/http1.1 + allowInsecure false | [`vless-tls-fingerprint-alpn/client.json`](vless-tls-fingerprint-alpn/client.json) | [`vless-tls-fingerprint-alpn/server.json`](vless-tls-fingerprint-alpn/server.json) |
@@ -422,7 +423,7 @@ and exit via freedom with the firewall allow rule.
 | REALITY fingerprint unsafe/hellogolang/TLS1.2-only profiles | REALITY Build rejects them exactly like Go; use a modern uTLS profile |
 | xhttp congestion brutal | Go panics in splithttp dialer/Accept switch; xray-rs errors instead (recorded) |
 | dokodemo-door tproxy inbound via JSON sockopt.tproxy | infra/conf rejects inbound sockopt.tproxy as Unsupported; tproxy is wired in the Android FFI client (dokodemo-door + sockopt) and via builder API |
-| outbound sockopt mark/tcpFastOpen/tcpKeepAliveInterval/domainStrategy | infra/conf rejects sockopt fields beyond dialerProxy/trustedXForwardedFor as Unsupported |
+| outbound sockopt mark/tcpFastOpen/tcpKeepAliveInterval/domainStrategy | infra/conf rejects sockopt fields beyond dialerProxy as Unsupported |
 | routing geosite:/geoip: rules without .dat assets | config build needs geosite.dat/geoip.dat in the asset directory; examples use domain:/CIDR rules instead |
 | ssh/slowdns/httpcustom/mixed/udpgw/dns-router in Go binary | xray-rs extensions; Go Xray-core has no such protocols (marked in descriptions) |
 

@@ -327,8 +327,7 @@ impl StreamInboundHandler {
     pub fn with_httpcustom_hub(mut self, custom_response: Vec<u8>, strip_prelude: bool) -> Self {
         self.httpcustom_hub = Some(
             crate::transport::internet::httpcustom::Hub::new(custom_response)
-                .with_strip_prelude(strip_prelude)
-                .with_trusted_x_forwarded_for(self.trusted_x_forwarded_for()),
+                .with_strip_prelude(strip_prelude),
         );
         self
     }
@@ -337,12 +336,6 @@ impl StreamInboundHandler {
     pub fn with_accept_proxy_protocol(mut self, accept: bool) -> Self {
         self.accept_proxy_protocol = accept;
         self
-    }
-    fn trusted_x_forwarded_for(&self) -> Vec<String> {
-        self.socket_options
-            .as_ref()
-            .map(|options| options.trusted_x_forwarded_for.clone())
-            .unwrap_or_default()
     }
     async fn accept_stream(
         &self,
@@ -384,10 +377,9 @@ impl StreamInboundHandler {
             ));
             return Ok((stream, accepted.request.addr));
         }
-        let trusted = self.trusted_x_forwarded_for();
         if let Some(ref xhttp) = self.splithttp_server {
             let (accepted, remote_addr) = xhttp
-                .accept_stream_with_remote(stream, remote_addr, trusted)
+                .accept_stream_with_remote(stream, remote_addr)
                 .await?
                 .ok_or(Error::Closed)?;
             return Ok((accepted, remote_addr));
@@ -397,16 +389,14 @@ impl StreamInboundHandler {
                 host.as_deref(),
                 path.as_deref(),
                 remote_addr,
-                &trusted,
             )
             .await?;
             return Ok((accepted, remote_addr));
         } else if self.is_ws {
-            return WebSocketStream::server_handshake_with_trusted(
+            return WebSocketStream::server_handshake_with_metadata(
                 stream,
                 remote_addr,
                 self.ws_heartbeat,
-                &trusted,
             )
             .await;
         }
@@ -444,7 +434,6 @@ impl StreamInboundHandler {
                 stream,
                 grpc.clone(),
                 remote_addr,
-                self.trusted_x_forwarded_for(),
             );
             while let Some(request) = requests.recv().await {
                 let (stream, remote_addr) = match request {
@@ -492,8 +481,7 @@ impl StreamInboundHandler {
             } else if let Some(tls) = &self.tls_server {
                 stream = tls.accept(stream).await?;
             }
-            let mut requests =
-                xhttp.requests_with_trusted(stream, remote_addr, self.trusted_x_forwarded_for());
+            let mut requests = xhttp.requests(stream, remote_addr);
             while let Some(request) = requests.recv_with_remote().await {
                 let Some((stream, remote_addr)) = request else {
                     continue;
@@ -691,8 +679,7 @@ impl InboundHandler for StreamInboundHandler {
             crate::transport::internet::finalmask::quinn_socket(conn, bound),
             runtime,
         )?;
-        let mut requests =
-            xhttp.serve_h3_with_trusted(endpoint, bound, self.trusted_x_forwarded_for());
+        let mut requests = xhttp.serve_h3(endpoint, bound);
         let inner = self.inner.clone();
         let sniffing = self.sniffing_request.clone();
         let stop = cancel.clone();

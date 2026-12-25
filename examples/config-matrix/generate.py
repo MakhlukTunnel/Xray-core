@@ -747,9 +747,6 @@ proto_pair("vless", "xhttp", "tls", name="vless-xhttp-xmux",
 proto_pair("vless", "tcp", "tls", name="vless-sockopt-dialer-proxy",
            desc="VLESS sockopt dialerProxy (chain via direct outbound)",
            client_extra={"sockopt": {"dialerProxy": "direct"}})
-proto_pair("vless", "grpc", "tls", name="vless-grpc-trusted-xff",
-           desc="VLESS gRPC sockopt trustedXForwardedFor (server)",
-           server_extra={"sockopt": {"trustedXForwardedFor": ["X-Forwarded-For"]}})
 proto_pair("vless", "grpc", "tls", name="vless-grpc-multi-mode",
            desc="VLESS gRPC multiMode + idle timeout",
            client_extra={"grpcSettings": {"serviceName": "grpc-service", "multiMode": True, "idle_timeout": 60, "health_check_timeout": 20, "permit_without_stream": False, "initial_windows_size": 0}},
@@ -1059,7 +1056,7 @@ pair("other-protocols", "freedom-fragment-noises",
      server([{"tag": "in", "listen": "0.0.0.0", "port": 10086, "protocol": "dokodemo-door",
               "settings": {"address": "127.0.0.1", "port": 80, "network": "tcp,udp"}}]))
 INVALID.append(("dokodemo-door tproxy inbound via JSON sockopt.tproxy", "infra/conf rejects inbound sockopt.tproxy as Unsupported; tproxy is wired in the Android FFI client (dokodemo-door + sockopt) and via builder API"))
-INVALID.append(("outbound sockopt mark/tcpFastOpen/tcpKeepAliveInterval/domainStrategy", "infra/conf rejects sockopt fields beyond dialerProxy/trustedXForwardedFor as Unsupported"))
+INVALID.append(("outbound sockopt mark/tcpFastOpen/tcpKeepAliveInterval/domainStrategy", "infra/conf rejects sockopt fields beyond dialerProxy as Unsupported"))
 pair("other-protocols", "socks-inbound-auth-udp",
      "SOCKS inbound password auth + udp + ip",
      client([freedom()], inbounds=[{"tag": "socks-in", "listen": "127.0.0.1", "port": 10808,
@@ -1365,7 +1362,9 @@ def write_all():
         "> SSH, SlowDNS, HTTP Custom, UDPGW, dns-router and OneRing are",
         "> xray-rs extensions. Everything else tracks official Xray-core",
         "> 26.12.22. HTTP Custom works inbound + outbound for every stream",
-        "> protocol, with accurate client IP from trusted proxy headers.",
+        "> protocol, with accurate client IP: PROXY protocol on a global",
+        "> listen, CF-Connecting-IP only from a Cloudflare peer,",
+        "> X-Forwarded-For only from a loopback peer.",
         "",
     ]
     order = ["protocol-transport-security", "carriers", "other-protocols", "features"]
