@@ -51,12 +51,12 @@ strip = "symbols"
 
 [dependencies]
 aes = { version = "0.9", default-features = false }
-aes-gcm = "0.11"
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 async-trait = "0.1"
 blake2 = { version = "0.11", default-features = false }
 brotli = { version = "3.5", default-features = false, features = ["std"] }
 bytes = "1.7"
-chacha20poly1305 = "0.11"
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 ed25519-dalek = { version = "=3.0.0-pre.7", default-features = false, features = ["alloc", "fast"] }
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 # Certificate compression (RFC 8879) for Firefox uTLS profiles;
@@ -77,7 +77,6 @@ p256 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc"
 # ECH HPKE DHKEM P-384/P-521 (already in the lockfile transitively).
 p384 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 p521 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
-primefield = { version = "=0.14.0-rc.9", default-features = false }
 prost = "0.14"
 quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 quinn-proto = { version = "=0.11.19", default-features = false }
@@ -89,7 +88,9 @@ regex = { version = "1.10", default-features = false, features = ["std", "perf",
 rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }
 regex-syntax = "0.8"
 russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
-# russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0.
+# russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0;
+# primefield 0.14.0-rc.9 arrives transitively via the pinned p256/p384/p521
+# above (lockfile), so no direct primefield pin is needed.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-pki-types = "1.8"
 serde = { version = "1.0", default-features = false, features = ["derive", "std", "alloc"] }
@@ -99,7 +100,6 @@ sha2 = "0.11"
 sha3 = { version = "0.11", default-features = false }
 smux = { version = "=0.2.0", path = "vendor/smux" }
 socket2 = { version = "=0.5.10", default-features = false, features = ["all"] }
-thiserror = "2"
 time = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1.40", default-features = false, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

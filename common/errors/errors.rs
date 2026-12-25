@@ -231,56 +231,88 @@ pub fn log_error_inner(inner: impl fmt::Display, msg: impl fmt::Display) {
     do_log(Severity::Error, Some(inner.to_string()), msg.to_string());
 }
 
-use thiserror::Error;
-
-#[derive(Error, Debug)]
+// Hand-written Display/Error/From (formerly thiserror derive):
+// messages and source() chains are identical, including the
+// transparent variants forwarding source() to the wrapped error.
+#[derive(Debug)]
 pub enum Error {
-    #[error("IO error: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("{message}")]
+    Io(std::io::Error),
     SocketOp {
         message: String,
-        #[source]
         source: std::sync::Arc<Error>,
     },
-    #[error("Address parse error: {0}")]
     AddressParse(String),
-    #[error("Invalid protocol: {0}")]
     Protocol(String),
-    #[error("Authentication failed: {0}")]
     AuthFailed(String),
-    #[error("Crypto error: {0}")]
     Crypto(String),
-    #[error("Configuration error: {0}")]
     Config(String),
-    #[error("Unsupported feature: {0}")]
     Unsupported(String),
-    #[error("Handler not found: {0}")]
     NotFound(String),
-    #[error("Connection closed")]
     Closed,
-    #[error("app/dns: empty domain name")]
     DnsEmptyDomain,
-    #[error(transparent)]
     Context(std::sync::Arc<ContextError>),
-    #[error("app/dns: record not found")]
     DnsRecordNotFound,
-    #[error(transparent)]
-    Multi(#[from] super::multi_error::MultiError),
-    #[error("rcode: {0}")]
+    Multi(super::multi_error::MultiError),
     DnsRCode(u16),
-    #[error("features/dns: empty response")]
     DnsEmptyResponse,
-    #[error("End of file")]
     Eof,
-    #[error("Timeout")]
     Timeout,
-    #[error("Buffer overflow")]
     BufferOverflow,
-    #[error("{0}")]
     Message(String),
-    #[error("Other error: {0}")]
     Other(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "IO error: {error}"),
+            Self::SocketOp { message, .. } => write!(f, "{message}"),
+            Self::AddressParse(value) => write!(f, "Address parse error: {value}"),
+            Self::Protocol(value) => write!(f, "Invalid protocol: {value}"),
+            Self::AuthFailed(value) => write!(f, "Authentication failed: {value}"),
+            Self::Crypto(value) => write!(f, "Crypto error: {value}"),
+            Self::Config(value) => write!(f, "Configuration error: {value}"),
+            Self::Unsupported(value) => write!(f, "Unsupported feature: {value}"),
+            Self::NotFound(value) => write!(f, "Handler not found: {value}"),
+            Self::Closed => write!(f, "Connection closed"),
+            Self::DnsEmptyDomain => write!(f, "app/dns: empty domain name"),
+            Self::Context(context) => write!(f, "{context}"),
+            Self::DnsRecordNotFound => write!(f, "app/dns: record not found"),
+            Self::Multi(multi) => write!(f, "{multi}"),
+            Self::DnsRCode(value) => write!(f, "rcode: {value}"),
+            Self::DnsEmptyResponse => write!(f, "features/dns: empty response"),
+            Self::Eof => write!(f, "End of file"),
+            Self::Timeout => write!(f, "Timeout"),
+            Self::BufferOverflow => write!(f, "Buffer overflow"),
+            Self::Message(value) => write!(f, "{value}"),
+            Self::Other(value) => write!(f, "Other error: {value}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            Self::SocketOp { source, .. } => Some(&**source),
+            // Transparent: forward to the wrapped error's source.
+            Self::Context(context) => std::error::Error::source(&**context),
+            Self::Multi(multi) => std::error::Error::source(multi),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<super::multi_error::MultiError> for Error {
+    fn from(multi: super::multi_error::MultiError) -> Self {
+        Self::Multi(multi)
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -321,12 +353,22 @@ impl Clone for Error {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("{message} > {inner}")]
+#[derive(Debug)]
 pub struct ContextError {
     pub message: String,
-    #[source]
     pub inner: Error,
+}
+
+impl fmt::Display for ContextError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} > {}", self.message, self.inner)
+    }
+}
+
+impl std::error::Error for ContextError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.inner)
+    }
 }
 
 impl Error {
