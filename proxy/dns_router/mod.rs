@@ -27,8 +27,6 @@ use crate::common::net::{BoxStream, DatagramSocket};
 use crate::features::inbound::{InboundHandler, InboundResult};
 use async_trait::async_trait;
 use std::collections::VecDeque;
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -196,18 +194,46 @@ pub fn question(packet: &[u8], name: &mut [u8; 255]) -> Option<(usize, usize)> {
             return Some((used, end + 4));
         }
         let label = packet.get(pos..pos + len)?;
-        name[used..used + len].copy_from_slice(label);
-        name[used..used + len].make_ascii_lowercase();
+        // Copy + lowercase in one pass over the label.
+        for (dst, src) in name[used..used + len].iter_mut().zip(label) {
+            *dst = src.to_ascii_lowercase();
+        }
         used += len;
         pos += len;
     }
 }
 
-fn fingerprint(state: &RandomState, name: &[u8], packet: &[u8], end: usize) -> u64 {
-    let mut h = state.build_hasher();
-    h.write(name);
-    h.write(&packet[end - 4..end]);
-    h.finish()
+/// Keyed question fingerprint binding a reply to its query (with
+/// the rewritten ID and the connected backend socket). The seed is
+/// random per server and never leaves the process, so a fast
+/// rotate-multiply hash (FxHash-style) replaces SipHash on this
+/// per-packet path; it is not a cryptographic MAC and does not
+/// need to be one for a loopback backend that is the only sender
+/// the connected socket accepts.
+fn fingerprint(seed: u64, name: &[u8], packet: &[u8], end: usize) -> u64 {
+    const K: u64 = 0x517c_c1b7_2722_0a95;
+    let mut h = seed ^ (name.len() as u64).wrapping_mul(K);
+    let mut chunks = name.chunks_exact(8);
+    for chunk in &mut chunks {
+        h = (h.rotate_left(5) ^ u64::from_le_bytes(chunk.try_into().expect("8 bytes")))
+            .wrapping_mul(K);
+    }
+    let tail = chunks.remainder();
+    if !tail.is_empty() {
+        let mut last = [0u8; 8];
+        last[..tail.len()].copy_from_slice(tail);
+        h = (h.rotate_left(5) ^ u64::from_le_bytes(last) ^ (tail.len() as u64) << 56)
+            .wrapping_mul(K);
+    }
+    // QTYPE + QCLASS.
+    h = (h.rotate_left(5)
+        ^ u32::from_be_bytes(packet[end - 4..end].try_into().expect("4 bytes")) as u64)
+        .wrapping_mul(K);
+    // Splitmix-style final avalanche.
+    h ^= h >> 32;
+    h = h.wrapping_mul(0xd6e8_feb8_6659_fd93);
+    h ^= h >> 32;
+    h
 }
 
 /// Label-boundary suffix match on canonical wire names.
@@ -320,9 +346,13 @@ fn stamp_resolver_ip(
     }
     match opt_rdata {
         Some((rdlen_pos, rdata_end)) => {
-            // Rebuild OPT RDATA without any client-supplied stamp.
+            // Validate options first and measure what survives
+            // without a client-supplied stamp; mutate only once
+            // the whole RDATA is known good. The common case (no
+            // stamp yet, OPT last) is a plain append: no
+            // allocation, no copy of the existing options.
             let rdata_start = rdlen_pos + 2;
-            let mut kept = Vec::with_capacity(rdata_end - rdata_start + option.len());
+            let mut kept_len = 0usize;
             let mut opt_pos = rdata_start;
             while opt_pos + 4 <= rdata_end {
                 let code = u16::from_be_bytes([packet[opt_pos], packet[opt_pos + 1]]);
@@ -331,22 +361,41 @@ fn stamp_resolver_ip(
                     return; // malformed options: forward untouched
                 }
                 if code != EDNS_OPTION_FORWARDED_RESOLVER {
-                    kept.extend_from_slice(&packet[opt_pos..opt_pos + 4 + len]);
+                    kept_len += 4 + len;
                 }
                 opt_pos += 4 + len;
             }
             if opt_pos != rdata_end {
                 return;
             }
-            kept.extend_from_slice(option);
-            if kept.len() > u16::MAX as usize
-                || packet.len() - (rdata_end - rdata_start) + kept.len() > max_packet
+            let new_rdlen = kept_len + option.len();
+            if new_rdlen > u16::MAX as usize
+                || packet.len() - (rdata_end - rdata_start) + new_rdlen > max_packet
             {
                 return;
             }
-            let rdlen = (kept.len() as u16).to_be_bytes();
-            packet.splice(rdata_start..rdata_end, kept);
-            packet[rdlen_pos..rdlen_pos + 2].copy_from_slice(&rdlen);
+            if kept_len < rdata_end - rdata_start {
+                // Compact kept options in place, dropping stamps,
+                // then shift any trailing records left over them.
+                let mut write = rdata_start;
+                let mut read = rdata_start;
+                while read < rdata_end {
+                    let code = u16::from_be_bytes([packet[read], packet[read + 1]]);
+                    let len = u16::from_be_bytes([packet[read + 2], packet[read + 3]]) as usize;
+                    if code != EDNS_OPTION_FORWARDED_RESOLVER {
+                        packet.copy_within(read..read + 4 + len, write);
+                        write += 4 + len;
+                    }
+                    read += 4 + len;
+                }
+                debug_assert_eq!(write, rdata_start + kept_len);
+                packet.copy_within(rdata_end.., write);
+                let removed = (rdata_end - rdata_start) - kept_len;
+                packet.truncate(packet.len() - removed);
+            }
+            let insert_at = rdata_start + kept_len;
+            packet.splice(insert_at..insert_at, option.iter().copied());
+            packet[rdlen_pos..rdlen_pos + 2].copy_from_slice(&(new_rdlen as u16).to_be_bytes());
         }
         None => {
             // No EDNS yet: append an OPT advertising the classic
@@ -381,7 +430,9 @@ struct Table {
     slots: Box<[Option<Pending>]>,
     index: Box<[u32]>,
     vacant: Vec<u32>,
-    free: VecDeque<u16>,
+    // Stack of quarantined-free IDs (shuffled at startup, so pop
+    // order stays unpredictable without VecDeque ring math).
+    free: Vec<u16>,
     deadlines: VecDeque<(u64, u16)>,
     active: usize,
     limit: usize,
@@ -400,7 +451,7 @@ impl Table {
             slots: vec![None; limit].into_boxed_slice(),
             index: vec![u32::MAX; 65536].into_boxed_slice(),
             vacant: (0..limit as u32).rev().collect(),
-            free: ids.into(),
+            free: ids,
             deadlines: VecDeque::with_capacity(limit.min(1024)),
             active: 0,
             limit,
@@ -410,7 +461,7 @@ impl Table {
         if self.active >= self.limit {
             return None;
         }
-        let id = self.free.pop_front()?;
+        let id = self.free.pop()?;
         let slot = self.vacant.pop().expect("active limit reserves a slot");
         self.index[id as usize] = slot;
         self.slots[slot as usize] = Some(pending);
@@ -418,13 +469,20 @@ impl Table {
         self.active += 1;
         Some(id)
     }
-    fn get(&self, id: u16) -> Option<Pending> {
+    /// Complete `id` only when the stored fingerprint matches, in
+    /// one lock acquisition and without cloning the pending entry.
+    /// A mismatched reply leaves the entry untouched, exactly as
+    /// the old get-verify-complete sequence did.
+    fn take_matching(&mut self, id: u16, fingerprint: u64) -> Option<Pending> {
         let slot = self.index[id as usize];
-        if slot == u32::MAX {
-            None
-        } else {
-            self.slots[slot as usize].clone()
+        if slot == u32::MAX
+            || self.slots[slot as usize]
+                .as_ref()
+                .is_none_or(|pending| pending.fingerprint != fingerprint)
+        {
+            return None;
         }
+        self.complete(id)
     }
     fn complete(&mut self, id: u16) -> Option<Pending> {
         let slot = std::mem::replace(&mut self.index[id as usize], u32::MAX);
@@ -443,30 +501,40 @@ impl Table {
             if self.complete(id).is_some() {
                 expired += 1;
             }
-            self.free.push_back(id);
+            self.free.push(id);
         }
         expired
     }
 }
 
+/// One counter per cache line: the listener task bumps
+/// queries/forwarded while reply tasks bump replies/expired on
+/// other cores, and packed counters would ping-pong one line
+/// between cores on every packet.
+#[derive(Default)]
+#[repr(align(64))]
+struct Counter(AtomicU64);
+
 #[derive(Default)]
 struct Stats {
-    queries: AtomicU64,
-    forwarded: AtomicU64,
-    replies: AtomicU64,
-    refused: AtomicU64,
-    malformed: AtomicU64,
-    overload: AtomicU64,
-    expired: AtomicU64,
-    bad_reply: AtomicU64,
-    io_drop: AtomicU64,
+    queries: Counter,
+    forwarded: Counter,
+    replies: Counter,
+    refused: Counter,
+    malformed: Counter,
+    overload: Counter,
+    expired: Counter,
+    bad_reply: Counter,
+    io_drop: Counter,
 }
 impl Stats {
-    fn inc(counter: &AtomicU64) {
-        counter.fetch_add(1, Ordering::Relaxed);
+    fn inc(counter: &Counter) {
+        counter.0.fetch_add(1, Ordering::Relaxed);
     }
-    fn add(counter: &AtomicU64, n: u64) {
-        counter.fetch_add(n, Ordering::Relaxed);
+    fn add(counter: &Counter, n: u64) {
+        if n != 0 {
+            counter.0.fetch_add(n, Ordering::Relaxed);
+        }
     }
 }
 
@@ -484,7 +552,7 @@ struct Runtime {
 pub struct Server {
     tag: String,
     settings: Settings,
-    hash: RandomState,
+    hash_seed: u64,
     stats: Arc<Stats>,
     started: Instant,
     runtime: Mutex<Option<Arc<Runtime>>>,
@@ -496,7 +564,7 @@ impl Server {
         Ok(Self {
             tag: tag.to_owned(),
             settings,
-            hash: RandomState::new(),
+            hash_seed: rand::random::<u64>() | 1,
             stats: Arc::new(Stats::default()),
             started: Instant::now(),
             runtime: Mutex::new(None),
@@ -538,7 +606,7 @@ impl Server {
                 tasks.push(tokio::spawn(reply_loop(
                     upstream.clone(),
                     self.settings.max_packet,
-                    self.hash.clone(),
+                    self.hash_seed,
                     self.stats.clone(),
                     self.started,
                     self.settings.timeout_ms,
@@ -579,15 +647,15 @@ impl Server {
                     let s = &sweep_stats;
                     crate::common::errors::log_info_fmt(format_args!(
                         "dns-router[{tag}] uptime_ms={now} active={active} queries={} forwarded={} replies={} refused={} malformed={} overload={} expired={} bad_reply={} io_drop={}",
-                        s.queries.load(Ordering::Relaxed),
-                        s.forwarded.load(Ordering::Relaxed),
-                        s.replies.load(Ordering::Relaxed),
-                        s.refused.load(Ordering::Relaxed),
-                        s.malformed.load(Ordering::Relaxed),
-                        s.overload.load(Ordering::Relaxed),
-                        s.expired.load(Ordering::Relaxed),
-                        s.bad_reply.load(Ordering::Relaxed),
-                        s.io_drop.load(Ordering::Relaxed),
+                        s.queries.0.load(Ordering::Relaxed),
+                        s.forwarded.0.load(Ordering::Relaxed),
+                        s.replies.0.load(Ordering::Relaxed),
+                        s.refused.0.load(Ordering::Relaxed),
+                        s.malformed.0.load(Ordering::Relaxed),
+                        s.overload.0.load(Ordering::Relaxed),
+                        s.expired.0.load(Ordering::Relaxed),
+                        s.bad_reply.0.load(Ordering::Relaxed),
+                        s.io_drop.0.load(Ordering::Relaxed),
                     ));
                     report = now.saturating_add(stats_seconds.saturating_mul(1000));
                 }
@@ -602,7 +670,7 @@ impl Server {
 async fn reply_loop(
     upstream: Arc<Upstream>,
     max_packet: usize,
-    hash: RandomState,
+    hash_seed: u64,
     stats: Arc<Stats>,
     started: Instant,
     _timeout_ms: u64,
@@ -621,48 +689,89 @@ async fn reply_loop(
                 continue;
             }
         };
-        if len > max_packet {
-            Stats::inc(&stats.malformed);
-            continue;
-        }
-        let Some((n, end)) = question(&packet[..len], &mut name) else {
-            Stats::inc(&stats.malformed);
-            continue;
-        };
-        let now = started.elapsed().as_millis() as u64;
-        let id = u16::from_be_bytes([packet[0], packet[1]]);
-        let pending = {
-            let mut table = upstream.table.lock().unwrap();
-            Stats::add(&stats.expired, table.expire(now) as u64);
-            table.get(id)
-        };
-        let Some(pending) = pending else {
-            Stats::inc(&stats.bad_reply);
-            continue;
-        };
-        // No RD equality check (deviation from the reference):
-        // SlowDNS servers answer with RD=0 while clients query
-        // RD=1 (both the Go fork and xray-rs), so the reference
-        // check would drop every SlowDNS reply. QR + ID +
-        // question fingerprint still bind the reply.
-        if packet[2] & 0x80 == 0
-            || fingerprint(&hash, &name[..n], &packet[..len], end) != pending.fingerprint
-        {
-            Stats::inc(&stats.bad_reply);
-            continue;
-        }
-        {
-            let mut table = upstream.table.lock().unwrap();
-            if table.complete(id).is_none() {
-                Stats::inc(&stats.bad_reply);
-                continue;
+        handle_reply(
+            &upstream,
+            &mut packet,
+            len,
+            &mut name,
+            max_packet,
+            hash_seed,
+            &stats,
+            started,
+        )
+        .await;
+        // Drain a burst already queued in the socket without
+        // paying an epoll wakeup per reply; bounded so one busy
+        // backend cannot starve the other tasks.
+        for _ in 0..127 {
+            match upstream.socket.try_recv(&mut packet) {
+                Ok(len) => {
+                    handle_reply(
+                        &upstream,
+                        &mut packet,
+                        len,
+                        &mut name,
+                        max_packet,
+                        hash_seed,
+                        &stats,
+                        started,
+                    )
+                    .await;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(_) => {
+                    Stats::inc(&stats.io_drop);
+                    break;
+                }
             }
         }
-        packet[..2].copy_from_slice(&pending.original_id);
-        match pending.reply.send_to(&packet[..len], pending.client).await {
-            Ok(_) => Stats::inc(&stats.replies),
-            Err(_) => Stats::inc(&stats.io_drop),
-        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn handle_reply(
+    upstream: &Upstream,
+    packet: &mut [u8],
+    len: usize,
+    name: &mut [u8; 255],
+    max_packet: usize,
+    hash_seed: u64,
+    stats: &Stats,
+    started: Instant,
+) {
+    if len > max_packet {
+        Stats::inc(&stats.malformed);
+        return;
+    }
+    let Some((n, end)) = question(&packet[..len], name) else {
+        Stats::inc(&stats.malformed);
+        return;
+    };
+    // No RD equality check (deviation from the reference):
+    // SlowDNS servers answer with RD=0 while clients query
+    // RD=1 (both the Go fork and xray-rs), so the reference
+    // check would drop every SlowDNS reply. QR + ID +
+    // question fingerprint still bind the reply.
+    if packet[2] & 0x80 == 0 {
+        Stats::inc(&stats.bad_reply);
+        return;
+    }
+    let print = fingerprint(hash_seed, &name[..n], &packet[..len], end);
+    let now = started.elapsed().as_millis() as u64;
+    let id = u16::from_be_bytes([packet[0], packet[1]]);
+    let pending = {
+        let mut table = upstream.table.lock().unwrap();
+        Stats::add(&stats.expired, table.expire(now) as u64);
+        table.take_matching(id, print)
+    };
+    let Some(pending) = pending else {
+        Stats::inc(&stats.bad_reply);
+        return;
+    };
+    packet[..2].copy_from_slice(&pending.original_id);
+    match pending.reply.send_to(&packet[..len], pending.client).await {
+        Ok(_) => Stats::inc(&stats.replies),
+        Err(_) => Stats::inc(&stats.io_drop),
     }
 }
 
@@ -726,11 +835,21 @@ impl InboundHandler for Server {
             }
             return Ok(());
         };
-        let print = fingerprint(&self.hash, &name[..n], &packet, end);
+        let print = fingerprint(self.hash_seed, &name[..n], &packet, end);
         let now = self.now_ms();
         let mut selected = None;
-        for _ in 0..sockets.len() {
-            let i = next.fetch_add(1, Ordering::Relaxed) % sockets.len();
+        // Round-robin start; the single-socket default skips both
+        // the atomic and the modulo division per query.
+        let start = if sockets.len() == 1 {
+            0
+        } else {
+            next.fetch_add(1, Ordering::Relaxed) % sockets.len()
+        };
+        for offset in 0..sockets.len() {
+            let mut i = start + offset;
+            if i >= sockets.len() {
+                i -= sockets.len();
+            }
             let upstream = &sockets[i];
             let pending = Pending {
                 client: remote_addr,
@@ -886,6 +1005,140 @@ mod tests {
         let before = p.clone();
         stamp_resolver_ip(&mut p, end, resolver, end + 4);
         assert_eq!(p, before);
+    }
+
+    #[test]
+    fn fingerprint_binds_name_qtype_and_seed() {
+        let name = domain_wire("a.vl-ns.example").unwrap();
+        let p = query(&name, 1);
+        let end = p.len();
+        let base = fingerprint(7, &name, &p, end);
+        assert_eq!(base, fingerprint(7, &name, &p, end));
+        assert_ne!(base, fingerprint(8, &name, &p, end));
+        let other = domain_wire("b.vl-ns.example").unwrap();
+        assert_ne!(base, fingerprint(7, &other, &p, end));
+        let mut p2 = p.clone();
+        p2[end - 3] = 1; // QTYPE TXT(16) -> A(1)
+        assert_ne!(base, fingerprint(7, &name, &p2, end));
+        // Tail lengths around the 8-byte chunk boundary all bind.
+        for len in 1..20usize {
+            let label = "a".repeat(len);
+            let wire = domain_wire(&format!("{label}.example")).unwrap();
+            let q = query(&wire, 1);
+            let a = fingerprint(7, &wire, &q, q.len());
+            let mut wire2 = wire.clone();
+            wire2[1] = b'b';
+            assert_ne!(a, fingerprint(7, &wire2, &q, q.len()), "len {len}");
+        }
+    }
+
+    #[test]
+    fn stamp_compacts_existing_stamp_before_trailing_record() {
+        use crate::transport::internet::slowdns::dns::parse_query;
+        let name = domain_wire("t.example").unwrap();
+        let resolver: std::net::IpAddr = "203.0.113.7".parse().unwrap();
+        // OPT with a spoofed stamp, then a trailing A record in
+        // the additional section after the OPT.
+        let mut p = query(&name, 1);
+        let end = p.len();
+        stamp_resolver_ip(&mut p, end, "198.51.100.99".parse().unwrap(), 4096);
+        p[10..12].copy_from_slice(&2u16.to_be_bytes());
+        p.extend_from_slice(&[0, 0, 1, 0, 1]); // root A IN
+        p.extend_from_slice(&60u32.to_be_bytes());
+        p.extend_from_slice(&4u16.to_be_bytes());
+        p.extend_from_slice(&[192, 0, 2, 1]);
+        let trailing = p[p.len() - 15..].to_vec();
+        stamp_resolver_ip(&mut p, end, resolver, 4096);
+        assert_eq!(
+            parse_query(&p).unwrap().forwarded_resolver_ip,
+            Some(resolver)
+        );
+        assert_eq!(&p[p.len() - 15..], &trailing[..]);
+        assert_eq!(u16::from_be_bytes([p[10], p[11]]), 2);
+    }
+
+    #[test]
+    fn take_matching_leaves_mismatched_entry() {
+        struct NoopSocket;
+        #[async_trait]
+        impl DatagramSocket for NoopSocket {
+            async fn send_to(&self, _payload: &[u8], _addr: SocketAddr) -> std::io::Result<usize> {
+                Ok(0)
+            }
+            fn local_addr(&self) -> std::io::Result<SocketAddr> {
+                Ok("127.0.0.1:53".parse().unwrap())
+            }
+        }
+        let mut table = Table::new(4, 0x1234_5678_9abc_def1);
+        let pending = Pending {
+            client: "203.0.113.7:5300".parse().unwrap(),
+            reply: Arc::new(NoopSocket),
+            original_id: [0, 1],
+            fingerprint: 42,
+        };
+        let id = table.reserve(pending, 0, 5000).unwrap();
+        assert!(table.take_matching(id, 41).is_none());
+        assert_eq!(table.active, 1);
+        assert!(table.take_matching(id, 42).is_some());
+        assert_eq!(table.active, 0);
+        assert!(table.take_matching(id, 42).is_none());
+    }
+
+    /// CPU microbench for the per-query pipeline (question parse,
+    /// route suffix match, fingerprint, EDNS stamp) and the reply
+    /// side (question + fingerprint). Run explicitly:
+    /// `cargo test --release dns_router_bench -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn dns_router_bench() {
+        // SlowDNS-like query: 63-char base32 label + route domain,
+        // TXT qtype, EDNS OPT 1232 already present (resolver case).
+        let mut p = query(
+            b"\x3fabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk\x05vl-ns\x07makhluk\x03web\x02id\0",
+            0x1234,
+        );
+        p[10..12].copy_from_slice(&1u16.to_be_bytes());
+        p.extend_from_slice(&[0, 0, 41]);
+        p.extend_from_slice(&1232u16.to_be_bytes());
+        p.extend_from_slice(&0u32.to_be_bytes());
+        p.extend_from_slice(&0u16.to_be_bytes());
+        let routes: Vec<Vec<u8>> = [
+            "ssh-ns.makhluk.web.id",
+            "vl-ns.makhluk.web.id",
+            "vm-ns.makhluk.web.id",
+            "tr-ns.makhluk.web.id",
+            "ss-ns.makhluk.web.id",
+        ]
+        .iter()
+        .map(|d| domain_wire(d).unwrap())
+        .collect();
+        let hash = 0x243f_6a88_85a3_08d3u64;
+        let resolver: std::net::IpAddr = "203.0.113.7".parse().unwrap();
+        let iters = 200_000u32;
+        let mut name = [0u8; 255];
+        let mut sink = 0u64;
+
+        let start = Instant::now();
+        for _ in 0..iters {
+            let (n, end) = question(&p, &mut name).unwrap();
+            let hit = routes.iter().position(|w| suffix(&name[..n], w));
+            sink ^= fingerprint(hash, &name[..n], &p, end) ^ hit.unwrap() as u64;
+            let mut packet = Vec::with_capacity(p.len() + 32);
+            packet.extend_from_slice(&p);
+            stamp_resolver_ip(&mut packet, end, resolver, 4096);
+            sink ^= packet.len() as u64;
+        }
+        let query_ns = start.elapsed().as_nanos() as f64 / iters as f64;
+
+        let start = Instant::now();
+        for _ in 0..iters {
+            let (n, end) = question(&p, &mut name).unwrap();
+            sink ^= fingerprint(hash, &name[..n], &p, end);
+        }
+        let reply_ns = start.elapsed().as_nanos() as f64 / iters as f64;
+        println!(
+            "dns-router bench: query_pipeline={query_ns:.1}ns reply_parse={reply_ns:.1}ns sink={sink}"
+        );
     }
 
     #[test]

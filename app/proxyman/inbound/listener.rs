@@ -400,6 +400,7 @@ impl ListeningInbound {
                     SocketAddr,
                     (u32, std::time::Instant),
                 > = std::collections::HashMap::new();
+                let mut udp_sessions_swept = std::time::Instant::now();
                 let mut packet = vec![0u8; 8192];
                 let mut control = vec![0u8; 256];
                 loop {
@@ -443,9 +444,21 @@ impl ListeningInbound {
                         } => {
                             let (size, remote, original) = match received { Ok(value) => value, Err(error) => { crate::common::errors::log_warning_inner(error, format!("[{}] UDP receive failed", handler.tag())); break; } };
                             if size == 0 { continue; }
-                            let payload = packet[..size].to_vec();
+                            // Headroom lets handlers that append a
+                            // small trailer (dns-router EDNS stamp)
+                            // avoid a reallocating copy per packet.
+                            let mut payload = Vec::with_capacity(size + 32);
+                            payload.extend_from_slice(&packet[..size]);
                             let now = std::time::Instant::now();
-                            udp_sessions.retain(|_, (_, seen)| now.duration_since(*seen).as_secs() <= 120);
+                            // Sweep idle sessions at most once a
+                            // second; retaining on every packet is
+                            // O(sessions) per packet and dominates
+                            // CPU for packet inbounds like
+                            // dns-router under resolver fan-in.
+                            if now.duration_since(udp_sessions_swept).as_secs() >= 1 {
+                                udp_sessions_swept = now;
+                                udp_sessions.retain(|_, (_, seen)| now.duration_since(*seen).as_secs() <= 120);
+                            }
                             let session_id = udp_sessions.entry(remote).or_insert_with(|| (crate::common::session::new_id(), now));
                             session_id.1 = now;
                             let session_id = session_id.0;
