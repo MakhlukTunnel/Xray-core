@@ -1,6 +1,6 @@
-# Xray-core (Rust) 26.11.9
+# Xray-core (Rust) 26.12.22
 
-**XTLS/Xray-core 26.11.9, ported 1:1 to Rust — no GC, same configs, same wire behavior.**
+**XTLS/Xray-core 26.12.22, ported 1:1 to Rust — no GC, same configs, same wire behavior.**
 
 [![CI](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/test.yml/badge.svg)](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/test.yml)
 [![Build and Release](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/release.yml/badge.svg)](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/release.yml)
@@ -13,7 +13,7 @@
 > **Not an official XTLS project.** This is an independent Rust port,
 > forked from [abc15018045126/xray-rs](https://github.com/abc15018045126/xray-rs),
 > tracking official [XTLS/Xray-core](https://github.com/XTLS/Xray-core)
-> 26.11.9 as the parity reference. All protocol design credit belongs
+> 26.12.22 as the parity reference. All protocol design credit belongs
 > to the XTLS project and the original xray-rs author.
 
 ## Why
@@ -28,20 +28,17 @@ memory, no garbage-collector pauses, a single static binary, and
 
 | Area | Supported |
 |---|---|
-| Protocols | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD), SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
-| Transports | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop) |
+| Protocols | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
+| Transports | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom |
 | Security | TLS (uTLS fingerprints: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
-| Extensions | SSH client+server (tcp / httpcustom prelude / slowdns networks), SlowDNS carrier, HTTP-custom, UDPGW, dns-router |
+| Extensions | SSH client+server (email+password, usermanage/gRPC, tcp/ws/httpupgrade/grpc/httpcustom/slowdns), SlowDNS carrier (key optional), HTTP-custom, UDPGW, dns-router, OneRing TLS |
 | Core | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
-| Config | Full JSON config compatibility, 282 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Full JSON config compatibility, 305 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
-Explicit exclusions (rejected with a clear error, matching the
-project scope): WireGuard, Shadowsocks 2022, XDrive, and the
-Sudoku/XICMP/XMC finalmask types.
-
-Two deliberate deviations from upstream, by maintainer decision:
-VLESS/Trojan without TLS are accepted, and `allowInsecure=true`
-is accepted (CertificateVerify is still genuinely verified).
+Three deliberate deviations from upstream, by maintainer decision:
+VLESS/Trojan without TLS are accepted, `allowInsecure=true`
+is accepted (CertificateVerify is still genuinely verified), and
+SlowDNS defaults to no key (Noise NN, no server authentication).
 
 ## Parity status (honest)
 
@@ -53,12 +50,13 @@ is accepted (CertificateVerify is still genuinely verified).
   server) for wire protocols: REALITY, ECH, uTLS ClientHello
   shape (JA3-identical), VLESS encryption, XUDP/GlobalID, SSH
   prelude, finalmask carriers, gRPC API, config matrix
-  (564/564 JSON run-test, 563/564 protobuf roundtrip — the one exception is the deliberate `allowInsecure` deviation, which has no protobuf field).
-- Test suite: **1,700 passed / 0 failed / 90 ignored** (Linux);
+  (305 pairs / 610 JSON).
+- Test suite: **1,768 passed / 1 flake (rerun green) / 90 ignored** (Linux);
   CI (format/lint + Ubuntu/Windows/macOS) is green.
 - Known remaining gaps, stated openly: `tls-360` legacy ciphers
   rustls cannot negotiate, remaining logger call-site coverage,
-  SSH outbound with tcp header http.
+  XDrive Drive WAL slot-ring interop, two-way interop of the new
+  modules against Go v26.12.22 not yet probed.
 
 ## Download
 

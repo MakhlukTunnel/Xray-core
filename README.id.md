@@ -1,6 +1,6 @@
-# Xray-core (Rust) 26.11.9
+# Xray-core (Rust) 26.12.22
 
-**XTLS/Xray-core 26.11.9, diport 1:1 ke Rust — tanpa GC, config sama, perilaku wire sama.**
+**XTLS/Xray-core 26.12.22, diport 1:1 ke Rust — tanpa GC, config sama, perilaku wire sama.**
 
 [![CI](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/test.yml/badge.svg)](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/test.yml)
 [![Build and Release](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/release.yml/badge.svg)](https://github.com/MakhlukTunnel/Xray-core/actions/workflows/release.yml)
@@ -13,7 +13,7 @@
 > **Bukan proyek official XTLS.** Ini port Rust independen, fork
 > dari [abc15018045126/xray-rs](https://github.com/abc15018045126/xray-rs),
 > mengikuti [XTLS/Xray-core](https://github.com/XTLS/Xray-core)
-> 26.11.9 official sebagai referensi parity. Semua kredit desain
+> 26.12.22 official sebagai referensi parity. Semua kredit desain
 > protokol milik proyek XTLS dan author asal xray-rs.
 
 ## Kenapa
@@ -28,20 +28,17 @@ binary statis tunggal, dan `#![forbid(unsafe_code)]` di crate inti.
 
 | Area | Didukung |
 |---|---|
-| Protokol | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD), SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
-| Transport | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop) |
+| Protokol | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
+| Transport | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), httpcustom |
 | Security | TLS (fingerprint uTLS: Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
-| Ekstensi | SSH client+server (network tcp / httpcustom prelude / slowdns), carrier SlowDNS, HTTP-custom, UDPGW, dns-router |
+| Ekstensi | SSH client+server (email+password, usermanage/gRPC, tcp/ws/httpupgrade/grpc/httpcustom/slowdns), carrier SlowDNS (key optional), HTTP-custom, UDPGW, dns-router, OneRing TLS |
 | Core | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
-| Config | Kompatibilitas config JSON penuh, 282 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
+| Config | Kompatibilitas config JSON penuh, 305 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
-Pengecualian eksplisit (ditolak dengan error jelas, sesuai scope
-proyek): WireGuard, Shadowsocks 2022, XDrive, dan finalmask
-Sudoku/XICMP/XMC.
-
-Dua deviasi sadar dari upstream atas keputusan maintainer:
-VLESS/Trojan tanpa TLS diterima, dan `allowInsecure=true`
-diterima (CertificateVerify tetap diverifikasi asli).
+Tiga deviasi sadar dari upstream atas keputusan maintainer:
+VLESS/Trojan tanpa TLS diterima, `allowInsecure=true`
+diterima (CertificateVerify tetap diverifikasi asli), dan SlowDNS
+default tanpa key (Noise NN, tanpa autentikasi server).
 
 ## Status parity (jujur)
 
@@ -52,14 +49,13 @@ diterima (CertificateVerify tetap diverifikasi asli).
   (client Rust ↔ server Go dan client Go ↔ server Rust) untuk
   protokol wire: REALITY, ECH, bentuk ClientHello uTLS (JA3
   identik), enkripsi VLESS, XUDP/GlobalID, prelude SSH, carrier
-  finalmask, API gRPC, matrix config (564/564 JSON run-test,
-  563/564 roundtrip protobuf — satu pengecualiannya deviasi
-  sadar `allowInsecure`, yang memang tak punya field protobuf).
-- Suite tes: **1.700 lulus / 0 gagal / 90 ignored** (Linux);
+  finalmask, API gRPC, matrix config (305 pasangan / 610 JSON).
+- Suite tes: **1.768 lulus / 1 flake (rerun hijau) / 90 ignored** (Linux);
   CI (format/lint + Ubuntu/Windows/macOS) hijau.
 - Gap tersisa, dinyatakan terbuka: cipher legacy `tls-360`
   yang tak bisa dinegosiasi rustls, sisa cakupan call-site
-  logger, SSH outbound tcp header http.
+  logger, interop slot-ring XDrive Drive WAL, interop dua arah
+  modul baru lawan Go v26.12.22 belum diprobe.
 
 ## Unduh
 
