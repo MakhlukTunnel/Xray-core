@@ -93,7 +93,7 @@ pub fn decode_json_config(data: &[u8]) -> Result<Config> {
     if use_strict_json() {
         return decode_json_config_strict(data);
     }
-    let filtered = super::super::json::reader::filter_comments(data);
+    let filtered = super::super::json::reader::filter_comments_cow(data);
     serde_json::from_slice(&filtered).map_err(|err| json_error(&filtered, err))
 }
 
@@ -109,9 +109,11 @@ pub fn decode_json_config_strict(data: &[u8]) -> Result<Config> {
 pub fn decode_yaml_config(data: &[u8]) -> Result<Config> {
     let json = yaml::parse(data)
         .map_err(|err| Error::Message(format!("failed to convert yaml to json > {err}")))?;
-    let bytes = serde_json::to_vec(&json)
-        .map_err(|err| Error::Message(format!("failed to convert yaml to json > {err}")))?;
-    decode_json_config(&bytes)
+    // Deserialize straight from the value tree: no JSON bytes
+    // round-trip (peak memory halved for large configs).
+    serde::Deserialize::deserialize(&json).map_err(|err: serde_json::Error| {
+        Error::Message(format!("failed to convert yaml to json > {err}"))
+    })
 }
 
 /// Port of `DecodeTOMLConfig`: TOML is converted to a map, marshaled to
@@ -121,9 +123,9 @@ pub fn decode_toml_config(data: &[u8]) -> Result<Config> {
         .map_err(|err| Error::Message(format!("failed to convert toml to map > {err}")))?;
     let value = toml::parse(text)
         .map_err(|err| Error::Message(format!("failed to convert toml to map > {err}")))?;
-    let bytes = serde_json::to_vec(&value)
-        .map_err(|err| Error::Message(format!("failed to convert map to json > {err}")))?;
-    decode_json_config(&bytes)
+    serde::Deserialize::deserialize(&value).map_err(|err: serde_json::Error| {
+        Error::Message(format!("failed to convert map to json > {err}"))
+    })
 }
 
 pub fn decode_config_by_format(format: &str, data: &[u8]) -> Result<Config> {

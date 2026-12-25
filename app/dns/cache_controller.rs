@@ -1,6 +1,6 @@
 use super::dnscommon::IPRecord;
 use crate::common::{
-    errors::{log_debug, log_error, log_info},
+    errors::{log_debug_fmt, log_error_fmt, log_info_fmt},
     log::dns::go_duration,
 };
 use std::collections::HashMap;
@@ -26,6 +26,9 @@ pub struct Record {
 }
 
 const MIN_SIZE_FOR_EMPTY_REBUILD: usize = 512;
+/// Loose default cap (deviation from Go's unbounded cache):
+/// expired entries go first, then earliest-expiring, in batches.
+const MAX_CACHE_ENTRIES: usize = 65_536;
 const SHRINK_ABSOLUTE_THRESHOLD: usize = 10_240;
 const SHRINK_RATIO_THRESHOLD: f64 = 0.65;
 const MIGRATION_BATCH_SIZE: usize = 4096;
@@ -128,8 +131,7 @@ impl CacheController {
         domain: &str,
         qtype: u16,
     ) -> crate::common::signal::pubsub::Subscriber<IPRecord> {
-        self.events
-            .subscribe(&format!("{domain}{}", if qtype == 1 { 4 } else { 6 }))
+        self.events.subscribe(&topic(domain, qtype))
     }
     pub fn update_record(&self, domain: &str, qtype: u16, response: IPRecord) {
         self.update_record_timed(domain, qtype, response, std::time::Instant::now());
@@ -142,59 +144,72 @@ impl CacheController {
         start: std::time::Instant,
     ) {
         let rtt = start.elapsed();
-        let ips: Vec<String> = response.ips.iter().map(ToString::to_string).collect();
-        let req_type = match qtype {
-            1 => "TypeA".to_string(),
-            28 => "TypeAAAA".to_string(),
-            other => format!("Type({other})"),
-        };
-        let _ = self.events.publish(
-            &format!("{domain}{}", if qtype == 1 { 4 } else { 6 }),
-            response.clone(),
-        );
+        let _ = self.events.publish(&topic(domain, qtype), response.clone());
         if self.disable_cache {
-            log_info(format!(
-                "{} got answer: {domain} {req_type} -> [{}], rtt: {}",
-                self.name,
-                ips.join(" "),
-                go_duration(rtt)
-            ));
+            if crate::common::log::severity_enabled(crate::common::log::Severity::Info) {
+                log_info_fmt(format_args!(
+                    "{} got answer: {domain} {} -> [{}], rtt: {}",
+                    self.name,
+                    req_type(qtype),
+                    join_ips(&response.ips),
+                    go_duration(rtt)
+                ));
+            }
             return;
         }
         let lock_start = std::time::Instant::now();
         let mut entries = self.storage.entries.write().unwrap();
         let lock_wait = lock_start.elapsed();
-        let record = Arc::make_mut(entries.families.entry(domain.to_owned()).or_default());
-        match qtype {
-            1 => record.a = Some(response),
-            28 => record.aaaa = Some(response),
-            _ => return,
-        }
-        let counterpart = |record: &Record| {
-            if qtype == 1 {
-                record.aaaa.clone()
-            } else {
-                record.a.clone()
+        let migrating = entries.migrating.clone();
+        let (counterpart, answer_ips) = {
+            let record = Arc::make_mut(entries.families.entry(domain.to_owned()).or_default());
+            match qtype {
+                1 => record.a = Some(response),
+                28 => record.aaaa = Some(response),
+                _ => return,
             }
+            let counterpart_of = |record: &Record| {
+                if qtype == 1 {
+                    record.aaaa.clone()
+                } else {
+                    record.a.clone()
+                }
+            };
+            let counterpart =
+                counterpart_of(record).or_else(|| counterpart_of(migrating.as_ref()?.get(domain)?));
+            let answer_ips =
+                if crate::common::log::severity_enabled(crate::common::log::Severity::Info) {
+                    Some(join_ips(
+                        match qtype {
+                            1 => record.a.as_ref(),
+                            _ => record.aaaa.as_ref(),
+                        }
+                        .map(|r| r.ips.as_slice())
+                        .unwrap_or(&[]),
+                    ))
+                } else {
+                    None
+                };
+            (counterpart, answer_ips)
         };
-        let counterpart =
-            counterpart(record).or_else(|| counterpart(entries.migrating.as_ref()?.get(domain)?));
+        evict_over_cap(&mut entries);
         drop(entries);
         if let Some(counterpart) = counterpart
             && counterpart.signed_ttl() > 0
         {
-            let _ = self.events.publish(
-                &format!("{domain}{}", if qtype == 1 { 6 } else { 4 }),
-                counterpart,
-            );
+            let _ = self
+                .events
+                .publish(&topic(domain, if qtype == 1 { 28 } else { 1 }), counterpart);
         }
-        log_info(format!(
-            "{} got answer: {domain} {req_type} -> [{}], rtt: {}, lock: {}",
-            self.name,
-            ips.join(" "),
-            go_duration(rtt),
-            go_duration(lock_wait)
-        ));
+        if let Some(ips) = answer_ips {
+            log_info_fmt(format_args!(
+                "{} got answer: {domain} {} -> [{ips}], rtt: {}, lock: {}",
+                self.name,
+                req_type(qtype),
+                go_duration(rtt),
+                go_duration(lock_wait)
+            ));
+        }
         self.start_cleanup();
     }
 
@@ -290,7 +305,7 @@ impl Storage {
             .unwrap()
             .write_and_shrink(expired, threshold, name);
         if let Some(old) = old {
-            log_debug(format!(
+            log_debug_fmt(format_args!(
                 "{name} starting background cache migration for {} items",
                 old.len()
             ));
@@ -317,7 +332,7 @@ impl Storage {
                         .write()
                         .unwrap_or_else(|e| e.into_inner())
                         .migrating = None;
-                    log_debug(format!("{name} cache migration completed"));
+                    log_debug_fmt(format_args!("{name} cache migration completed"));
                 });
             } else {
                 // Synchronous callers have no executor to drive a migration.
@@ -328,7 +343,7 @@ impl Storage {
                         .write()
                         .unwrap_or_else(|e| e.into_inner())
                         .migrating = None;
-                    log_debug(format!("{name} cache migration completed"));
+                    log_debug_fmt(format_args!("{name} cache migration completed"));
                 }
             }
         }
@@ -349,7 +364,9 @@ impl Storage {
                     .map(|s| s.to_string())
                     .or_else(|| payload.downcast_ref::<String>().cloned())
                     .unwrap_or_else(|| "unknown panic".into());
-                log_error(format!("{name} panic during cache migration: {message}"));
+                log_error_fmt(format_args!(
+                    "{name} panic during cache migration: {message}"
+                ));
                 self.entries
                     .write()
                     .unwrap_or_else(|e| e.into_inner())
@@ -395,7 +412,7 @@ impl Entries {
         let len = self.families.len();
         if len == 0 {
             if self.high_watermark >= MIN_SIZE_FOR_EMPTY_REBUILD {
-                log_debug(format!(
+                log_debug_fmt(format_args!(
                     "{name} rebuilding empty cache map to reclaim memory. size_before_cleanup={len_before} peak_size_before_rebuild={}",
                     self.high_watermark
                 ));
@@ -408,7 +425,7 @@ impl Entries {
         if reduction > SHRINK_ABSOLUTE_THRESHOLD
             && reduction as f64 > self.high_watermark as f64 * SHRINK_RATIO_THRESHOLD
         {
-            log_debug(format!(
+            log_debug_fmt(format_args!(
                 "{name} shrinking cache map to reclaim memory. new_size={len} peak_size_before_shrink={} reduction_since_peak={reduction}",
                 self.high_watermark
             ));
@@ -449,6 +466,68 @@ fn cutoff(now: Instant, threshold: i32) -> Instant {
 impl Drop for CacheController {
     fn drop(&mut self) {
         self.shutdown.cancel();
+    }
+}
+
+fn topic(domain: &str, qtype: u16) -> String {
+    let mut topic = String::with_capacity(domain.len() + 1);
+    topic.push_str(domain);
+    topic.push(if qtype == 1 { '4' } else { '6' });
+    topic
+}
+
+fn req_type(qtype: u16) -> std::borrow::Cow<'static, str> {
+    match qtype {
+        1 => "TypeA".into(),
+        28 => "TypeAAAA".into(),
+        other => format!("Type({other})").into(),
+    }
+}
+
+fn join_ips(ips: &[IpAddr]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    for (i, ip) in ips.iter().enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let _ = write!(out, "{ip}");
+    }
+    out
+}
+
+/// Enforce MAX_CACHE_ENTRIES: expired families first, then the
+/// earliest-expiring, down to 15/16 of the cap per batch.
+fn evict_over_cap(entries: &mut Entries) {
+    if entries.families.len() <= MAX_CACHE_ENTRIES {
+        return;
+    }
+    let now = Instant::now();
+    entries.families.retain(|_, record| {
+        record.a.as_ref().is_some_and(|r| r.expire >= now)
+            || record.aaaa.as_ref().is_some_and(|r| r.expire >= now)
+    });
+    let target = MAX_CACHE_ENTRIES * 15 / 16;
+    if entries.families.len() <= target {
+        return;
+    }
+    let mut by_expiry: Vec<(Instant, String)> = entries
+        .families
+        .iter()
+        .map(|(domain, record)| {
+            let expire = [record.a.as_ref(), record.aaaa.as_ref()]
+                .into_iter()
+                .flatten()
+                .map(|r| r.expire)
+                .min()
+                .unwrap_or(now);
+            (expire, domain.clone())
+        })
+        .collect();
+    by_expiry.sort_unstable();
+    let excess = entries.families.len() - target;
+    for (_, domain) in by_expiry.into_iter().take(excess) {
+        entries.families.remove(&domain);
     }
 }
 

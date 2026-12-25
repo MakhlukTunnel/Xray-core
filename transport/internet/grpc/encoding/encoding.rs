@@ -64,13 +64,61 @@ fn get_varint(data: &[u8], pos: &mut usize) -> Result<u64> {
 /// like proto3 marshaling of `Hunk{Data: nil}` in Go.
 pub fn encode_hunk_frame(data: &[u8], multi: bool) -> Vec<u8> {
     let _ = multi; // Hunk and one-entry MultiHunk are wire-identical.
-    let mut message = Vec::with_capacity(data.len() + 10);
+    // One allocation: gRPC header + protobuf tag/varint + data.
+    let mut frame = Vec::with_capacity(data.len() + 15);
+    frame.extend_from_slice(&[0, 0, 0, 0, 0]);
     if !data.is_empty() {
-        message.push(0x0a); // field 1, wire type 2
-        put_varint(&mut message, data.len() as u64);
-        message.extend_from_slice(data);
+        frame.push(0x0a); // field 1, wire type 2
+        put_varint(&mut frame, data.len() as u64);
+        frame.extend_from_slice(data);
     }
-    encode_grpc_frame(&message)
+    let message_len = (frame.len() - 5) as u32;
+    frame[1..5].copy_from_slice(&message_len.to_be_bytes());
+    frame
+}
+
+/// Decode into zero-copy `Bytes` slices of the received frame.
+pub fn decode_hunk_message_bytes(message: bytes::Bytes) -> Result<Vec<bytes::Bytes>> {
+    let mut chunks = Vec::new();
+    let mut pos = 0;
+    while pos < message.len() {
+        let tag = get_varint(&message, &mut pos)?;
+        let field = tag >> 3;
+        match tag & 0x07 {
+            0 => {
+                get_varint(&message, &mut pos)?;
+            }
+            1 => {
+                pos = pos
+                    .checked_add(8)
+                    .filter(|end| *end <= message.len())
+                    .ok_or_else(|| Error::Protocol("truncated protobuf fixed64".into()))?;
+            }
+            2 => {
+                let len = get_varint(&message, &mut pos)? as usize;
+                let end = pos
+                    .checked_add(len)
+                    .filter(|end| *end <= message.len())
+                    .ok_or_else(|| Error::Protocol("truncated protobuf bytes field".into()))?;
+                if field == 1 {
+                    chunks.push(message.slice(pos..end));
+                }
+                pos = end;
+            }
+            5 => {
+                pos = pos
+                    .checked_add(4)
+                    .filter(|end| *end <= message.len())
+                    .ok_or_else(|| Error::Protocol("truncated protobuf fixed32".into()))?;
+            }
+            wire => {
+                return Err(Error::Protocol(format!(
+                    "unsupported protobuf wire type {wire}"
+                )));
+            }
+        }
+    }
+    Ok(chunks)
 }
 
 /// Decode a `Hunk` / `MultiHunk` protobuf message into its data

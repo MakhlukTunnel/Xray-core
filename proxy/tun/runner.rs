@@ -209,7 +209,7 @@ impl TunRunner {
             }
             (Box::pin(device), name, index)
         };
-        crate::common::errors::log_info(format!("{tun_name} created"));
+        crate::common::errors::log_info_fmt(format_args!("{tun_name} created"));
         // Go Handler.Start: autoOutboundsInterface binds every
         // outbound socket to the physical interface (BindToDevice
         // on Linux) so dials do not loop back into the TUN.
@@ -229,7 +229,7 @@ impl TunRunner {
             if takeover {
                 return Err(e.into());
             }
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "failed to configure routes for {}: {}",
                 tun_name, e
             ));
@@ -270,7 +270,7 @@ impl TunRunner {
         let dsp = dispatcher.clone();
         let sniffing = cfg.sniffing.clone();
         let flow_admission = self.flow_admission.lock().unwrap().clone();
-        crate::common::errors::log_info(format!("{tun_name} up"));
+        crate::common::errors::log_info_fmt(format_args!("{tun_name} up"));
         let handle = tokio::spawn(async move {
             #[cfg(target_os = "linux")]
             let _resolver_guard = resolver_guard;
@@ -299,7 +299,7 @@ impl TunRunner {
                             let tag = cfg.inbound_tag.clone();
                             flows.spawn(async move {
                                 if let Err(e) = dispatch_tagged_stream(stream, d, sniffing, tag).await {
-                                    crate::common::errors::log_debug(format!("tun dispatch error: {}", e));
+                                    crate::common::errors::log_debug_fmt(format_args!("tun dispatch error: {}", e));
                                 }
                             });
                         }
@@ -392,14 +392,14 @@ async fn dispatch_tagged_stream_inner(
             Err(_) => admission.fail_open,
         };
         if !admitted {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "tun flow {local} -> {peer} denied by host admission"
             ));
             return Ok(());
         }
     }
-    session.sniffing_request = sniffing;
-    crate::common::errors::log_info(format!(
+    session.sniffing_request = sniffing.map(std::sync::Arc::new);
+    crate::common::errors::log_info_fmt(format_args!(
         "processing from {} to {}",
         Destination {
             network,

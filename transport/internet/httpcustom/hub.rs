@@ -493,7 +493,7 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
             stream.write_all(response).await?;
             stream.flush().await?;
         }
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "Handshake {} response: {} bytes, custom={}",
             request.connection_type.as_str(),
             response.len(),
@@ -574,7 +574,7 @@ async fn accept_websocket<S: AsyncRead + AsyncWrite + Unpin>(
     stream.write_all(response.as_bytes()).await?;
     stream.flush().await?;
     prefix.drain(..handshake.header_end);
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "Handshake websocket response: {} bytes",
         response.len()
     ));
@@ -778,7 +778,9 @@ impl Rfc6455Stream {
             if let Err(error) =
                 decode_frames(network_read, bridge_write, control_tx, read_cancel.clone()).await
             {
-                crate::common::errors::log_debug(format!("WebSocket frame reader closed: {error}"));
+                crate::common::errors::log_debug_fmt(format_args!(
+                    "WebSocket frame reader closed: {error}"
+                ));
                 read_cancel.cancel();
             }
         });
@@ -788,7 +790,9 @@ impl Rfc6455Stream {
             if let Err(error) =
                 encode_frames(network_write, bridge_read, control_rx, write_cancel.clone()).await
             {
-                crate::common::errors::log_debug(format!("WebSocket frame writer closed: {error}"));
+                crate::common::errors::log_debug_fmt(format_args!(
+                    "WebSocket frame writer closed: {error}"
+                ));
                 write_cancel.cancel();
             }
         });

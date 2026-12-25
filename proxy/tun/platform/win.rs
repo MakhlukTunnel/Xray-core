@@ -33,7 +33,7 @@ pub fn must_bind_socket_on_interface(
                 crate::common::log::Severity::Warning,
                 "proxy/tun",
                 None,
-                format!("bind socket to interface failed: {}", err),
+                &format_args!("bind socket to interface failed: {}", err),
             );
             return Err(err);
         }

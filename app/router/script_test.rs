@@ -49,7 +49,8 @@ fn session(domain: &str) -> SessionContext {
 }
 
 fn pick(router: &Router, domain: &str) -> Result<(String, String)> {
-    let ctx = SessionRouteContext::new(session(domain));
+    let owned = session(domain);
+    let ctx = SessionRouteContext::new(&owned);
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -362,7 +363,8 @@ async fn independent_go_routing_script() {
     instance.start().await.unwrap();
     let mut got = Vec::new();
     for domain in domains {
-        let ctx = SessionRouteContext::new(session(domain));
+        let owned = session(domain);
+        let ctx = SessionRouteContext::new(&owned);
         got.push(match instance.router.pick_route_tagged(&ctx).await {
             Ok((tag, rule)) => {
                 // TTL rule tag for dns.test may differ; normalize it.

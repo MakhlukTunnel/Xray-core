@@ -21,8 +21,12 @@ impl<'a, R: AsyncRead + Unpin> StreamPayload<'a, R> {
         if self.remaining == 0 {
             return Ok(None);
         }
-        let mut chunk = vec![0; self.remaining.min(STREAM_CHUNK_SIZE)];
+        let capacity = self.remaining.min(STREAM_CHUNK_SIZE);
+        // One read: available bytes are published immediately,
+        // never wait for the rest of the frame.
+        let mut chunk = vec![0u8; capacity];
         let length = self.reader.read(&mut chunk).await?;
+        chunk.truncate(length);
         if length == 0 {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::UnexpectedEof,
@@ -31,7 +35,6 @@ impl<'a, R: AsyncRead + Unpin> StreamPayload<'a, R> {
             .into());
         }
         self.remaining -= length;
-        chunk.truncate(length);
         Ok(Some(chunk))
     }
 

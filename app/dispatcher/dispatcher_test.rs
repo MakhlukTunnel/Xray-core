@@ -427,12 +427,12 @@ mod tests {
         .with_fakedns(holder);
         let mut session = SessionContext::new("tun", Destination::udp(Address::Ipv4(ip), 443));
         session.source = Some("10.0.0.2:12345".parse().unwrap());
-        session.sniffing_request = Some(SniffingRequest {
+        session.sniffing_request = Some(std::sync::Arc::new(SniffingRequest {
             enabled: true,
             metadata_only: true,
             override_destination_for_protocol: vec!["fakedns".into()],
             ..Default::default()
-        });
+        }));
         assert!(matches!(dispatcher.connect_packet(session).await,
             Err(crate::common::errors::Error::Unsupported(message)) if message == "probe reached"));
     }

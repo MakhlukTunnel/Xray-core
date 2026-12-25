@@ -68,6 +68,8 @@ pub struct PacketWriter<W> {
     dest: Destination,
     global_id: [u8; 8],
     is_first: bool,
+    /// Reusable frame buffer (meta + payload in one write).
+    frame: Vec<u8>,
 }
 
 impl<W: AsyncWrite + Unpin> PacketWriter<W> {
@@ -77,12 +79,19 @@ impl<W: AsyncWrite + Unpin> PacketWriter<W> {
             dest,
             global_id,
             is_first: true,
+            frame: Vec::new(),
         }
     }
     pub fn destination(&self) -> &Destination {
         &self.dest
     }
     pub async fn write_packet(&mut self, payload: &[u8], is_proxy_req: bool) -> Result<()> {
+        // Destination clone only needed for the Keep path; the
+        // first (New) packet reads self.dest directly. Avoid the
+        // clone by passing None and letting Keep fall back below.
+        if self.is_first {
+            return self.write_packet_to(payload, None, is_proxy_req).await;
+        }
         let dest = self.dest.clone();
         self.write_packet_to(payload, Some(&dest), is_proxy_req)
             .await
@@ -102,10 +111,13 @@ impl<W: AsyncWrite + Unpin> PacketWriter<W> {
         if payload.is_empty() || payload.len() + 666 > 8192 {
             return Ok(());
         }
-        let mut meta = vec![0, 0, 0, 0];
+        let meta = &mut self.frame;
+        meta.clear();
+        meta.reserve(64 + payload.len());
+        meta.extend_from_slice(&[0, 0, 0, 0]);
         if self.is_first {
             meta.extend_from_slice(&[1, 1, 2]); // New, Opt, UDP
-            write_address_port(&mut meta, &self.dest.address, self.dest.port);
+            write_address_port(meta, &self.dest.address, self.dest.port);
             if is_proxy_req {
                 meta.extend_from_slice(&self.global_id);
             }
@@ -114,14 +126,17 @@ impl<W: AsyncWrite + Unpin> PacketWriter<W> {
             meta.extend_from_slice(&[2, 1]); // Keep, Opt
             if let Some(dest) = packet_dest {
                 meta.push(2); // UDP
-                write_address_port(&mut meta, &dest.address, dest.port);
+                write_address_port(meta, &dest.address, dest.port);
             }
         }
         let meta_len = (meta.len() - 2) as u16;
         meta[0..2].copy_from_slice(&meta_len.to_be_bytes());
         meta.extend_from_slice(&(payload.len() as u16).to_be_bytes());
         meta.extend_from_slice(payload);
-        self.writer.write_all(&meta).await.map_err(Error::Io)?;
+        self.writer
+            .write_all(&self.frame)
+            .await
+            .map_err(Error::Io)?;
         self.writer.flush().await.map_err(Error::Io)?;
         Ok(())
     }
@@ -132,11 +147,16 @@ impl<W: AsyncWrite + Unpin> PacketWriter<W> {
 
 pub struct PacketReader<R> {
     reader: R,
+    /// Reusable meta buffer.
+    meta: Vec<u8>,
 }
 
 impl<R: AsyncRead + Unpin> PacketReader<R> {
     pub fn new(reader: R) -> Self {
-        Self { reader }
+        Self {
+            reader,
+            meta: Vec::new(),
+        }
     }
     /// Go `PacketReader.ReadMultiBuffer`: `Keep` frames yield their
     /// payload (with the per-packet destination when the UDP flag is
@@ -156,8 +176,13 @@ impl<R: AsyncRead + Unpin> PacketReader<R> {
                     std::io::ErrorKind::UnexpectedEof,
                 )));
             }
-            let mut meta = vec![0u8; meta_len];
-            self.reader.read_exact(&mut meta).await.map_err(Error::Io)?;
+            self.meta.clear();
+            self.meta.resize(meta_len, 0);
+            self.reader
+                .read_exact(&mut self.meta)
+                .await
+                .map_err(Error::Io)?;
+            let meta = &self.meta;
             let mut dest = Destination::udp(Address::Ipv4(Ipv4Addr::UNSPECIFIED), 0);
             let discard = match meta[2] {
                 2 => {
@@ -182,11 +207,17 @@ impl<R: AsyncRead + Unpin> PacketReader<R> {
                     .map_err(Error::Io)?;
                 let length = u16::from_be_bytes(len_buf) as usize;
                 if length > 0 {
-                    let mut payload = vec![0u8; length];
-                    self.reader
-                        .read_exact(&mut payload)
+                    let mut payload = Vec::with_capacity(length);
+                    (&mut self.reader)
+                        .take(length as u64)
+                        .read_to_end(&mut payload)
                         .await
                         .map_err(Error::Io)?;
+                    if payload.len() != length {
+                        return Err(Error::Io(std::io::Error::from(
+                            std::io::ErrorKind::UnexpectedEof,
+                        )));
+                    }
                     if !discard {
                         return Ok((dest, payload));
                     }
@@ -315,7 +346,7 @@ pub fn get_global_id(inbound_name: Option<&str>, source: Option<SocketAddr>) -> 
     initialize_env_settings();
     let global_id = generate_global_id(&source, &ensure_base_key());
     if SHOW.load(Ordering::SeqCst) {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "XUDP inbound.Source.String(): udp:{source}\tglobalID: [{}]\n",
             global_id
                 .iter()
@@ -341,7 +372,8 @@ impl XudpPacket {
         }
     }
     pub async fn encode<W: AsyncWrite + Unpin>(&self, writer: &mut W) -> Result<()> {
-        let mut buf = self.destination.port.to_be_bytes().to_vec();
+        let mut buf = Vec::with_capacity(32 + self.payload.len());
+        buf.extend_from_slice(&self.destination.port.to_be_bytes());
         match &self.destination.address {
             Address::Ipv4(v4) => {
                 buf.push(1);

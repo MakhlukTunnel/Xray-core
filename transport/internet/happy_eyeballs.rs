@@ -95,7 +95,7 @@ pub async fn tcp_race_dial(
             .map_err(Error::Io);
     }
     let sorted = sort_ips(ips, config.prioritize_ipv6, config.interleave);
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "happy eyeballs racing dial for {domain} with IPs {sorted:?}"
     ));
     let (tx, mut rx) = mpsc::channel(sorted.len());
@@ -122,7 +122,7 @@ pub async fn tcp_race_dial(
                     Ok(conn) => {
                         cancelled.store(true, Ordering::SeqCst);
                         if let Ok(peer) = conn.peer_addr() {
-                            crate::common::errors::log_debug(format!(
+                            crate::common::errors::log_debug_fmt(format_args!(
                                 "happy eyeballs established connection for {domain} with IP {}",
                                 peer.ip()
                             ));

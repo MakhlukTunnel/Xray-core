@@ -201,7 +201,7 @@ impl SplitHttpServer {
     /// returned `Requests` stops accepting and closes the endpoint.
     pub fn serve_h3(&self, endpoint: quinn::Endpoint, remote_fallback: SocketAddr) -> Requests {
         if let Ok(addr) = endpoint.local_addr() {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "listening QUIC for XHTTP/3 on {}:{}",
                 addr.ip(),
                 addr.port()
@@ -412,7 +412,7 @@ async fn serve(
         .unwrap_or(host.into());
     // Go returns before applying CORS and padding for host/path failures.
     if !cfg.host.is_empty() && !host.eq_ignore_ascii_case(&cfg.host) {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "failed to validate host, request:{host}, config:{}",
             cfg.host
         ));
@@ -422,7 +422,7 @@ async fn serve(
             .unwrap());
     }
     if !req.uri().path().starts_with(&path) {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "failed to validate path, request:{}, config:{path}",
             req.uri().path()
         ));
@@ -461,7 +461,7 @@ async fn serve(
     if !request::valid_padding(cfg, &headers, &query, &cookies) {
         let (padding_value, padding_placement) =
             request::extract_padding(cfg, &headers, &query, &cookies);
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "invalid padding ({padding_placement}) length:{}",
             padding_value.len() as i32
         ));
@@ -529,11 +529,11 @@ async fn serve(
                 Err(e) => {
                     // Go distinguishes header vs cookie payload here.
                     if kind == "header" {
-                        crate::common::errors::log_info(format!(
+                        crate::common::errors::log_info_fmt(format_args!(
                             "Invalid base64 in header's payload: {e}"
                         ));
                     } else {
-                        crate::common::errors::log_info(format!(
+                        crate::common::errors::log_info_fmt(format_args!(
                             "Invalid base64 in cookies' payload: {e}"
                         ));
                     }
@@ -557,7 +557,7 @@ async fn serve(
                 }
                 bytes.extend_from_slice(&chunk[..n]);
                 if bytes.len() > limit {
-                    crate::common::errors::log_info(format!(
+                    crate::common::errors::log_info_fmt(format_args!(
                         "Too large upload. scMaxEachPostBytes is set to {limit}but request size exceed it. Adjust scMaxEachPostBytes on the server to be at least as large as client."
                     ));
                     return respond(StatusCode::PAYLOAD_TOO_LARGE, http::empty(), false);
@@ -565,7 +565,7 @@ async fn serve(
             }
         }
         if bytes.len() > limit {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "Too large upload. scMaxEachPostBytes is set to {limit}but request size exceed it. Adjust scMaxEachPostBytes on the server to be at least as large as client."
             ));
             return respond(StatusCode::PAYLOAD_TOO_LARGE, http::empty(), false);
@@ -585,7 +585,7 @@ async fn serve(
         return respond(StatusCode::OK, http::empty(), false);
     }
     if req.method() != "GET" && !id.is_empty() {
-        crate::common::errors::log_info(format!("unsupported method: {}", req.method()));
+        crate::common::errors::log_info_fmt(format_args!("unsupported method: {}", req.method()));
         return respond(StatusCode::METHOD_NOT_ALLOWED, http::empty(), false);
     }
     let stop;
@@ -652,7 +652,7 @@ impl SplitHttpHub {
         let config = config.normalized()?;
         let listener = super::super::system_listener::SystemListener::bind_tcp_socket(addr, None)?;
         let local_addr = listener.local_addr()?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "listening tcp for XHTTP on {}:{}",
             addr.ip(),
             addr.port()

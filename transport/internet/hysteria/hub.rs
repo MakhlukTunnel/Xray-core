@@ -189,7 +189,9 @@ async fn serve_conn(
     let _control = match open_control_streams(&conn).await {
         Ok(control) => control,
         Err(e) => {
-            crate::common::errors::log_debug(format!("{remote} ServeQUICConn exited with {e}"));
+            crate::common::errors::log_debug_fmt(format_args!(
+                "{remote} ServeQUICConn exited with {e}"
+            ));
             return;
         }
     };
@@ -212,7 +214,9 @@ async fn serve_conn(
         let (send, mut recv) = match conn.accept_bi().await {
             Ok(pair) => pair,
             Err(e) => {
-                crate::common::errors::log_debug(format!("{remote} ServeQUICConn exited with {e}"));
+                crate::common::errors::log_debug_fmt(format_args!(
+                    "{remote} ServeQUICConn exited with {e}"
+                ));
                 break;
             }
         };

@@ -132,7 +132,7 @@ impl SplitHttpDialer {
             cfg.generate_session_id()
         };
         let target = request_url(&cfg, client.as_ref(), dest)?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "XHTTP is dialing to {}, mode {mode}, HTTP version {}, host {}",
             dest.go_string(),
             client.http_version(),
@@ -144,7 +144,7 @@ impl SplitHttpDialer {
                 down_client.as_ref(),
                 &endpoint.destination,
             )?;
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "XHTTP is downloading from {}, mode stream-down, HTTP version {}, host {}",
                 endpoint.destination.go_string(),
                 down_client.http_version(),

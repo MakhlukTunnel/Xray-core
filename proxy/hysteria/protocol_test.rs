@@ -14,7 +14,8 @@ fn test_parse_udp_message() {
     };
     let buf = msg.serialize();
     for last_addr in ["", "example.com:443", "other:1"] {
-        let parsed = parse_udp_message_with_last(&buf, last_addr).unwrap();
+        let last: std::sync::Arc<str> = last_addr.into();
+        let parsed = parse_udp_message_with_last(&buf, Some(&last)).unwrap();
         assert_eq!(parsed, msg);
     }
     assert_eq!(parse_udp_message(&buf).unwrap(), msg);

@@ -207,7 +207,7 @@ async fn serve_inner(
                         Error::Protocol("VLESS multiplex New frame has no target".into())
                     })?;
                     abort_child(&mut children, &writer, metadata.session_id).await;
-                    crate::common::errors::log_info(format!(
+                    crate::common::errors::log_info_fmt(format_args!(
                         "received request for {}",
                         target.go_string()
                     ));

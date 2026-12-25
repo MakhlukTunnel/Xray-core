@@ -4,7 +4,7 @@
 //! and the swap/rollback/commit transaction over asset files.
 
 use super::Asset;
-use crate::common::errors::{Error, Result, log_info};
+use crate::common::errors::{Error, Result, log_info_fmt};
 use crate::common::net::{BoxStream, Destination};
 use crate::common::platform::filesystem::resolve_asset;
 use crate::common::protocol::SessionContext;
@@ -88,7 +88,7 @@ impl Downloader {
 
     pub(crate) async fn download_one(&self, asset: &Asset) -> Result<Stage> {
         let target = (self.resolve)(&asset.file)?;
-        log_info(format!(
+        log_info_fmt(format_args!(
             "downloading geodata asset from {} to {}",
             asset.url,
             target.display()

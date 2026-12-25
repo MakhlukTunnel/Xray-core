@@ -1,4 +1,4 @@
-use super::encoding::{MAX_MESSAGE_SIZE, decode_hunk_message, encode_hunk_frame};
+use super::encoding::{MAX_MESSAGE_SIZE, decode_hunk_message_bytes, encode_hunk_frame};
 use super::remoteaddr::{GrpcPeerContext, local_addr_from_context, remote_addr_from_context};
 use bytes::{Bytes, BytesMut};
 use std::collections::VecDeque;
@@ -210,8 +210,8 @@ impl GrpcHunkStream {
                 format!("compressed gRPC frame (flag {flag}) with no decompressor installed"),
             ));
         }
-        let frame = self.inbound.split_to(5 + len);
-        let mut chunks = decode_hunk_message(&frame[5..])
+        let frame = self.inbound.split_to(5 + len).freeze();
+        let mut chunks = decode_hunk_message_bytes(frame.slice(5..))
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
         if !self.multi && chunks.len() > 1 {
             // Singular proto3 bytes field: last occurrence wins.
@@ -219,7 +219,7 @@ impl GrpcHunkStream {
         }
         for chunk in chunks {
             if !chunk.is_empty() {
-                self.payloads.push_back(Bytes::from(chunk));
+                self.payloads.push_back(chunk);
             }
         }
         Ok(true)

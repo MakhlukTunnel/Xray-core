@@ -73,7 +73,7 @@ pub fn parse_x_forwarded_for(
             };
         }
         if header("x-forwarded-for").is_none() || !remote.ip().is_loopback() {
-            crate::common::errors::log_warning(format!(
+            crate::common::errors::log_warning_fmt(format_args!(
                 "received \"cf-connecting-ip\" from {remote} but the peer is not \
                  in a Cloudflare range; ignoring it"
             ));
@@ -83,7 +83,7 @@ pub fn parse_x_forwarded_for(
         return remote;
     };
     if !remote.ip().is_loopback() {
-        crate::common::errors::log_warning(format!(
+        crate::common::errors::log_warning_fmt(format_args!(
             "received \"x-forwarded-for\" from {remote} but the peer is not \
              loopback; ignoring it and using the real remote address"
         ));

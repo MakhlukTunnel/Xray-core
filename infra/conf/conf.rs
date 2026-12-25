@@ -2437,7 +2437,7 @@ impl Config {
                             || sn.contains("icloud")
                             || sn.contains("microsoft")
                         {
-                            crate::common::errors::log_warning(format!(
+                            crate::common::errors::log_warning_fmt(format_args!(
                                 "REALITY: Choosing \"{sn}\" as the target will increase the likelihood of your server's IP being blocked by the GFW"
                             ));
                         }

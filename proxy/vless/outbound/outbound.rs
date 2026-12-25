@@ -393,7 +393,7 @@ impl Client {
             level: self.level,
         });
         if let Some(sniffing) = reverse.sniffing.clone().filter(|sniffing| sniffing.enabled) {
-            template.sniffing_request = Some(sniffing);
+            template.sniffing_request = Some(std::sync::Arc::new(sniffing));
         }
         let child_dispatcher = dispatcher.clone();
         let dispatch: crate::proxy::vless::multiplex::server::ChildDispatch =
@@ -540,7 +540,7 @@ impl Client {
             } else {
                 "auto-sleep"
             };
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "VLESS outbound '{}': starting testpre pool ({} workers, {}s TTL, {})",
                 self.tag, self.testpre, ttl_secs, mode
             ));
@@ -821,7 +821,7 @@ impl Client {
     }
 
     fn log_tunneling(&self, session: &SessionContext) {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {} via {}",
             session.destination.go_string(),
             self.dial_params.transport.server().net_addr()

@@ -36,6 +36,13 @@ pub trait RoutingContext: Send + Sync {
     fn get_skip_dns_resolve(&self) -> bool {
         false
     }
+    /// Allocation-free single-IP accessors for compiled rules.
+    fn get_source_ip(&self) -> Option<IpAddr> {
+        self.get_source_ips().into_iter().next()
+    }
+    fn get_local_ip(&self) -> Option<IpAddr> {
+        self.get_local_ips().into_iter().next()
+    }
 }
 
 #[derive(Debug, Clone)]

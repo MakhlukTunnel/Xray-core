@@ -19,7 +19,7 @@ impl WebSocketHub {
         _host: Option<String>,
     ) -> Result<Self> {
         let tcp_hub = TcpHub::listen_quiet(addr).await?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "listening tcp(for WS) on {}:{}",
             addr.ip(),
             addr.port()

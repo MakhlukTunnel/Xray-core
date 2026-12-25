@@ -8,6 +8,8 @@
 use crate::common::crypto::hash::{Blake2s256, blake2s_keyed};
 use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::{Error, Result};
+#[allow(deprecated)]
+use chacha20poly1305::aead::AeadInPlace;
 use chacha20poly1305::{
     ChaCha20Poly1305, Nonce, XChaCha20Poly1305, XNonce,
     aead::{Aead, KeyInit, Payload},
@@ -109,6 +111,36 @@ fn aead_open(key: &[u8; 32], counter: u64, ciphertext: &[u8], ad: &[u8]) -> Opti
             },
         )
         .ok()
+}
+
+/// Seal `buf[start..]` in place, appending the 16-byte tag.
+#[allow(deprecated)]
+fn aead_seal_tail(key: &[u8; 32], counter: u64, buf: &mut Vec<u8>, start: usize) {
+    let mut nonce = [0u8; 12];
+    nonce[4..].copy_from_slice(&counter.to_le_bytes());
+    let tag = ChaCha20Poly1305::new_from_slice(key)
+        .unwrap()
+        .encrypt_in_place_detached(&Nonce::from(nonce), &[], &mut buf[start..])
+        .expect("chacha20poly1305 seal");
+    buf.extend_from_slice(&tag);
+}
+
+/// Decrypt `buf` (ciphertext || tag) in place; returns the
+/// plaintext length, or None on authentication failure.
+#[allow(deprecated)]
+fn aead_open_in_place(key: &[u8; 32], counter: u64, buf: &mut [u8]) -> Option<usize> {
+    if buf.len() < 16 {
+        return None;
+    }
+    let mut nonce = [0u8; 12];
+    nonce[4..].copy_from_slice(&counter.to_le_bytes());
+    let (ciphertext, tag) = buf.split_at_mut(buf.len() - 16);
+    let tag = chacha20poly1305::Tag::from_slice(tag);
+    ChaCha20Poly1305::new_from_slice(key)
+        .unwrap()
+        .decrypt_in_place_detached(&Nonce::from(nonce), &[], ciphertext, tag)
+        .ok()?;
+    Some(ciphertext.len())
 }
 
 fn dh(secret: &StaticSecret, public: &[u8; 32]) -> Option<[u8; 32]> {
@@ -333,7 +365,7 @@ pub struct Device {
     reserved: [u8; 3],
     pub mtu: u32,
     /// Decrypted IP packets toward the stack.
-    pub inbound: mpsc::UnboundedSender<Vec<u8>>,
+    pub inbound: mpsc::Sender<Vec<u8>>,
     closed: Mutex<bool>,
 }
 
@@ -341,7 +373,7 @@ impl Device {
     pub fn new(
         config: &DeviceConfig,
         conn: BoxMaskPacketConn,
-        inbound: mpsc::UnboundedSender<Vec<u8>>,
+        inbound: mpsc::Sender<Vec<u8>>,
     ) -> Result<Arc<Self>> {
         let secret = StaticSecret::from(config.secret_key);
         let public_key = PublicKey::from(&secret).to_bytes();
@@ -713,10 +745,14 @@ impl Device {
                 *session_guard = None;
                 return Ok(());
             }
-            let Some(mut plaintext) = aead_open(&session.recv_key, counter, &packet[16..], &[])
+            // Decrypt in place on the single copy; replay check
+            // order is unchanged (decrypt first, then mark).
+            let mut plaintext = packet[16..].to_vec();
+            let Some(plain_len) = aead_open_in_place(&session.recv_key, counter, &mut plaintext)
             else {
                 return Ok(());
             };
+            plaintext.truncate(plain_len);
             if !session.recv_window.check_and_mark(counter) {
                 return Ok(());
             }
@@ -739,7 +775,11 @@ impl Device {
         if peer.allows(src).is_none() {
             return Ok(());
         }
-        let _ = self.inbound.send(plaintext);
+        if crate::proxy::tun::ipstack::is_tcp_packet(&plaintext) {
+            let _ = self.inbound.send(plaintext).await;
+        } else {
+            let _ = self.inbound.try_send(plaintext);
+        }
         Ok(())
     }
 
@@ -759,15 +799,16 @@ impl Device {
             session_guard.as_mut().map(|session| {
                 let counter = session.send_counter;
                 session.send_counter += 1;
-                let mut padded = ip_packet.to_vec();
-                let padded_len = padded.len().div_ceil(16) * 16;
-                padded.resize(padded_len, 0);
-                let ciphertext = aead_seal(&session.send_key, counter, &padded, &[]);
-                let mut packet = Vec::with_capacity(16 + ciphertext.len());
+                // One allocation: header headroom, payload copied
+                // once, padding, sealed in place with tag appended.
+                let padded_len = ip_packet.len().div_ceil(16) * 16;
+                let mut packet = Vec::with_capacity(16 + padded_len + 16);
                 packet.extend_from_slice(&self.header(MSG_TRANSPORT));
                 packet.extend_from_slice(&session.remote_index.to_le_bytes());
                 packet.extend_from_slice(&counter.to_le_bytes());
-                packet.extend_from_slice(&ciphertext);
+                packet.extend_from_slice(ip_packet);
+                packet.resize(16 + padded_len, 0);
+                aead_seal_tail(&session.send_key, counter, &mut packet, 16);
                 packet
             })
         };
@@ -838,18 +879,19 @@ impl Device {
                 }
                 match device.conn.recv_from(&mut buf).await {
                     Ok((n, source)) => {
-                        let packet = buf[..n].to_vec();
-                        if packet.is_empty() {
+                        if n == 0 {
                             continue;
                         }
+                        // Handlers take slices; no per-packet copy.
+                        let packet = &buf[..n];
                         let result = match packet[0] {
-                            MSG_INITIATION => device.handle_initiation(&packet, source).await,
-                            MSG_RESPONSE => device.handle_response(&packet, source).await,
+                            MSG_INITIATION => device.handle_initiation(packet, source).await,
+                            MSG_RESPONSE => device.handle_response(packet, source).await,
                             MSG_COOKIE => {
-                                device.handle_cookie(&packet);
+                                device.handle_cookie(packet);
                                 Ok(())
                             }
-                            MSG_TRANSPORT => device.handle_transport(&packet, source).await,
+                            MSG_TRANSPORT => device.handle_transport(packet, source).await,
                             _ => Ok(()),
                         };
                         let _ = result;

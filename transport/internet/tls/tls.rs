@@ -168,7 +168,9 @@ pub(crate) fn parse_curve_preferences(names: &[String]) -> Vec<u16> {
             "secp256r1mlkem768" => 0x11eb,
             "secp384r1mlkem1024" => 0x11ed,
             _ => {
-                crate::common::errors::log_warning(format!("unsupported curve name: {name}"));
+                crate::common::errors::log_warning_fmt(format_args!(
+                    "unsupported curve name: {name}"
+                ));
                 continue;
             }
         };
@@ -858,34 +860,43 @@ impl HelloCapture {
         self.received = buffer;
     }
 
+    fn is_done(&self) -> bool {
+        self.client_hello.is_some()
+            && self.server_hello.is_some()
+            && (!self.saw_hrr || (self.replaced_client && self.replaced_server))
+    }
+
     fn feed(&mut self, buffer: &mut Vec<u8>, data: &[u8], sent: bool) {
         // Once both final hellos are captured, stop buffering:
         // application data must not grow the capture.
-        if self.client_hello.is_some()
-            && self.server_hello.is_some()
-            && (!self.saw_hrr || (self.replaced_client && self.replaced_server))
-        {
+        if self.is_done() {
             buffer.clear();
             return;
         }
         buffer.extend_from_slice(data);
+        let mut consumed = 0usize;
         loop {
-            if buffer.len() < 5 {
-                return;
+            let available = &buffer[consumed..];
+            if available.len() < 5 {
+                break;
             }
-            let record_type = buffer[0];
-            let len = u16::from_be_bytes([buffer[3], buffer[4]]) as usize;
+            let record_type = available[0];
+            let len = u16::from_be_bytes([available[3], available[4]]) as usize;
             if len > 18432 {
                 buffer.clear();
                 return;
             }
-            if buffer.len() < 5 + len {
-                return;
+            if available.len() < 5 + len {
+                break;
             }
-            let payload: Vec<u8> = buffer.drain(..5 + len).skip(5).collect();
+            // Process the record in place; no payload copy/drain.
+            let payload_start = consumed + 5;
+            let payload_end = payload_start + len;
+            consumed = payload_end;
             if record_type != 0x16 {
                 continue;
             }
+            let payload = &buffer[payload_start..payload_end];
             // Handshake messages inside the record.
             let mut pos = 0;
             while pos + 4 <= payload.len() {
@@ -919,6 +930,14 @@ impl HelloCapture {
                 }
                 pos += 4 + msg_len;
             }
+        }
+        if consumed > 0 {
+            buffer.copy_within(consumed.., 0);
+            buffer.truncate(buffer.len() - consumed);
+        }
+        if self.is_done() {
+            buffer.clear();
+            buffer.shrink_to_fit();
         }
     }
 
@@ -1115,6 +1134,7 @@ fn go_byte_slice(bytes: &[u8]) -> String {
 struct CapturingStream {
     inner: BoxStream,
     state: SharedRealityDial,
+    done: bool,
 }
 
 impl tokio::io::AsyncRead for CapturingStream {
@@ -1125,11 +1145,14 @@ impl tokio::io::AsyncRead for CapturingStream {
     ) -> std::task::Poll<std::io::Result<()>> {
         let before = buf.filled().len();
         let result = std::pin::Pin::new(&mut self.inner).poll_read(cx, buf);
-        if let std::task::Poll::Ready(Ok(())) = result
-            && let Ok(mut state) = self.state.lock()
+        if !self.done
+            && let std::task::Poll::Ready(Ok(())) = result
         {
-            let data = buf.filled()[before..].to_vec();
-            state.capture.feed_received(&data);
+            let done = self.state.lock().is_ok_and(|mut state| {
+                state.capture.feed_received(&buf.filled()[before..]);
+                state.capture.is_done()
+            });
+            self.done = done;
         }
         result
     }
@@ -1142,10 +1165,14 @@ impl tokio::io::AsyncWrite for CapturingStream {
         buf: &[u8],
     ) -> std::task::Poll<std::io::Result<usize>> {
         let result = std::pin::Pin::new(&mut self.inner).poll_write(cx, buf);
-        if let std::task::Poll::Ready(Ok(n)) = result
-            && let Ok(mut state) = self.state.lock()
+        if !self.done
+            && let std::task::Poll::Ready(Ok(n)) = result
         {
-            state.capture.feed_sent(&buf[..n]);
+            let done = self.state.lock().is_ok_and(|mut state| {
+                state.capture.feed_sent(&buf[..n]);
+                state.capture.is_done()
+            });
+            self.done = done;
         }
         result
     }
@@ -1368,7 +1395,7 @@ impl TlsClient {
         if !server_keys.is_empty()
             && let Err(err) = super::ech::convert_to_ech_keys(server_keys)
         {
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "transport/internet/tls: Failed to unmarshal ECHKeySetList: {err}"
             ));
             return self;
@@ -1980,6 +2007,7 @@ impl TlsClient {
             Some(state) => Box::pin(CapturingStream {
                 inner: stream,
                 state: state.clone(),
+                done: false,
             }),
             None => stream,
         };
@@ -2418,7 +2446,7 @@ impl TlsServer {
                 self.acceptor = TlsAcceptor::from(Arc::new(config));
             }
             Err(err) => {
-                crate::common::errors::log_error(format!("transport/internet/tls: {err}"));
+                crate::common::errors::log_error_fmt(format_args!("transport/internet/tls: {err}"));
             }
         }
     }

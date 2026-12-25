@@ -158,7 +158,7 @@ impl KcpConnection {
         remote_addr: Option<SocketAddr>,
         config: &KcpConfig,
     ) -> Self {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "#{conv} creating connection to {}",
             remote_addr.map(|a| a.to_string()).unwrap_or_default()
         ));
@@ -206,7 +206,7 @@ impl KcpConnection {
         State::from_u8(self.state.load(Ordering::SeqCst))
     }
     fn set_state(&self, state: State) {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "#{} entering state {} at {}",
             self.conv,
             state as u8,
@@ -476,7 +476,7 @@ impl KcpConnection {
         }
         match self.state() {
             State::Terminating => {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "#{} sending terminating cmd.",
                     self.conv
                 ));
@@ -555,7 +555,7 @@ impl KcpConnection {
         if self.state() == State::Terminated {
             return Ok(());
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "#{} terminating connection to {}",
             self.conv,
             self.remote_addr.map(|a| a.to_string()).unwrap_or_default()
@@ -574,7 +574,7 @@ impl KcpConnection {
             State::PeerClosed => self.set_state(State::Terminating),
             _ => return,
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "#{} closing connection to {}",
             self.conv,
             self.remote_addr.map(|a| a.to_string()).unwrap_or_default()

@@ -117,7 +117,10 @@ pub fn get_severity(err: &ErrorDetail) -> Severity {
 /// Messages above the registered severity are dropped before
 /// formatting, like Go.
 #[track_caller]
-fn do_log(severity: Severity, inner: Option<String>, msg: String) {
+fn do_log(severity: Severity, inner: Option<&dyn fmt::Display>, msg: &dyn fmt::Display) {
+    if !crate::common::log::severity_enabled(severity) {
+        return;
+    }
     let file = std::panic::Location::caller().file();
     do_log_package(severity, &caller_package(file), inner, msg);
 }
@@ -129,24 +132,25 @@ fn do_log(severity: Severity, inner: Option<String>, msg: String) {
 pub(crate) fn do_log_package(
     severity: Severity,
     package: &str,
-    inner: Option<String>,
-    msg: String,
+    inner: Option<&dyn fmt::Display>,
+    msg: &dyn fmt::Display,
 ) {
-    if crate::common::log::get_severity().number() < severity.number() {
+    if !crate::common::log::severity_enabled(severity) {
         return;
     }
-    let package = package.to_string();
-    let mut content = if package.is_empty() {
-        msg
-    } else {
-        format!("{package}: {msg}")
-    };
+    use std::fmt::Write as _;
     let session_id = crate::common::ctx::current_session_id();
+    let mut content = String::with_capacity(package.len() + 64);
     if session_id > 0 {
-        content = format!("[{session_id}] {content}");
+        let _ = write!(content, "[{session_id}] ");
     }
+    if !package.is_empty() {
+        content.push_str(package);
+        content.push_str(": ");
+    }
+    let _ = write!(content, "{msg}");
     if let Some(inner) = inner {
-        content.push_str(&format!(" > {inner}"));
+        let _ = write!(content, " > {inner}");
     }
     crate::common::log::record(&crate::common::log::GeneralMessage::new(severity, content));
 }
@@ -154,7 +158,46 @@ pub(crate) fn do_log_package(
 /// Map a Rust source path to the Go package path of its directory:
 /// `app/dispatcher/default.rs` -> `app/dispatcher`,
 /// `proxy/socks/server.rs` -> `proxy/socks`, `core/xray.rs` -> `core`.
-fn caller_package(file: &str) -> String {
+/// Borrowed from the static file path whenever it is already a
+/// clean relative path (the common case): no allocation.
+fn caller_package(file: &'static str) -> std::borrow::Cow<'static, str> {
+    if !file.contains('\\') {
+        if let Some(slash) = file.rfind('/') {
+            let dir = &file[..slash];
+            let clean = !dir.starts_with("./")
+                && !dir.starts_with("../")
+                && !dir.contains("/./")
+                && !dir.contains("/../")
+                && !dir.ends_with("/.")
+                && !dir.ends_with("/..");
+            if clean {
+                for marker in [
+                    "app/",
+                    "common/",
+                    "core",
+                    "features/",
+                    "infra/",
+                    "main/",
+                    "proxy/",
+                    "transport/",
+                ] {
+                    if let Some(pos) = dir.find(marker)
+                        && (pos == 0 || dir.as_bytes()[pos - 1] == b'/')
+                        && (marker.ends_with('/') || pos + marker.len() == dir.len())
+                    {
+                        return std::borrow::Cow::Borrowed(&dir[pos..]);
+                    }
+                }
+                return std::borrow::Cow::Borrowed(dir);
+            }
+        } else {
+            return std::borrow::Cow::Borrowed("");
+        }
+    }
+    std::borrow::Cow::Owned(caller_package_owned(file))
+}
+
+fn caller_package_owned(file: &str) -> String {
     let normalized = file.replace('\\', "/");
     let Some(dir) = normalized.rsplit_once('/').map(|(dir, _)| dir) else {
         return String::new();
@@ -193,42 +236,64 @@ fn caller_package(file: &str) -> String {
 
 #[track_caller]
 pub fn log_debug(msg: impl fmt::Display) {
-    do_log(Severity::Debug, None, msg.to_string());
+    do_log(Severity::Debug, None, &msg);
+}
+
+/// Lazy-format variant: `format_args!` is only rendered when the
+/// severity is enabled.
+#[track_caller]
+pub fn log_debug_fmt(args: fmt::Arguments<'_>) {
+    do_log(Severity::Debug, None, &args);
 }
 
 #[track_caller]
 pub fn log_debug_inner(inner: impl fmt::Display, msg: impl fmt::Display) {
-    do_log(Severity::Debug, Some(inner.to_string()), msg.to_string());
+    do_log(Severity::Debug, Some(&inner), &msg);
 }
 
 #[track_caller]
 pub fn log_info(msg: impl fmt::Display) {
-    do_log(Severity::Info, None, msg.to_string());
+    do_log(Severity::Info, None, &msg);
+}
+
+#[track_caller]
+pub fn log_info_fmt(args: fmt::Arguments<'_>) {
+    do_log(Severity::Info, None, &args);
 }
 
 #[track_caller]
 pub fn log_info_inner(inner: impl fmt::Display, msg: impl fmt::Display) {
-    do_log(Severity::Info, Some(inner.to_string()), msg.to_string());
+    do_log(Severity::Info, Some(&inner), &msg);
 }
 
 #[track_caller]
 pub fn log_warning(msg: impl fmt::Display) {
-    do_log(Severity::Warning, None, msg.to_string());
+    do_log(Severity::Warning, None, &msg);
+}
+
+#[track_caller]
+pub fn log_warning_fmt(args: fmt::Arguments<'_>) {
+    do_log(Severity::Warning, None, &args);
 }
 
 #[track_caller]
 pub fn log_warning_inner(inner: impl fmt::Display, msg: impl fmt::Display) {
-    do_log(Severity::Warning, Some(inner.to_string()), msg.to_string());
+    do_log(Severity::Warning, Some(&inner), &msg);
 }
 
 #[track_caller]
 pub fn log_error(msg: impl fmt::Display) {
-    do_log(Severity::Error, None, msg.to_string());
+    do_log(Severity::Error, None, &msg);
+}
+
+#[track_caller]
+pub fn log_error_fmt(args: fmt::Arguments<'_>) {
+    do_log(Severity::Error, None, &args);
 }
 
 #[track_caller]
 pub fn log_error_inner(inner: impl fmt::Display, msg: impl fmt::Display) {
-    do_log(Severity::Error, Some(inner.to_string()), msg.to_string());
+    do_log(Severity::Error, Some(&inner), &msg);
 }
 
 // Hand-written Display/Error/From (formerly thiserror derive):

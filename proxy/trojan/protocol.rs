@@ -220,7 +220,7 @@ pub fn packet_stream(
     inner: crate::common::net::BoxStream,
     destination: Destination,
 ) -> crate::common::net::BoxStream {
-    let (stream, inbound, mut outbound) = crate::common::net::PacketStream::channel(64);
+    let (stream, inbound, mut outbound) = crate::common::net::PacketStream::channel(16);
     let (mut reader, mut writer) = tokio::io::split(inner);
     tokio::spawn(async move {
         let read_task = async {

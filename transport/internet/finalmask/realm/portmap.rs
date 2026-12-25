@@ -538,14 +538,14 @@ pub async fn port_map_loop(
             _ = ticker.tick() => {
                 match mapper.renew().await {
                     Ok(changed) => {
-                        crate::common::errors::log_debug(format!(
+                        crate::common::errors::log_debug_fmt(format_args!(
                             "[realm] [port mapping] [{}] external {:?}, changed {}",
                             mapper.internal_port(),
                             mapper.external_addr(),
                             changed
                         ));
                         if failing {
-                            crate::common::errors::log_error(format!(
+                            crate::common::errors::log_error_fmt(format_args!(
                                 "[realm] [port mapping] [{}] recovered",
                                 mapper.internal_port()
                             ));
@@ -557,7 +557,7 @@ pub async fn port_map_loop(
                             break;
                         }
                         if !failing {
-                            crate::common::errors::log_error(format!(
+                            crate::common::errors::log_error_fmt(format_args!(
                                 "[realm] [port mapping] [{}] renewal failed",
                                 mapper.internal_port()
                             ));
@@ -569,7 +569,7 @@ pub async fn port_map_loop(
         }
     }
     let err = mapper.close().await;
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "[realm] [port mapping] [{}] removed with {:?}",
         mapper.internal_port(),
         err

@@ -66,16 +66,24 @@ impl<T: Clone + Send + Sync + 'static> Service<T> {
     pub fn subscribe(&self, topic: &str) -> Subscriber<T> {
         let (sender, rx) = mpsc::channel(self.capacity);
         let done = Arc::new(DoneInstance::new());
-        self.topics
-            .listeners
-            .write()
-            .unwrap()
-            .entry(topic.into())
-            .or_default()
-            .push(Listener {
-                sender,
-                done: done.clone(),
-            });
+        {
+            let mut listeners = self.topics.listeners.write().unwrap();
+            match listeners.get_mut(topic) {
+                Some(existing) => existing.push(Listener {
+                    sender,
+                    done: done.clone(),
+                }),
+                None => {
+                    listeners.insert(
+                        topic.into(),
+                        vec![Listener {
+                            sender,
+                            done: done.clone(),
+                        }],
+                    );
+                }
+            }
+        }
         if let Ok(runtime) = tokio::runtime::Handle::try_current()
             && !self.topics.cleaning.swap(true, Ordering::SeqCst)
         {

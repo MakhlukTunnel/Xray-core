@@ -180,7 +180,7 @@ fn benchmark_lua_route() {
         let fixture = benchmark_route_fixture(name);
         let want = (fixture.want_tag.clone(), fixture.want_rule.clone());
         let session = benchmark_route_session(&fixture.target_domain);
-        let snapshot = RouteSnapshot::from_context(&SessionRouteContext::new(session.clone()));
+        let snapshot = RouteSnapshot::from_context(&SessionRouteContext::new(&session));
         let expected = benchmark_route_snapshot(&fixture.target_domain);
         assert_eq!(snapshot.inbound_tag, expected.inbound_tag, "{name}");
         assert_eq!(snapshot.target_ips, expected.target_ips, "{name}");

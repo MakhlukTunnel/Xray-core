@@ -1,6 +1,6 @@
 use crate::app::dns::hosts::StaticHosts;
 use crate::app::dns::nameserver::{NameServer, QueryBatch};
-use crate::common::errors::{Error, Result, log_error, log_error_inner, log_info};
+use crate::common::errors::{Error, Result, log_error_fmt, log_error_inner, log_info_fmt};
 use crate::common::net::net::{CHROME_H2_KEEP_ALIVE_PERIOD, CONN_IDLE_TIMEOUT};
 use crate::common::net::{Address, BoxStream, Destination};
 use crate::common::protocol::SessionContext;
@@ -229,7 +229,7 @@ impl DohNameServer {
         };
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
         let mode = if routing.is_some() { "DOH" } else { "DOHL" };
-        log_info(format!(
+        log_info_fmt(format_args!(
             "DNS: created {mode} client for {scheme}://{rest}, with h2c {h2c}"
         ));
         Self {
@@ -522,7 +522,7 @@ impl DohNameServer {
         batch: &QueryBatch,
     ) -> Result<super::dnscommon::IPRecord> {
         batch.log_once("querying", || {
-            log_info(format!(
+            log_info_fmt(format_args!(
                 "{} querying: {}",
                 self.name,
                 super::dnscommon::fqdn(domain)
@@ -547,7 +547,7 @@ impl DohNameServer {
         let clean = domain.trim_end_matches('.');
         if self.name == format!("DOH//{clean}") {
             batch.log_once("self", || {
-                log_error(format!(
+                log_error_fmt(format_args!(
                     "{} tries to resolve itself! Use IP or set \"hosts\" instead",
                     self.name
                 ))

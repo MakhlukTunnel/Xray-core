@@ -1,7 +1,7 @@
 //! Static DNS responses share the domain registry with nameserver selection.
 use crate::{
     common::{
-        errors::{Error, Result, log_debug, log_error},
+        errors::{Error, Result, log_debug_fmt, log_error_fmt},
         geodata::{
             domain_registry::{DOMAIN_REG, DynamicDomainMatcher},
             strmatcher::lowercase,
@@ -48,7 +48,7 @@ impl Table {
         if let [name] = aliases.as_slice()
             && ips.is_empty()
         {
-            log_debug(format!(
+            log_debug_fmt(format_args!(
                 "found replaced domain: {} -> {name}. Try to unwrap it",
                 lowercase(domain)
             ));
@@ -98,7 +98,7 @@ impl StaticHosts {
                             if addr.is_none() {
                                 let bytes: Vec<String> =
                                     ip.iter().map(ToString::to_string).collect();
-                                log_error(format!(
+                                log_error_fmt(format_args!(
                                     "invalid IP address in static hosts: [{}], ignore this ip for rule: {rule}",
                                     bytes.join(" ")
                                 ));
@@ -147,7 +147,9 @@ impl StaticHosts {
             }
             Err(e) => {
                 table.rules.pop();
-                crate::common::errors::log_warning(format!("failed to update DNS hosts: {e}"));
+                crate::common::errors::log_warning_fmt(format_args!(
+                    "failed to update DNS hosts: {e}"
+                ));
             }
         }
     }

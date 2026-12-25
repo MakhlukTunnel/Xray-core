@@ -22,7 +22,7 @@ mod tests {
 
         let mut cursor = Cursor::new(encoded);
         let decoded = TcpRequest::decode(&mut cursor).await.unwrap();
-        assert_eq!(decoded.address, "google.com:443");
+        assert_eq!(&*decoded.address, "google.com:443");
         // Go ReadTCPRequest discards padding; length is not retained.
         assert_eq!(decoded.padding_len, 0);
     }

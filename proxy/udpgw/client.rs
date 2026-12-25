@@ -163,12 +163,22 @@ impl Gateway {
         });
     }
 
-    async fn send(&self, bytes: Vec<u8>) -> Result<()> {
+    /// Acquire the byte budget before encoding, so a full queue
+    /// never pays for a frame it cannot hold.
+    async fn send_datagram(
+        &self,
+        id: u16,
+        remote: SocketAddr,
+        payload: &[u8],
+        rebind: bool,
+    ) -> Result<()> {
+        let frame_len = payload.len() + if remote.is_ipv6() { 23 } else { 11 };
         tokio::select! {
             biased;
             _ = self.stopped.cancelled() => Err(Error::Closed),
             result = async {
-                let permit = self.write_budget.clone().acquire_many_owned(bytes.len() as u32).await.map_err(|_| Error::Closed)?;
+                let permit = self.write_budget.clone().acquire_many_owned(frame_len as u32).await.map_err(|_| Error::Closed)?;
+                let bytes = encode_datagram(id, remote, payload, rebind)?;
                 self.sender.send(Queued { bytes, _permit: permit }).await.map_err(|_| Error::Closed)
             } => result,
         }
@@ -233,7 +243,9 @@ impl PacketConn for Flow {
             _ = self.stopped.cancelled() => Err(Error::Closed),
             result = async {
                 let mut first = self.first_send.lock().await;
-                self.gateway.send(encode_datagram(self.id, self.remote, payload, *first)?).await?;
+                self.gateway
+                    .send_datagram(self.id, self.remote, payload, *first)
+                    .await?;
                 *first = false;
                 Ok(())
             } => result,
@@ -274,14 +286,7 @@ pub fn encode_datagram(
     if remote.port() == 53 {
         flags |= super::codec::DNS;
     }
-    Frame {
-        flags,
-        id,
-        remote,
-        payload: payload.to_vec(),
-    }
-    .encode()
-    .map_err(Error::Io)
+    Frame::encode_parts(flags, id, remote, payload).map_err(Error::Io)
 }
 
 pub fn decode_datagram(frame: &[u8]) -> Result<Frame> {

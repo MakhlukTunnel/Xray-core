@@ -1,6 +1,7 @@
 //! VMess body records (Xray's chunk masking, global padding and AEAD).
 use crate::common::crypto::hash::Shake128;
-use aes_gcm::aead::{Aead, KeyInit};
+#[allow(deprecated)]
+use aes_gcm::aead::{AeadInPlace, KeyInit};
 use aes_gcm::{Aes128Gcm, Nonce};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
 use rand::Rng;
@@ -27,6 +28,7 @@ enum AeadCipher {
     Aes(Aes128Gcm),
     ChaCha(ChaCha20Poly1305),
 }
+#[allow(deprecated)]
 impl AeadCipher {
     fn new(cipher: Cipher, key: &[u8; 16]) -> Self {
         match cipher {
@@ -42,33 +44,56 @@ impl AeadCipher {
             }
         }
     }
-    fn seal(&self, nonce: &[u8; 12], plain: &[u8]) -> std::io::Result<Vec<u8>> {
-        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
-        match self {
+    /// Seal `buf[start..]` in place, appending the 16-byte tag.
+    fn seal_tail(&self, nonce: &[u8; 12], buf: &mut Vec<u8>, start: usize) -> std::io::Result<()> {
+        let tag = match self {
             Self::Aes(c) => c
-                .encrypt(&n, plain)
-                .map_err(|_| invalid("VMess body encryption failed")),
-            Self::ChaCha(c) => c
-                .encrypt(
-                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
-                    plain,
+                .encrypt_in_place_detached(
+                    &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    b"",
+                    &mut buf[start..],
                 )
-                .map_err(|_| invalid("VMess body encryption failed")),
-        }
+                .map_err(|_| invalid("VMess body encryption failed"))?,
+            Self::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.encrypt_in_place_detached(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    b"",
+                    &mut buf[start..],
+                )
+                .map_err(|_| invalid("VMess body encryption failed"))?
+            }
+        };
+        buf.extend_from_slice(&tag);
+        Ok(())
     }
-    fn open(&self, nonce: &[u8; 12], cipher: &[u8]) -> std::io::Result<Vec<u8>> {
-        let n = Nonce::try_from(nonce.as_slice()).expect("12-byte nonce");
+    /// Open `buf[..len]` (ciphertext+tag) in place; returns plain len.
+    fn open_in_place(&self, nonce: &[u8; 12], buf: &mut [u8]) -> std::io::Result<usize> {
+        if buf.len() < 16 {
+            return Err(invalid("VMess body authentication failed"));
+        }
+        let (cipher, tag) = buf.split_at_mut(buf.len() - 16);
         match self {
             Self::Aes(c) => c
-                .decrypt(&n, cipher)
-                .map_err(|_| invalid("VMess body authentication failed")),
-            Self::ChaCha(c) => c
-                .decrypt(
-                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                .decrypt_in_place_detached(
+                    &Nonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    b"",
                     cipher,
+                    aes_gcm::Tag::from_slice(tag),
                 )
-                .map_err(|_| invalid("VMess body authentication failed")),
+                .map_err(|_| invalid("VMess body authentication failed"))?,
+            Self::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.decrypt_in_place_detached(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    b"",
+                    cipher,
+                    chacha20poly1305::Tag::from_slice(tag),
+                )
+                .map_err(|_| invalid("VMess body authentication failed"))?
+            }
         }
+        Ok(cipher.len())
     }
 }
 
@@ -78,6 +103,8 @@ pub(crate) struct Records {
     counter: u16,
     mask: Option<Shake128>,
     padding: bool,
+    write_buf: Vec<u8>,
+    read_buf: Vec<u8>,
 }
 impl Records {
     pub(crate) fn new(
@@ -103,6 +130,8 @@ impl Records {
             counter: 0,
             mask,
             padding: option & 0x08 != 0,
+            write_buf: Vec::new(),
+            read_buf: Vec::new(),
         })
     }
     fn next_mask(&mut self) -> u16 {
@@ -147,9 +176,7 @@ impl Records {
         } else {
             0
         };
-        let nonce = self.next_nonce()?;
-        let encrypted = self.body.seal(&nonce, plain)?;
-        let size = encrypted.len() + padding_len;
+        let size = plain.len() + 16 + padding_len;
         if size > u16::MAX as usize {
             return Err(invalid("VMess body record too large"));
         }
@@ -159,13 +186,20 @@ impl Records {
             } else {
                 0
             };
-        writer.write_all(&encoded_size.to_be_bytes()).await?;
-        writer.write_all(&encrypted).await?;
+        let nonce = self.next_nonce()?;
+        // One reused buffer, one write: len + ciphertext + padding.
+        self.write_buf.clear();
+        self.write_buf.reserve(2 + size);
+        self.write_buf
+            .extend_from_slice(&encoded_size.to_be_bytes());
+        self.write_buf.extend_from_slice(plain);
+        self.body.seal_tail(&nonce, &mut self.write_buf, 2)?;
         if padding_len != 0 {
-            let mut padding = vec![0u8; padding_len];
-            rand::rng().fill_bytes(&mut padding);
-            writer.write_all(&padding).await?;
+            let start = self.write_buf.len();
+            self.write_buf.resize(start + padding_len, 0);
+            rand::rng().fill_bytes(&mut self.write_buf[start..]);
         }
+        writer.write_all(&self.write_buf).await?;
         Ok(())
     }
     pub(crate) async fn read_record<R: AsyncRead + Unpin>(
@@ -192,14 +226,23 @@ impl Records {
         if size < 16 + padding_len {
             return Err(invalid("invalid VMess body record length"));
         }
-        let mut encrypted = vec![0u8; size];
-        reader.read_exact(&mut encrypted).await?;
+        self.read_buf.clear();
+        self.read_buf.resize(size, 0);
+        reader.read_exact(&mut self.read_buf).await?;
         let ciphertext_len = size - padding_len;
         let nonce = self.next_nonce()?;
-        let plain = self.body.open(&nonce, &encrypted[..ciphertext_len])?;
-        if plain.is_empty() {
+        let plain_len = self
+            .body
+            .open_in_place(&nonce, &mut self.read_buf[..ciphertext_len])?;
+        if plain_len == 0 {
             Ok(None)
         } else {
+            // Hand the decrypted buffer to the caller; the next record
+            // reuses whatever capacity the caller drops back via a
+            // fresh Vec only when this one is taken. Swap keeps the
+            // read_buf slot reusable after termination records.
+            let mut plain = std::mem::take(&mut self.read_buf);
+            plain.truncate(plain_len);
             Ok(Some(plain))
         }
     }

@@ -18,7 +18,19 @@ impl RouterConfig {
 
 #[derive(Debug, Clone)]
 pub struct CompiledCondition {
-    rule: super::config_pb::RoutingRule,
+    // Only the fields matching needs; the full RoutingRule
+    // (domain/ip rule lists, attributes, user emails) is not
+    // retained a second time next to the compiled matchers.
+    local_os: Vec<String>,
+    inbound_tag: Vec<String>,
+    networks: Vec<i32>,
+    protocol: Vec<String>,
+    process: Vec<String>,
+    port_list: Option<crate::core::wire::common::net::PortList>,
+    source_port_list: Option<crate::core::wire::common::net::PortList>,
+    local_port_list: Option<crate::core::wire::common::net::PortList>,
+    vless_route_list: Option<crate::core::wire::common::net::PortList>,
+    has_user_email: bool,
     target: Option<std::sync::Arc<DynamicIpMatcher>>,
     source: Option<std::sync::Arc<DynamicIpMatcher>>,
     local: Option<std::sync::Arc<DynamicIpMatcher>>,
@@ -98,7 +110,16 @@ impl CompiledCondition {
             );
         }
         Ok(Self {
-            rule: rule.clone(),
+            local_os: rule.local_os.clone(),
+            inbound_tag: rule.inbound_tag.clone(),
+            networks: rule.networks.clone(),
+            protocol: rule.protocol.clone(),
+            process: rule.process.clone(),
+            port_list: rule.port_list.clone(),
+            source_port_list: rule.source_port_list.clone(),
+            local_port_list: rule.local_port_list.clone(),
+            vless_route_list: rule.vless_route_list.clone(),
+            has_user_email: !rule.user_email.is_empty(),
             target: ip(&rule.ip)?,
             source: ip(&rule.source_ip)?,
             local,
@@ -116,7 +137,7 @@ impl CompiledCondition {
         ctx: &dyn crate::features::routing::RoutingContext,
         resolved: &[std::net::IpAddr],
     ) -> bool {
-        let r = &self.rule;
+        let r = self;
         let port = |list: &Option<crate::core::wire::common::net::PortList>, value: u16| {
             list.as_ref().is_none_or(|list| {
                 list.range
@@ -124,10 +145,7 @@ impl CompiledCondition {
                     .any(|range| (range.from as u16..=range.to as u16).contains(&value))
             })
         };
-        let mut basic = super::Rule::new("");
-        basic.local_os = r.local_os.clone();
-        basic.process = r.process.clone();
-        if !basic.matches_local_os()
+        if !super::condition::local_os_matches(&r.local_os)
             || (!r.inbound_tag.is_empty()
                 && (ctx.get_inbound_tag().is_empty()
                     || !r.inbound_tag.iter().any(|s| s == ctx.get_inbound_tag())))
@@ -145,19 +163,15 @@ impl CompiledCondition {
         {
             return false;
         }
-        if !self.attributes.is_empty() {
-            let attributes: std::collections::HashMap<_, _> = ctx
-                .get_attributes()
-                .iter()
-                .map(|(key, value)| (key.to_lowercase(), value))
-                .collect();
-            if self.attributes.iter().any(|(key, pattern)| {
-                !attributes
-                    .get(key)
-                    .is_some_and(|value| pattern.is_match(value))
-            }) {
-                return false;
-            }
+        if !self.attributes.is_empty()
+            && self.attributes.iter().any(|(key, pattern)| {
+                !ctx.get_attributes()
+                    .iter()
+                    .find(|(k, _)| super::condition::lower_cow(k) == key.as_str())
+                    .is_some_and(|(_, value)| pattern.is_match(value))
+            })
+        {
+            return false;
         }
         if !r.protocol.is_empty()
             && !ctx.get_protocol().is_some_and(|p| {
@@ -169,7 +183,7 @@ impl CompiledCondition {
         {
             return false;
         }
-        if !r.user_email.is_empty()
+        if r.has_user_email
             && !ctx.get_user().is_some_and(|u| {
                 !u.is_empty()
                     && (self.users.iter().any(|user| user == u)
@@ -179,38 +193,38 @@ impl CompiledCondition {
             return false;
         }
         if !r.process.is_empty()
-            && !basic.matches_process(
-                ctx.get_source_ips()
-                    .first()
-                    .map(|ip| std::net::SocketAddr::new(*ip, ctx.get_source_port())),
+            && !super::condition::process_matches(
+                &r.process,
+                ctx.get_source_ip()
+                    .map(|ip| std::net::SocketAddr::new(ip, ctx.get_source_port())),
                 network == 2,
             )
         {
             return false;
         }
         if let Some(matcher) = &self.target {
-            let ips = if resolved.is_empty() {
-                ctx.get_target_ips()
+            let owned;
+            let ips: &[std::net::IpAddr] = if resolved.is_empty() {
+                owned = ctx.get_target_ips();
+                &owned
             } else {
-                resolved.to_vec()
+                resolved
             };
-            if !matcher.any_match(&ips) {
+            if !matcher.any_match(ips) {
                 return false;
             }
         }
-        if self
-            .source
-            .as_ref()
-            .is_some_and(|m| !m.any_match(&ctx.get_source_ips()))
-        {
-            return false;
+        if let Some(matcher) = &self.source {
+            match ctx.get_source_ip() {
+                Some(ip) if matcher.any_match(&[ip]) => {}
+                _ => return false,
+            }
         }
-        if self
-            .local
-            .as_ref()
-            .is_some_and(|m| !m.any_match(&ctx.get_local_ips()))
-        {
-            return false;
+        if let Some(matcher) = &self.local {
+            match ctx.get_local_ip() {
+                Some(ip) if matcher.any_match(&[ip]) => {}
+                _ => return false,
+            }
         }
         self.domains.as_ref().is_none_or(|domains| {
             ctx.get_target_domain().is_some_and(|d| {

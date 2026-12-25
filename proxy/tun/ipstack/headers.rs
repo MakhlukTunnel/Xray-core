@@ -366,11 +366,23 @@ impl TcpHeader {
     }
 
     fn calc_checksum(&self, pseudo: &[u8], payload: &[u8]) -> u16 {
-        let mut header = Vec::with_capacity(self.header_len());
-        let mut copy = self.clone();
-        copy.checksum = 0;
-        copy.write(&mut header);
-        checksum(&[pseudo, &header, payload])
+        // Stack header (20 + up to 40 option bytes); no clone/alloc.
+        let mut header = [0u8; 60];
+        let len = self.header_len().min(header.len());
+        header[..2].copy_from_slice(&self.source_port.to_be_bytes());
+        header[2..4].copy_from_slice(&self.destination_port.to_be_bytes());
+        header[4..8].copy_from_slice(&self.sequence_number.to_be_bytes());
+        header[8..12].copy_from_slice(&self.acknowledgment_number.to_be_bytes());
+        if len >= 20 {
+            header[12] = self.offset_ns_byte();
+            header[13] = self.flags_byte();
+            header[14..16].copy_from_slice(&self.window_size.to_be_bytes());
+            // checksum bytes 16..18 stay zero
+            header[18..20].copy_from_slice(&self.urgent_pointer.to_be_bytes());
+            let options = &self.options[..self.options.len().min(len - 20)];
+            header[20..20 + options.len()].copy_from_slice(options);
+        }
+        checksum(&[pseudo, &header[..len], payload])
     }
 
     pub fn calc_checksum_ipv4(
@@ -387,11 +399,11 @@ impl TcpHeader {
             });
         }
         let tcp_len = (self.header_len() + payload.len()) as u16;
-        let mut pseudo = Vec::with_capacity(12);
-        pseudo.extend_from_slice(&ip.source);
-        pseudo.extend_from_slice(&ip.destination);
-        pseudo.extend_from_slice(&[0, IpNumber::TCP.0]);
-        pseudo.extend_from_slice(&tcp_len.to_be_bytes());
+        let mut pseudo = [0u8; 12];
+        pseudo[..4].copy_from_slice(&ip.source);
+        pseudo[4..8].copy_from_slice(&ip.destination);
+        pseudo[9] = IpNumber::TCP.0;
+        pseudo[10..].copy_from_slice(&tcp_len.to_be_bytes());
         Ok(self.calc_checksum(&pseudo, payload))
     }
 
@@ -409,11 +421,11 @@ impl TcpHeader {
             });
         }
         let tcp_len = (self.header_len() + payload.len()) as u32;
-        let mut pseudo = Vec::with_capacity(40);
-        pseudo.extend_from_slice(&ip.source);
-        pseudo.extend_from_slice(&ip.destination);
-        pseudo.extend_from_slice(&tcp_len.to_be_bytes());
-        pseudo.extend_from_slice(&[0, 0, 0, IpNumber::TCP.0]);
+        let mut pseudo = [0u8; 40];
+        pseudo[..16].copy_from_slice(&ip.source);
+        pseudo[16..32].copy_from_slice(&ip.destination);
+        pseudo[32..36].copy_from_slice(&tcp_len.to_be_bytes());
+        pseudo[39] = IpNumber::TCP.0;
         Ok(self.calc_checksum(&pseudo, payload))
     }
 }
@@ -457,8 +469,10 @@ impl UdpHeader {
             length: (UdpHeader::LEN + payload.len()) as u16,
             checksum: 0,
         };
-        let mut bytes = Vec::with_capacity(UdpHeader::LEN);
-        header.write(&mut bytes);
+        let mut bytes = [0u8; UdpHeader::LEN];
+        bytes[..2].copy_from_slice(&header.source_port.to_be_bytes());
+        bytes[2..4].copy_from_slice(&header.destination_port.to_be_bytes());
+        bytes[4..6].copy_from_slice(&header.length.to_be_bytes());
         let sum = checksum(&[pseudo, &bytes, payload]);
         // A computed zero checksum is transmitted as all-ones.
         header.checksum = if sum == 0 { 0xffff } else { sum };
@@ -472,11 +486,11 @@ impl UdpHeader {
         payload: &[u8],
     ) -> Result<UdpHeader, ValueTooBigError<usize>> {
         let length = (UdpHeader::LEN + payload.len().min(usize::from(u16::MAX))) as u16;
-        let mut pseudo = Vec::with_capacity(12);
-        pseudo.extend_from_slice(&ip.source);
-        pseudo.extend_from_slice(&ip.destination);
-        pseudo.extend_from_slice(&[0, IpNumber::UDP.0]);
-        pseudo.extend_from_slice(&length.to_be_bytes());
+        let mut pseudo = [0u8; 12];
+        pseudo[..4].copy_from_slice(&ip.source);
+        pseudo[4..8].copy_from_slice(&ip.destination);
+        pseudo[9] = IpNumber::UDP.0;
+        pseudo[10..].copy_from_slice(&length.to_be_bytes());
         Self::with_checksum(
             source_port,
             destination_port,
@@ -493,11 +507,11 @@ impl UdpHeader {
         payload: &[u8],
     ) -> Result<UdpHeader, ValueTooBigError<usize>> {
         let length = (UdpHeader::LEN + payload.len().min(usize::from(u16::MAX))) as u32;
-        let mut pseudo = Vec::with_capacity(40);
-        pseudo.extend_from_slice(&ip.source);
-        pseudo.extend_from_slice(&ip.destination);
-        pseudo.extend_from_slice(&length.to_be_bytes());
-        pseudo.extend_from_slice(&[0, 0, 0, IpNumber::UDP.0]);
+        let mut pseudo = [0u8; 40];
+        pseudo[..16].copy_from_slice(&ip.source);
+        pseudo[16..32].copy_from_slice(&ip.destination);
+        pseudo[32..36].copy_from_slice(&length.to_be_bytes());
+        pseudo[39] = IpNumber::UDP.0;
         Self::with_checksum(
             source_port,
             destination_port,

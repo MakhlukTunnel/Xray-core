@@ -183,18 +183,12 @@ impl DefaultDispatcher {
             .as_ref()
             .and_then(|router| router.pick_outbound_detailed(session))
         {
-            if let Some(rule_tag) = rule_tag {
-                session
-                    .attributes
-                    .insert("xray.rule_tag".to_string(), rule_tag);
-            }
+            session.rule_tag = rule_tag;
             (Some(tag), 2)
         } else {
             (None, 0)
         };
-        session
-            .attributes
-            .insert("xray.pick_route".to_string(), pick_route.to_string());
+        session.pick_route = pick_route;
         let handler = if let Some(tag) = selected {
             let found = match &self.outbound_manager {
                 Some(manager) => manager.get_handler(&tag).await,
@@ -202,11 +196,13 @@ impl DefaultDispatcher {
             };
             if found.is_none() {
                 if pick_route == 1 {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "non existing tag for platform initialized detour: {tag}"
                     ));
                 } else {
-                    crate::common::errors::log_warning(format!("non existing outTag: {tag}"));
+                    crate::common::errors::log_warning_fmt(format_args!(
+                        "non existing outTag: {tag}"
+                    ));
                 }
             }
             found.ok_or_else(|| Error::NotFound(format!("Outbound handler '{}' not found", tag)))?
@@ -448,7 +444,7 @@ impl DefaultDispatcher {
         if self.should_override(res, req, &session.destination) {
             session.sniffed_domain = Some(res.domain.clone());
             if log_hit {
-                crate::common::errors::log_info(format!("sniffed domain: {}", res.domain));
+                crate::common::errors::log_info_fmt(format_args!("sniffed domain: {}", res.domain));
             }
             let is_fake_ip = session
                 .destination
@@ -506,9 +502,12 @@ impl DefaultDispatcher {
             .as_ref()
             .map(|p| p.for_level(level))
             .unwrap_or_default();
+        // Internal duplex cap: policy buffer config is unchanged, but a
+        // huge per-connection value must not preallocate unbounded RAM.
         let capacity = usize::try_from(policy.buffer.per_connection)
             .unwrap_or(usize::MAX)
-            .max(crate::common::buf::buffer::DEFAULT_BUFFER_SIZE);
+            .max(crate::common::buf::buffer::DEFAULT_BUFFER_SIZE)
+            .min(64 * 1024);
         let (inbound, outbound) = tokio::io::duplex(capacity);
         let server = relay_inbound(
             stream,
@@ -546,12 +545,12 @@ impl DefaultDispatcher {
             &session.destination,
             session.user.as_ref().map(|user| user.email.as_str()),
         );
-        let mut initial_payload = Vec::new();
+        let mut initial_payload = Vec::with_capacity(4096);
         if let Some(sniff_req) = session.sniffing_request.clone()
             && sniff_req.enabled
         {
             if !sniff_req.metadata_only {
-                let mut buf = vec![0u8; 4096];
+                let mut buf = [0u8; 4096];
                 let deadline = tokio::time::Instant::now() + Duration::from_millis(200);
                 for _ in 0..4 {
                     let rem = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -616,70 +615,73 @@ impl DefaultDispatcher {
                 let outbound_tag = outbound.tag().to_owned();
                 guard.set_outbound_tag(&outbound_tag);
                 // Go app/dispatcher routedDispatch log lines + access log.
-                let pick_route: u8 = session
-                    .attributes
-                    .get("xray.pick_route")
-                    .and_then(|value| value.parse().ok())
-                    .unwrap_or(0);
-                let destination = session.destination.go_string();
+                let pick_route = session.pick_route;
+                let access_enabled = crate::common::log::access_log_enabled();
+                let destination = if access_enabled
+                    || crate::common::log::severity_enabled(crate::common::log::Severity::Info)
+                {
+                    session.destination.go_string()
+                } else {
+                    String::new()
+                };
                 match pick_route {
-                    1 => crate::common::errors::log_info(format!(
+                    1 => crate::common::errors::log_info_fmt(format_args!(
                         "taking platform initialized detour [{outbound_tag}] for [{destination}]"
                     )),
-                    2 => match session.attributes.get("xray.rule_tag") {
-                        Some(rule_tag) => crate::common::errors::log_info(format!(
+                    2 => match &session.rule_tag {
+                        Some(rule_tag) => crate::common::errors::log_info_fmt(format_args!(
                             "Hit route rule: [{rule_tag}] so taking detour [{outbound_tag}] for [{destination}]"
                         )),
-                        None => crate::common::errors::log_info(format!(
+                        None => crate::common::errors::log_info_fmt(format_args!(
                             "taking detour [{outbound_tag}] for [{destination}]"
                         )),
                     },
                     _ => {
-                        crate::common::errors::log_info(format!("default route for {destination}"))
+                        crate::common::errors::log_info_fmt(format_args!("default route for {destination}"))
                     }
                 }
-                // Go: socks/http inbounds set From to a net.Destination
-                // (`tcp:1.2.3.4:1234`); other inbounds use the raw
-                // remote address string.
-                let from = match session.source {
-                    Some(source) if matches!(session.inbound_name.as_deref(), Some("socks")) => {
-                        format!(
-                            "{}:{source}",
-                            match session.destination.network {
-                                crate::common::net::Network::Tcp => "tcp",
-                                crate::common::net::Network::Udp => "udp",
-                            }
-                        )
-                    }
-                    Some(source) => source.to_string(),
-                    None => src_unknown(),
-                };
-                let detour = if session.inbound_tag.is_empty() {
-                    outbound_tag.clone()
-                } else {
-                    let arrow = match pick_route {
-                        1 => "==>",
-                        2 => "->",
-                        _ => ">>",
+                if access_enabled {
+                    // Go: socks/http inbounds set From to a net.Destination
+                    // (`tcp:1.2.3.4:1234`); other inbounds use the raw
+                    // remote address string.
+                    let from = match session.source {
+                        Some(source)
+                            if matches!(session.inbound_name.as_deref(), Some("socks")) =>
+                        {
+                            format!(
+                                "{}:{source}",
+                                match session.destination.network {
+                                    crate::common::net::Network::Tcp => "tcp",
+                                    crate::common::net::Network::Udp => "udp",
+                                }
+                            )
+                        }
+                        Some(source) => source.to_string(),
+                        None => src_unknown(),
                     };
-                    format!("{} {arrow} {outbound_tag}", session.inbound_tag)
-                };
-                crate::common::log::record(&crate::common::log::AccessMessage {
-                    from,
-                    to: session
-                        .attributes
-                        .get("xray.access_to")
-                        .cloned()
-                        .unwrap_or(destination),
-                    status: crate::common::log::AccessStatus::Accepted,
-                    reason: String::new(),
-                    email: session
-                        .user
-                        .as_ref()
-                        .map(|user| user.email.clone())
-                        .unwrap_or_default(),
-                    detour,
-                });
+                    let detour = if session.inbound_tag.is_empty() {
+                        outbound_tag.clone()
+                    } else {
+                        let arrow = match pick_route {
+                            1 => "==>",
+                            2 => "->",
+                            _ => ">>",
+                        };
+                        format!("{} {arrow} {outbound_tag}", session.inbound_tag)
+                    };
+                    crate::common::log::record(&crate::common::log::AccessMessage {
+                        from,
+                        to: session.access_to.clone().unwrap_or(destination),
+                        status: crate::common::log::AccessStatus::Accepted,
+                        reason: String::new(),
+                        email: session
+                            .user
+                            .as_ref()
+                            .map(|user| user.email.clone())
+                            .unwrap_or_default(),
+                        detour,
+                    });
+                }
                 let connect = outbound.connect_for_dispatch(
                     &session,
                     &mut inbound_stream,
@@ -702,7 +704,7 @@ impl DefaultDispatcher {
                                 crate::common::log::Severity::Info,
                                 "app/proxyman/outbound",
                                 None,
-                                format!(
+                                &format_args!(
                                     "app/proxyman/outbound: failed to process outbound traffic > {text}"
                                 ),
                             );

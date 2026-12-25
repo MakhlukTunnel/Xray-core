@@ -196,7 +196,10 @@ pub struct WebSocketDialer;
 
 impl WebSocketDialer {
     pub async fn dial(dest: &Destination, config: &WebSocketConfig) -> Result<BoxStream> {
-        crate::common::errors::log_info(format!("creating connection to {}", dest.go_string()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "creating connection to {}",
+            dest.go_string()
+        ));
         let tcp_stream = TcpDialer::dial(dest).await?;
         let host = dest.address.to_string();
         let path = if config.path.is_empty() {

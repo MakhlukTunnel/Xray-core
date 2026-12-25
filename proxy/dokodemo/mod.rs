@@ -194,7 +194,7 @@ impl Server {
 }
 
 fn log_processing(remote: SocketAddr) {
-    crate::common::errors::log_info(format!("received request for {remote}"));
+    crate::common::errors::log_info_fmt(format_args!("received request for {remote}"));
 }
 
 #[async_trait]
@@ -248,7 +248,7 @@ impl InboundHandler for Server {
         stream: BoxStream,
         remote: SocketAddr,
     ) -> Result<InboundResult> {
-        crate::common::errors::log_debug(format!("processing connection from: {remote}"));
+        crate::common::errors::log_debug_fmt(format_args!("processing connection from: {remote}"));
         let local = SocketAddr::from(([127, 0, 0, 1], self.config.rewrite_port as u16));
         let (dest, _) = self.destination(Network::Tcp, local, None)?;
         log_processing(remote);
@@ -265,7 +265,7 @@ impl InboundHandler for Server {
         original: Option<Destination>,
         dispatcher: Arc<crate::app::dispatcher::DefaultDispatcher>,
     ) -> Result<()> {
-        crate::common::errors::log_debug(format!("processing connection from: {remote}"));
+        crate::common::errors::log_debug_fmt(format_args!("processing connection from: {remote}"));
         let (dest, _) = self.destination(Network::Tcp, local, original)?;
         log_processing(remote);
         dispatcher
@@ -279,8 +279,8 @@ impl InboundHandler for Server {
         dispatcher: Arc<crate::app::dispatcher::DefaultDispatcher>,
     ) -> Result<()> {
         let destination = self.unix_destination()?;
-        crate::common::errors::log_debug(format!("processing connection from: {path}"));
-        crate::common::errors::log_info(format!("received request for {path}"));
+        crate::common::errors::log_debug_fmt(format_args!("processing connection from: {path}"));
+        crate::common::errors::log_info_fmt(format_args!("received request for {path}"));
         dispatcher
             .dispatch(
                 stream,
@@ -309,7 +309,7 @@ impl InboundHandler for Server {
         else {
             return Ok(());
         };
-        crate::common::errors::log_debug(format!("processing connection from: {remote}"));
+        crate::common::errors::log_debug_fmt(format_args!("processing connection from: {remote}"));
         log_processing(remote);
         let session = self.session(destination.clone(), Some(remote));
         let worker = self.worker.clone();
@@ -325,7 +325,7 @@ impl InboundHandler for Server {
                 dispatcher,
                 session,
             );
-            tokio::select! {biased;_ = source.stopped.cancelled()=>{},result=processing=>{if let Err(e)=result {crate::common::errors::log_debug(format!("dokodemo UDP: {e}"));}}}
+            tokio::select! {biased;_ = source.stopped.cancelled()=>{},result=processing=>{if let Err(e)=result {crate::common::errors::log_debug_fmt(format_args!("dokodemo UDP: {e}"));}}}
             worker.remove(key, &source).await;
         });
         Ok(())

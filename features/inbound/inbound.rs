@@ -158,7 +158,7 @@ pub trait InboundHandler: Send + Sync {
     ) -> Result<()> {
         let mut result = self.handle_connection(stream, remote_addr).await?;
         if result.session.sniffing_request.is_none() {
-            result.session.sniffing_request = Some(sniffing);
+            result.session.sniffing_request = Some(std::sync::Arc::new(sniffing));
         }
         dispatcher.dispatch(result.stream, result.session).await
     }

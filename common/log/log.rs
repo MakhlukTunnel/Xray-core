@@ -1,5 +1,6 @@
 use super::log_pb::Severity;
 use std::any::Any;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 
 pub type LogLevel = Severity;
@@ -18,6 +19,36 @@ pub trait Handler: Send + Sync {
     fn severity(&self) -> Option<Severity> {
         None
     }
+    /// Whether access messages are rendered anywhere; lets
+    /// callers skip building them when nobody listens.
+    fn accepts_access(&self) -> bool {
+        true
+    }
+    fn accepts_dns(&self) -> bool {
+        true
+    }
+}
+
+/// Cached handler state so the hot log path is one atomic load,
+/// not an RwLock read per call. Updated on handler registration.
+static HANDLER_SEVERITY: AtomicU8 = AtomicU8::new(4); // Debug: log all
+static HANDLER_ACCESS: AtomicBool = AtomicBool::new(false);
+static HANDLER_DNS: AtomicBool = AtomicBool::new(false);
+static SINK_PRESENT: AtomicBool = AtomicBool::new(false);
+
+/// Is a general message at `severity` rendered anywhere?
+pub fn severity_enabled(severity: Severity) -> bool {
+    HANDLER_SEVERITY.load(Ordering::Relaxed) >= severity.number() as u8
+}
+
+/// Is an access message rendered (handler or embedder sink)?
+pub fn access_log_enabled() -> bool {
+    HANDLER_ACCESS.load(Ordering::Relaxed) || SINK_PRESENT.load(Ordering::Relaxed)
+}
+
+/// Is a DNS log message rendered (handler or embedder sink)?
+pub fn dns_log_enabled() -> bool {
+    HANDLER_DNS.load(Ordering::Relaxed) || SINK_PRESENT.load(Ordering::Relaxed)
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +96,12 @@ impl SyncHandler {
         }
     }
     pub fn set(&self, handler: Arc<dyn Handler>) {
+        HANDLER_SEVERITY.store(
+            handler.severity().unwrap_or(Severity::Debug).number() as u8,
+            Ordering::Relaxed,
+        );
+        HANDLER_ACCESS.store(handler.accepts_access(), Ordering::Relaxed);
+        HANDLER_DNS.store(handler.accepts_dns(), Ordering::Relaxed);
         if let Ok(mut guard) = self.handler.write() {
             *guard = Some(handler);
         }
@@ -92,6 +129,7 @@ pub type LogSink = Arc<dyn Fn(&str) + Send + Sync>;
 static LOG_SINK: RwLock<Option<LogSink>> = RwLock::new(None);
 
 pub fn set_log_sink(sink: Option<LogSink>) {
+    SINK_PRESENT.store(sink.is_some(), Ordering::Relaxed);
     if let Ok(mut guard) = LOG_SINK.write() {
         *guard = sink;
     }
@@ -113,10 +151,11 @@ pub fn register_handler(handler: Arc<dyn Handler>) {
 /// Go `log.GetSeverity`: severity of the registered handler, or
 /// Debug (log everything) when it does not filter.
 pub fn get_severity() -> Severity {
-    get_log_handler()
-        .handler
-        .read()
-        .ok()
-        .and_then(|guard| guard.as_ref().and_then(|h| h.severity()))
-        .unwrap_or(Severity::Debug)
+    match HANDLER_SEVERITY.load(Ordering::Relaxed) {
+        0 => Severity::Unknown,
+        1 => Severity::Error,
+        2 => Severity::Warning,
+        3 => Severity::Info,
+        _ => Severity::Debug,
+    }
 }

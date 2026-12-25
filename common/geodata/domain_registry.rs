@@ -76,7 +76,7 @@ impl DomainRegistry {
             live.push(matcher);
             true
         });
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "reloading GeoSite data for {} domain matcher(s)",
             live.len()
         ));
@@ -88,7 +88,7 @@ impl DomainRegistry {
         for (handle, matcher) in staged {
             *handle.state.write().unwrap_or_else(|e| e.into_inner()) = matcher;
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "reloaded GeoSite data for {} domain matcher(s)",
             reload_count
         ));

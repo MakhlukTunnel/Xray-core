@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -9,7 +10,8 @@ pub trait ActivityUpdater: Send + Sync {
 type Callback = Box<dyn FnOnce() + Send + 'static>;
 
 struct State {
-    updated: bool,
+    updated: Arc<AtomicBool>,
+    armed_flag: Arc<AtomicBool>,
     consumed: bool,
     generation: u64,
     timeout: Duration,
@@ -21,15 +23,22 @@ struct State {
 
 pub struct ActivityTimer {
     state: Arc<Mutex<State>>,
+    updated: Arc<AtomicBool>,
+    armed_flag: Arc<AtomicBool>,
 }
 
 impl ActivityTimer {
     // An unarmed timer for legacy elapsed-time observations. Production timers
     // are armed by with_callback / cancel_after_inactivity / set_timeout.
     pub fn new(timeout: Duration) -> Self {
+        let updated = Arc::new(AtomicBool::new(false));
+        let armed_flag = Arc::new(AtomicBool::new(false));
         Self {
+            updated: updated.clone(),
+            armed_flag: armed_flag.clone(),
             state: Arc::new(Mutex::new(State {
-                updated: false,
+                updated,
+                armed_flag,
                 consumed: false,
                 generation: 0,
                 timeout,
@@ -52,10 +61,16 @@ impl ActivityTimer {
     }
 
     pub fn update(&self) {
-        let mut state = self.state.lock().unwrap();
         // Go uses a channel of capacity one: any number of updates in one
-        // interval supplies exactly one token for the next check.
-        state.updated = true;
+        // interval supplies exactly one token for the next check. Armed
+        // timers take the lock-free path (no Mutex/Instant per chunk);
+        // unarmed legacy timers still record last_activity.
+        if self.armed_flag.load(Ordering::Relaxed) {
+            self.updated.store(true, Ordering::Relaxed);
+            return;
+        }
+        let mut state = self.state.lock().unwrap();
+        state.updated.store(true, Ordering::Relaxed);
         state.last_activity = Instant::now();
     }
 
@@ -104,11 +119,12 @@ impl ActivityTimer {
         }
         state.timeout = timeout;
         state.armed = true;
+        state.armed_flag.store(true, Ordering::Relaxed);
         state.generation = state.generation.wrapping_add(1);
         let generation = state.generation;
         // Go #7519: drop stale activity so the new timeout is not
         // extended by an update from before it was set.
-        state.updated = false;
+        state.updated.store(false, Ordering::Relaxed);
         let mut next_check = Instant::now() + timeout;
         let shared = self.state.clone();
         let task = tokio::spawn(async move {
@@ -119,8 +135,7 @@ impl ActivityTimer {
                     if state.consumed || state.generation != generation {
                         return;
                     }
-                    if state.updated {
-                        state.updated = false;
+                    if state.updated.swap(false, Ordering::Relaxed) {
                     } else {
                         let callback = Self::finish_locked(&mut state);
                         // Run the callback even when this task has just marked

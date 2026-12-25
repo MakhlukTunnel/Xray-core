@@ -342,7 +342,7 @@ impl Client {
             .filter(|addr| local.iter().any(|l| l.is_ipv4() == addr.is_ipv4()))
             .collect();
         if dns.is_empty() {
-            crate::common::errors::log_warning(format!(
+            crate::common::errors::log_warning_fmt(format_args!(
                 "MASQUE: no remote DNS server is reachable from the assigned addresses [{}], domain names will fail to resolve",
                 local
                     .iter()
@@ -369,7 +369,7 @@ impl Client {
         });
         *tunnel.self_ref.lock().unwrap() = Some(Arc::downgrade(&tunnel));
         spawn_tunnel_pumps(tunnel.clone(), conn, handle);
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "MASQUE: tunnel established from [{}]",
             tunnel
                 .local
@@ -474,8 +474,17 @@ fn spawn_tunnel_pumps(tunnel: Arc<Tunnel>, conn: Arc<Conn>, handle: PacketDevice
             loop {
                 match conn.read_packet(&mut buf).await {
                     Ok(n) => {
-                        if inject.send(buf[..n].to_vec()).is_err() {
-                            break;
+                        if crate::proxy::tun::ipstack::is_tcp_packet(&buf[..n]) {
+                            if inject.send(buf[..n].to_vec()).await.is_err() {
+                                break;
+                            }
+                        } else {
+                            match inject.try_send(buf[..n].to_vec()) {
+                                Ok(()) => {}
+                                // Full stack queue: drop UDP packet.
+                                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {}
+                                Err(_) => break,
+                            }
                         }
                     }
                     Err(e) => {
@@ -496,7 +505,7 @@ fn spawn_tunnel_pumps(tunnel: Arc<Tunnel>, conn: Arc<Conn>, handle: PacketDevice
                     tokio::spawn({
                         let inject = inject_icmp.clone();
                         async move {
-                            let _ = inject.send(icmp);
+                            let _ = inject.try_send(icmp);
                         }
                     });
                 }

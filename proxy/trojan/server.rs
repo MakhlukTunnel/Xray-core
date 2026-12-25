@@ -91,7 +91,7 @@ impl Server {
             return Err(Error::Closed);
         }
         first.truncate(n);
-        crate::common::errors::log_info(format!("firstLen = {n}"));
+        crate::common::errors::log_info_fmt(format_args!("firstLen = {n}"));
         let user = if n >= 58 && first[56] == b'\r' {
             self.validator.get(first[..56].try_into().unwrap())
         } else {
@@ -123,8 +123,8 @@ impl Server {
                 .and_then(|v| std::str::from_utf8(v).ok())
                 .unwrap_or_default();
             if tls.is_some() {
-                crate::common::errors::log_info(format!("realName ={name}"));
-                crate::common::errors::log_info(format!("realAlpn ={alpn}"));
+                crate::common::errors::log_info_fmt(format_args!("realName ={name}"));
+                crate::common::errors::log_info_fmt(format_args!("realAlpn ={alpn}"));
             }
             let name = name.to_lowercase();
             let alpn = alpn.to_lowercase();
@@ -138,7 +138,7 @@ impl Server {
         let mut stream = PrefixedStream::new(first, stream);
         let req = RequestHeader::decode(&mut stream).await?;
         if req.destination.network != Network::Udp {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "received request for {}",
                 req.destination.go_string()
             ));
@@ -172,7 +172,7 @@ impl Server {
                     // dispatch would forward the framing raw.
                     return serve_udp(result, remote, dispatcher).await;
                 }
-                result.session.sniffing_request = sniffing;
+                result.session.sniffing_request = sniffing.map(std::sync::Arc::new);
                 dispatcher.dispatch(result.stream, result.session).await
             }
             Accepted::Fallback(route, stream) => {
@@ -234,7 +234,7 @@ async fn serve_udp(
                         None => break,
                     };
                     deadline = tokio::time::Instant::now() + idle;
-                    crate::common::errors::log_info(format!(
+                    crate::common::errors::log_info_fmt(format_args!(
                         "tunnelling request to {}",
                         packet.destination.go_string()
                     ));
@@ -254,7 +254,7 @@ async fn serve_udp(
                         match dispatcher.connect_packet(session.clone()).await {
                             Ok(connection) => ray = Some(connection),
                             Err(error) => {
-                                crate::common::errors::log_debug(format!(
+                                crate::common::errors::log_debug_fmt(format_args!(
                                     "Trojan UDP dispatch failed: {error}"
                                 ));
                                 continue;
@@ -270,7 +270,7 @@ async fn serve_udp(
                                 .await
                         };
                         if let Err(error) = sent {
-                            crate::common::errors::log_debug(format!(
+                            crate::common::errors::log_debug_fmt(format_args!(
                                 "Trojan UDP write failed: {error}"
                             ));
                             if !matches!(error, Error::Unsupported(_))
@@ -404,7 +404,7 @@ fn select_route<'a>(
     let selected_path = if bucket.len() > 1 || !bucket.contains_key("") {
         let path = request_path(first);
         if !path.is_empty() {
-            crate::common::errors::log_info(format!("realPath ={path}"));
+            crate::common::errors::log_info_fmt(format_args!("realPath ={path}"));
         }
         path
     } else {

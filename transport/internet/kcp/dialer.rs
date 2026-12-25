@@ -63,7 +63,7 @@ pub struct KcpDialer;
 
 impl KcpDialer {
     pub async fn dial(addr: SocketAddr, conv: u16) -> Result<KcpConnection> {
-        crate::common::errors::log_info(format!("dialing mKCP to udp:{addr}"));
+        crate::common::errors::log_info_fmt(format_args!("dialing mKCP to udp:{addr}"));
         let socket =
             UdpSocket::bind(crate::transport::internet::system_dialer::gateway_bind_addr(addr))
                 .await?;

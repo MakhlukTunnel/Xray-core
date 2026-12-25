@@ -431,7 +431,7 @@ impl XudpManager {
             ids.iter().filter_map(|id| flows.remove(id)).collect()
         };
         for flow in expired {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XUDP del [{}]",
                 flow.global_id
                     .iter()

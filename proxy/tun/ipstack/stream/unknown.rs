@@ -56,9 +56,13 @@ impl IpStackUnknownTransport {
     pub fn send(&self, mut payload: Vec<u8>) -> std::io::Result<()> {
         loop {
             let packet = self.create_rev_packet(&mut payload)?;
-            self.packet_sender
-                .send(packet)
-                .map_err(|e| std::io::Error::other(format!("send error: {e}")))?;
+            match self.packet_sender.try_send(packet) {
+                Ok(()) => {}
+                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => return Ok(()),
+                Err(e) => {
+                    return Err(std::io::Error::other(format!("send error: {e}")));
+                }
+            }
             if payload.is_empty() {
                 return Ok(());
             }
@@ -73,7 +77,8 @@ impl IpStackUnknownTransport {
                 let line_buffer = self.mtu.saturating_sub(ip_h.header_len() as u16);
 
                 let p = if payload.len() > line_buffer as usize {
-                    payload.drain(0..line_buffer as usize).collect::<Vec<u8>>()
+                    let rest = payload.split_off(line_buffer as usize);
+                    std::mem::replace(payload, rest)
                 } else {
                     std::mem::take(payload)
                 };
@@ -96,7 +101,8 @@ impl IpStackUnknownTransport {
                 };
                 let line_buffer = self.mtu.saturating_sub(ip_h.header_len() as u16);
                 let p = if payload.len() > line_buffer as usize {
-                    payload.drain(0..line_buffer as usize).collect::<Vec<u8>>()
+                    let rest = payload.split_off(line_buffer as usize);
+                    std::mem::replace(payload, rest)
                 } else {
                     std::mem::take(payload)
                 };

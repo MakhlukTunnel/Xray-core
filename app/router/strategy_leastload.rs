@@ -2,7 +2,7 @@ use super::balancing::BalancingStrategy;
 use super::weight::{StrategyWeight, WeightManager};
 use crate::app::observatory::Observatory;
 use crate::common::{
-    errors::{log_debug, log_error, log_info},
+    errors::{log_debug_fmt, log_error, log_info},
     log::dns::go_duration,
 };
 use std::sync::Arc;
@@ -104,7 +104,7 @@ pub fn select_least_load(
             count += 1;
         }
         if count >= expected {
-            log_debug(format!("applied baseline: {}", go_duration(baseline)));
+            log_debug_fmt(format_args!("applied baseline: {}", go_duration(baseline)));
             break;
         }
     }

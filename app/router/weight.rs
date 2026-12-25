@@ -1,4 +1,4 @@
-use crate::common::errors::log_error;
+use crate::common::errors::log_error_fmt;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::{LazyLock, RwLock};
@@ -75,7 +75,7 @@ impl WeightManager {
                 match mat.as_str().parse::<f64>() {
                     Ok(val) => return val,
                     Err(error) => {
-                        log_error(format!("unexpected error from ParseFloat: {error}"));
+                        log_error_fmt(format_args!("unexpected error from ParseFloat: {error}"));
                     }
                 }
             }
@@ -97,7 +97,7 @@ impl WeightManager {
                     .map(|m| m.as_str().to_string())
                     .unwrap_or_default(),
                 Err(error) => {
-                    log_error(format!("invalid regexp: {find}err: {error}"));
+                    log_error_fmt(format_args!("invalid regexp: {find}err: {error}"));
                     String::new()
                 }
             }

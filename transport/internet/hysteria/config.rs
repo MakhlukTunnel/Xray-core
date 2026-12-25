@@ -16,7 +16,7 @@ pub const COMMON_HEADER_PADDING: &str = "hysteria-padding";
 pub const STATUS_AUTH_OK: u16 = 233;
 pub const FRAME_TYPE_TCP_REQUEST: u64 = 0x401;
 pub const MAX_DATAGRAM_FRAME_SIZE: usize = 1200;
-pub const UDP_MESSAGE_CHAN_SIZE: usize = 1024;
+pub const UDP_MESSAGE_CHAN_SIZE: usize = 128;
 
 pub const AUTH_REQUEST_PADDING: Padding = Padding {
     min: 256,

@@ -656,7 +656,14 @@ impl Conn {
             return Err(close_error(close.remote));
         }
         let packet_len = packet.len();
-        let data = match self.compose_datagram(packet) {
+        // QUIC datagrams carry the quarter stream ID in front;
+        // compose into the same allocation instead of copying.
+        let prefix = self
+            .inner
+            .datagram
+            .as_ref()
+            .map(|(_, stream_id)| *stream_id / 4);
+        let data = match self.compose_datagram(packet, prefix) {
             Ok(data) => data,
             Err(e) => {
                 crate::common::errors::log_debug_inner(
@@ -685,34 +692,29 @@ impl Conn {
                     Err(_) => Err(self.closed_or_remote()),
                 }
             }
-            Some((router, stream_id)) => {
-                let mut framed = Vec::with_capacity(quic_varint_len(stream_id / 4) + data.len());
-                append_quic_varint(&mut framed, stream_id / 4);
-                framed.extend_from_slice(&data);
-                match router.handle().send_datagram(Bytes::from(framed)) {
-                    Ok(()) => Ok(None),
-                    Err(quinn::SendDatagramError::TooLarge) => {
-                        let max = router.handle().max_datagram_size().unwrap_or(0);
-                        let mtu = max.saturating_sub(self.datagram_overhead());
-                        match compose_icmp_too_large_packet(packet, mtu) {
-                            Ok(icmp) => Ok(Some(icmp)),
-                            Err(e) if is_mtu_too_small(&e) => Err(e),
-                            Err(e) => {
-                                crate::common::errors::log_debug_inner(
-                                    &e,
-                                    "failed to compose ICMP Packet Too Big",
-                                );
-                                Ok(None)
-                            }
+            Some((router, _stream_id)) => match router.handle().send_datagram(Bytes::from(data)) {
+                Ok(()) => Ok(None),
+                Err(quinn::SendDatagramError::TooLarge) => {
+                    let max = router.handle().max_datagram_size().unwrap_or(0);
+                    let mtu = max.saturating_sub(self.datagram_overhead());
+                    match compose_icmp_too_large_packet(packet, mtu) {
+                        Ok(icmp) => Ok(Some(icmp)),
+                        Err(e) if is_mtu_too_small(&e) => Err(e),
+                        Err(e) => {
+                            crate::common::errors::log_debug_inner(
+                                &e,
+                                "failed to compose ICMP Packet Too Big",
+                            );
+                            Ok(None)
                         }
                     }
-                    Err(e) => Err(self.closed_or(Error::Message(e.to_string()))),
                 }
-            }
+                Err(e) => Err(self.closed_or(Error::Message(e.to_string()))),
+            },
         }
     }
 
-    fn compose_datagram(&self, packet: &mut [u8]) -> Result<Vec<u8>> {
+    fn compose_datagram(&self, packet: &mut [u8], prefix: Option<u64>) -> Result<Vec<u8>> {
         if packet.is_empty() {
             return Err(Error::Message("connect-ip: empty packet".into()));
         }
@@ -759,7 +761,16 @@ impl Conn {
         }
         let context_len = if self.inner.bare { 0 } else { 1 };
         let size = context_len + packet.len();
-        let mut data = Vec::new();
+        let header_len = prefix.map_or(0, quic_varint_len)
+            + if self.inner.datagram.is_none() {
+                quic_varint_len(CAPSULE_TYPE_DATAGRAM) + quic_varint_len(size as u64)
+            } else {
+                0
+            };
+        let mut data = Vec::with_capacity(header_len + size);
+        if let Some(prefix) = prefix {
+            append_quic_varint(&mut data, prefix);
+        }
         if self.inner.datagram.is_none() {
             append_quic_varint(&mut data, CAPSULE_TYPE_DATAGRAM);
             append_quic_varint(&mut data, size as u64);
@@ -1026,20 +1037,24 @@ async fn read_capsules<R: CapsuleRecvStream>(
     datagram_tx: Option<&mpsc::Sender<Bytes>>,
 ) -> Result<()> {
     let mut buf: Vec<u8> = Vec::new();
+    // Consumed prefix; compacted once per received chunk instead
+    // of memmoving on every capsule (drain).
+    let mut offset: usize = 0;
     let mut discard_remaining: u64 = 0;
     loop {
         // Process buffered capsules first.
         loop {
             if discard_remaining > 0 {
-                let take = (discard_remaining as usize).min(buf.len());
-                buf.drain(..take);
+                let take = (discard_remaining as usize).min(buf.len() - offset);
+                offset += take;
                 discard_remaining -= take as u64;
                 if discard_remaining > 0 {
                     break;
                 }
                 continue;
             }
-            let Some((capsule_type, length, header_len)) = parse_capsule_header(&buf) else {
+            let Some((capsule_type, length, header_len)) = parse_capsule_header(&buf[offset..])
+            else {
                 break;
             };
             let known = matches!(
@@ -1067,26 +1082,36 @@ async fn read_capsules<R: CapsuleRecvStream>(
                         );
                     }
                 }
-                buf.drain(..header_len);
+                offset += header_len;
                 discard_remaining = length;
                 continue;
             }
-            if (buf.len() as u64) < header_len as u64 + length {
+            if ((buf.len() - offset) as u64) < header_len as u64 + length {
                 break;
             }
-            let payload: Vec<u8> = buf
-                .drain(..header_len + length as usize)
-                .skip(header_len)
-                .collect();
-            handle_capsule(
+            let payload_start = offset + header_len;
+            let payload_end = payload_start + length as usize;
+            // Borrow the payload in place; only DATAGRAM capsules
+            // copy (into the queue), the rest parse from the slice.
+            let result = handle_capsule(
                 capsule_type,
-                &payload,
+                &buf[payload_start..payload_end],
                 inner,
                 assigned_tx,
                 requests_tx,
                 datagram_tx,
             )
-            .await?;
+            .await;
+            offset = payload_end;
+            result?;
+        }
+        if offset == buf.len() {
+            buf.clear();
+            offset = 0;
+        } else if offset > 0 {
+            buf.copy_within(offset.., 0);
+            buf.truncate(buf.len() - offset);
+            offset = 0;
         }
         let chunk = tokio::select! {
             chunk = recv.recv_data() => chunk?,
@@ -1110,7 +1135,6 @@ async fn read_capsules<R: CapsuleRecvStream>(
         }
     }
 }
-
 async fn handle_capsule(
     capsule_type: u64,
     payload: &[u8],
@@ -1159,7 +1183,7 @@ async fn handle_capsule(
                 return Ok(());
             }
             if payload.len() > 1 + MAX_CAPSULE_PACKET_SIZE {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "connect-ip: dropping a {}-byte DATAGRAM capsule",
                     payload.len()
                 ));

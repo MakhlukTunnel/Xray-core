@@ -7,7 +7,7 @@
 
 use super::download::{AssetResolver, Downloader, clean, swap_all};
 use super::{Asset, Config};
-use crate::common::errors::{Error, Result, log_error_inner, log_info};
+use crate::common::errors::{Error, Result, log_error_inner, log_info_fmt};
 use crate::common::platform::filesystem::resolve_asset;
 use crate::features::feature::Feature;
 use crate::features::routing::Dispatcher;
@@ -99,7 +99,7 @@ impl Instance {
             Some(Downloader::new(dispatcher, config.outbound.clone()))
         };
 
-        log_info(format!(
+        log_info_fmt(format_args!(
             "scheduled geodata reload with cron: {}",
             config.cron
         ));

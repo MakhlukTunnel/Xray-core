@@ -219,7 +219,7 @@ impl OutboundHandler for Client {
             .map_err(|err| {
                 err.context("proxy/shadowsocks: failed to find an available destination")
             })?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {} via TCP:{}",
             session.destination.go_string(),
             self.server_addr.net_addr()
@@ -270,7 +270,7 @@ impl OutboundHandler for Client {
             .map_err(|err| {
                 err.context("proxy/shadowsocks: failed to find an available destination")
             })?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {} via UDP:{}",
             session.destination.go_string(),
             self.server_addr.net_addr()

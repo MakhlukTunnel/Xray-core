@@ -21,7 +21,7 @@ async fn stack_udp_input_accept_and_reply() {
     let (stack, mut handle) = IpStack::new_packet_device(IpStackConfig::default());
     handle
         .inject
-        .send(udp_packet("10.0.0.2", "10.0.0.1", 12345, 53, b"query"))
+        .try_send(udp_packet("10.0.0.2", "10.0.0.1", 12345, 53, b"query"))
         .unwrap();
     let stream = tokio::time::timeout(Duration::from_secs(5), stack.accept())
         .await
@@ -54,7 +54,7 @@ async fn stack_client_mode_drops_unsolicited() {
     let (stack, handle) = IpStack::new_packet_device(cfg);
     handle
         .inject
-        .send(udp_packet(
+        .try_send(udp_packet(
             "10.0.0.1",
             "10.0.0.2",
             53,

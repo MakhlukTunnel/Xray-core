@@ -205,14 +205,14 @@ impl ServerInner {
         if stale && let Ok(local) = self.socket.local_addr() {
             let start = Instant::now();
             let servers = resolve_stun_servers(local.ip(), &self.stun_servers, self.family).await;
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "[realm] update stun servers {servers:?} with {:?}",
                 start.elapsed()
             ));
             if !servers.is_empty() {
                 let start = Instant::now();
                 let locals = self.discover(&servers).await;
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "[realm] update stun locals {locals:?} with {:?}",
                     start.elapsed()
                 ));
@@ -250,11 +250,11 @@ impl ServerInner {
         loop {
             tokio::select! {
                 _ = cancel.changed() => {
-                    crate::common::errors::log_debug(format!("[realm] punch {} FAIL > session end", meta.nonce));
+                    crate::common::errors::log_debug_fmt(format_args!("[realm] punch {} FAIL > session end", meta.nonce));
                     break;
                 }
                 _ = tokio::time::sleep_until(deadline) => {
-                    crate::common::errors::log_debug(format!("[realm] punch {} FAIL > timeout", meta.nonce));
+                    crate::common::errors::log_debug_fmt(format_args!("[realm] punch {} FAIL > timeout", meta.nonce));
                     break;
                 }
                 _ = ticker.tick() => {
@@ -270,7 +270,7 @@ impl ServerInner {
                         && let Ok(ack) = encode_punch_packet(PunchPacketType::Ack, &meta) {
                             let _ = self.socket.send_to(&ack, event.addr).await;
                         }
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "[realm] punch {} SUCCESS {} with {:?}",
                         meta.nonce,
                         event.addr,
@@ -311,7 +311,7 @@ impl ServerInner {
                 }
             };
             backoff = Duration::from_secs(1);
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "[realm] {} sesssion {} {} registered",
                 self.realm_id, resp.session_id, resp.ttl
             ));
@@ -342,7 +342,7 @@ impl ServerInner {
                     e,
                     format!("[realm] session {} end", resp.session_id),
                 ),
-                None => crate::common::errors::log_debug(format!(
+                None => crate::common::errors::log_debug_fmt(format_args!(
                     "[realm] session {} end",
                     resp.session_id
                 )),
@@ -353,7 +353,7 @@ impl ServerInner {
                     .realm_client
                     .deregister(&self.realm_id, &resp.session_id)
                     .await;
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "[realm] {} {} deregistered",
                     self.realm_id, resp.session_id
                 ));
@@ -391,7 +391,7 @@ impl ServerInner {
             match self.realm_client.heartbeat(&self.realm_id, &sid, req).await {
                 Ok(resp) => {
                     last = start;
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "[realm] heartbeat {} with {:?}",
                         resp.ttl,
                         start.elapsed()
@@ -434,7 +434,7 @@ impl ServerInner {
                 Ok(mut stream) => {
                     backoff = Duration::from_secs(1);
                     last = start;
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "[realm] open stream with {:?}",
                         start.elapsed()
                     ));
@@ -490,28 +490,28 @@ impl ServerInner {
         sid: &str,
         ev: PunchEvent,
     ) {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "[realm] start punch event {} {:?}",
             ev.punch_metadata.nonce, ev.addresses
         ));
         let locals = self.get_locals(false).await;
         let peers = parse_addr_ports(&ev.addresses).unwrap_or_default();
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "[realm] {} update peers {peers:?}",
             ev.punch_metadata.nonce
         ));
         let (filtered, mut seen) = candidate_punch_addrs(&locals, &peers, self.family);
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "[realm] {} filtered peers {filtered:?}",
             ev.punch_metadata.nonce
         ));
         let expanded = expand_symmetric_nat_candidates(filtered, &mut seen);
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "[realm] {} expanded peers {expanded:?}",
             ev.punch_metadata.nonce
         ));
         if expanded.is_empty() {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "[realm] punch {} FAIL > empty peers",
                 ev.punch_metadata.nonce
             ));
@@ -533,7 +533,7 @@ impl ServerInner {
                 format!("[realm] {} connect response err", ev.punch_metadata.nonce),
             );
         }
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "[realm] {} connect response {locals:?} with {:?}",
             ev.punch_metadata.nonce,
             start.elapsed()

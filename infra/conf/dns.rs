@@ -233,7 +233,7 @@ pub(super) fn read_system_hosts(reader: impl BufRead) -> Result<Vec<HostMapping>
 }
 
 pub fn build(value: &serde_json::Value) -> Result<Config> {
-    let cfg: DnsConfig = serde_json::from_value(value.clone())
+    let cfg: DnsConfig = serde::Deserialize::deserialize(value)
         .map_err(|e| Error::Config(format!("invalid DNS config: {e}")))?;
     cfg.build()
 }

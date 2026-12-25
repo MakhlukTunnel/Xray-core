@@ -2,6 +2,8 @@
 use crate::common::crypto::hash::hkdf_sha1;
 use crate::common::crypto::md5::{Digest, Md5};
 use crate::common::errors::{Error, Result};
+#[allow(deprecated)]
+use aes_gcm::aead::AeadInPlace;
 use aes_gcm::{
     Aes128Gcm, Aes256Gcm, Nonce as AesNonce,
     aead::{Aead, KeyInit},
@@ -98,43 +100,10 @@ impl Account {
         };
         self.open(
             &key,
-            &vec![0; self.cipher.nonce_len()],
+            &[0u8; 24][..self.cipher.nonce_len()],
             &probe[salt_len..salt_len + 2 + TAG],
         )
         .is_ok()
-    }
-    pub(crate) fn seal(&self, key: &[u8], nonce: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
-        let encrypted = match self.cipher {
-            CipherType::Aes128Gcm => Aes128Gcm::new_from_slice(key)
-                .map_err(crypto_error)?
-                .encrypt(
-                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
-                    plain,
-                ),
-            CipherType::Aes256Gcm => Aes256Gcm::new_from_slice(key)
-                .map_err(crypto_error)?
-                .encrypt(
-                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
-                    plain,
-                ),
-            CipherType::ChaCha20Poly1305 => {
-                ChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
-                    .encrypt(
-                        &ChaChaNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
-                        plain,
-                    )
-                    .map_err(|_| aes_gcm::aead::Error)
-            }
-            CipherType::XChaCha20Poly1305 => {
-                XChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key"))
-                    .encrypt(&XNonce::try_from(nonce).expect("24-byte nonce"), plain)
-                    .map_err(|_| aes_gcm::aead::Error)
-            }
-            CipherType::Unknown => {
-                return Err(Error::Config("unknown Shadowsocks cipher".into()));
-            }
-        };
-        encrypted.map_err(crypto_error)
     }
     pub(crate) fn open(&self, key: &[u8], nonce: &[u8], cipher: &[u8]) -> Result<Vec<u8>> {
         let decrypted = match self.cipher {
@@ -170,6 +139,127 @@ impl Account {
         decrypted.map_err(|error| Error::AuthFailed(error.to_string()))
     }
 }
+/// Keyed cipher cached for a stream's lifetime: no rekey (key
+/// schedule) per chunk, in-place seal/open on reused buffers.
+pub(crate) enum CachedCipher {
+    Aes128(Box<Aes128Gcm>),
+    Aes256(Box<Aes256Gcm>),
+    ChaCha(Box<ChaCha20Poly1305>),
+    XChaCha(Box<XChaCha20Poly1305>),
+}
+
+impl Account {
+    pub(crate) fn cached_cipher(&self, key: &[u8]) -> Result<CachedCipher> {
+        Ok(match self.cipher {
+            CipherType::Aes128Gcm => CachedCipher::Aes128(Box::new(
+                Aes128Gcm::new_from_slice(key).map_err(crypto_error)?,
+            )),
+            CipherType::Aes256Gcm => CachedCipher::Aes256(Box::new(
+                Aes256Gcm::new_from_slice(key).map_err(crypto_error)?,
+            )),
+            CipherType::ChaCha20Poly1305 => CachedCipher::ChaCha(Box::new(ChaCha20Poly1305::new(
+                &ChaChaKey::try_from(key).expect("32-byte key"),
+            ))),
+            CipherType::XChaCha20Poly1305 => CachedCipher::XChaCha(Box::new(
+                XChaCha20Poly1305::new(&ChaChaKey::try_from(key).expect("32-byte key")),
+            )),
+            CipherType::Unknown => {
+                return Err(Error::Config("unknown Shadowsocks cipher".into()));
+            }
+        })
+    }
+}
+
+#[allow(deprecated)]
+impl CachedCipher {
+    /// Seal `buf[start..]` in place, appending the tag.
+    pub(crate) fn seal_tail(&self, nonce: &[u8], buf: &mut Vec<u8>, start: usize) -> Result<()> {
+        let tag: [u8; TAG] = match self {
+            Self::Aes128(c) => c
+                .encrypt_in_place_detached(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    b"",
+                    &mut buf[start..],
+                )
+                .map_err(crypto_error)?
+                .into(),
+            Self::Aes256(c) => c
+                .encrypt_in_place_detached(
+                    &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    b"",
+                    &mut buf[start..],
+                )
+                .map_err(crypto_error)?
+                .into(),
+            Self::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.encrypt_in_place_detached(
+                    &ChaChaNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    b"",
+                    &mut buf[start..],
+                )
+                .map_err(|e| crypto_error(e.to_string()))?
+                .into()
+            }
+            Self::XChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.encrypt_in_place_detached(
+                    &XNonce::try_from(nonce).expect("24-byte nonce"),
+                    b"",
+                    &mut buf[start..],
+                )
+                .map_err(|e| crypto_error(e.to_string()))?
+                .into()
+            }
+        };
+        buf.extend_from_slice(&tag);
+        Ok(())
+    }
+    /// Open ciphertext+tag in place; returns plaintext length.
+    pub(crate) fn open_in_place(&self, nonce: &[u8], buf: &mut [u8]) -> Result<usize> {
+        if buf.len() < TAG {
+            return Err(Error::AuthFailed("ciphertext too short".into()));
+        }
+        let (cipher, tag) = buf.split_at_mut(buf.len() - TAG);
+        let result = match self {
+            Self::Aes128(c) => c.decrypt_in_place_detached(
+                &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                b"",
+                cipher,
+                aes_gcm::Tag::from_slice(tag),
+            ),
+            Self::Aes256(c) => c.decrypt_in_place_detached(
+                &AesNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                b"",
+                cipher,
+                aes_gcm::Tag::from_slice(tag),
+            ),
+            Self::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.decrypt_in_place_detached(
+                    &ChaChaNonce::try_from(&nonce[..12]).expect("12-byte nonce"),
+                    b"",
+                    cipher,
+                    chacha20poly1305::Tag::from_slice(tag),
+                )
+                .map_err(|_| aes_gcm::aead::Error)
+            }
+            Self::XChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.decrypt_in_place_detached(
+                    &XNonce::try_from(nonce).expect("24-byte nonce"),
+                    b"",
+                    cipher,
+                    chacha20poly1305::Tag::from_slice(tag),
+                )
+                .map_err(|_| aes_gcm::aead::Error)
+            }
+        };
+        result.map_err(|error| Error::AuthFailed(error.to_string()))?;
+        Ok(cipher.len())
+    }
+}
+
 fn crypto_error(error: impl std::fmt::Display) -> Error {
     Error::Crypto(error.to_string())
 }

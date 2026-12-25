@@ -83,7 +83,9 @@ pub struct VisionStream<S> {
     write_uuid_sent: bool,
     raw_read_buf: Vec<u8>,
     read_buf: Vec<u8>,
+    read_offset: usize,
     write_buf: Vec<u8>,
+    write_offset: usize,
     record_remaining: i32,
     record_type: u8,
 }
@@ -99,7 +101,9 @@ impl<S> VisionStream<S> {
             write_uuid_sent: false,
             raw_read_buf: Vec::new(),
             read_buf: Vec::with_capacity(4096),
+            read_offset: 0,
             write_buf: Vec::with_capacity(4096),
+            write_offset: 0,
             record_remaining: 0,
             record_type: 0,
         }
@@ -122,10 +126,14 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
         let this = self.get_mut();
-        if !this.read_buf.is_empty() {
-            let n = buf.remaining().min(this.read_buf.len());
-            buf.put_slice(&this.read_buf[..n]);
-            this.read_buf.drain(..n);
+        if this.read_offset < this.read_buf.len() {
+            let n = buf.remaining().min(this.read_buf.len() - this.read_offset);
+            buf.put_slice(&this.read_buf[this.read_offset..this.read_offset + n]);
+            this.read_offset += n;
+            if this.read_offset >= this.read_buf.len() {
+                this.read_buf.clear();
+                this.read_offset = 0;
+            }
             return Poll::Ready(Ok(()));
         }
         if this.read_direct || this.context.is_direct_copy() {
@@ -141,6 +149,8 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
                         let leftover = std::mem::take(&mut this.raw_read_buf);
                         let n = buf.remaining().min(leftover.len());
                         buf.put_slice(&leftover[..n]);
+                        this.read_buf.clear();
+                        this.read_offset = 0;
                         this.read_buf.extend_from_slice(&leftover[n..]);
                     }
                     return Poll::Ready(Ok(()));
@@ -212,6 +222,8 @@ impl<S: AsyncRead + Unpin> AsyncRead for VisionStream<S> {
                 }
                 let n = buf.remaining().min(unpadded.len());
                 buf.put_slice(&unpadded[..n]);
+                this.read_buf.clear();
+                this.read_offset = 0;
                 this.read_buf.extend_from_slice(&unpadded[n..]);
                 Poll::Ready(Ok(()))
             }
@@ -227,8 +239,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
         buf: &[u8],
     ) -> Poll<std::io::Result<usize>> {
         let this = self.get_mut();
-        while !this.write_buf.is_empty() {
-            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
+        while this.write_offset < this.write_buf.len() {
+            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf[this.write_offset..]) {
                 Poll::Ready(Ok(0)) => {
                     return Poll::Ready(Err(std::io::Error::new(
                         std::io::ErrorKind::WriteZero,
@@ -236,7 +248,11 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
                     )));
                 }
                 Poll::Ready(Ok(n)) => {
-                    this.write_buf.drain(..n);
+                    this.write_offset += n;
+                    if this.write_offset >= this.write_buf.len() {
+                        this.write_buf.clear();
+                        this.write_offset = 0;
+                    }
                 }
                 other => return other,
             }
@@ -288,8 +304,9 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
             }
         }
         this.write_buf = padded_frame;
-        while !this.write_buf.is_empty() {
-            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf) {
+        this.write_offset = 0;
+        while this.write_offset < this.write_buf.len() {
+            match Pin::new(&mut this.inner).poll_write(cx, &this.write_buf[this.write_offset..]) {
                 Poll::Ready(Ok(0)) => {
                     return Poll::Ready(Err(std::io::Error::new(
                         std::io::ErrorKind::WriteZero,
@@ -297,7 +314,11 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
                     )));
                 }
                 Poll::Ready(Ok(n)) => {
-                    this.write_buf.drain(..n);
+                    this.write_offset += n;
+                    if this.write_offset >= this.write_buf.len() {
+                        this.write_buf.clear();
+                        this.write_offset = 0;
+                    }
                 }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => break,
@@ -307,8 +328,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
     }
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         let s = self.get_mut();
-        while !s.write_buf.is_empty() {
-            match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf) {
+        while s.write_offset < s.write_buf.len() {
+            match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf[s.write_offset..]) {
                 Poll::Ready(Ok(0)) => {
                     return Poll::Ready(Err(std::io::Error::new(
                         std::io::ErrorKind::WriteZero,
@@ -316,7 +337,11 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
                     )));
                 }
                 Poll::Ready(Ok(n)) => {
-                    s.write_buf.drain(..n);
+                    s.write_offset += n;
+                    if s.write_offset >= s.write_buf.len() {
+                        s.write_buf.clear();
+                        s.write_offset = 0;
+                    }
                 }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => return Poll::Pending,
@@ -326,8 +351,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
     }
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         let s = self.get_mut();
-        while !s.write_buf.is_empty() {
-            match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf) {
+        while s.write_offset < s.write_buf.len() {
+            match Pin::new(&mut s.inner).poll_write(cx, &s.write_buf[s.write_offset..]) {
                 Poll::Ready(Ok(0)) => {
                     return Poll::Ready(Err(std::io::Error::new(
                         std::io::ErrorKind::WriteZero,
@@ -335,7 +360,11 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for VisionStream<S> {
                     )));
                 }
                 Poll::Ready(Ok(n)) => {
-                    s.write_buf.drain(..n);
+                    s.write_offset += n;
+                    if s.write_offset >= s.write_buf.len() {
+                        s.write_buf.clear();
+                        s.write_offset = 0;
+                    }
                 }
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
                 Poll::Pending => return Poll::Pending,

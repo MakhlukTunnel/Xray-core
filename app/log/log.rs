@@ -349,6 +349,14 @@ impl crate::common::log::Handler for LogInstance {
     fn severity(&self) -> Option<crate::common::log::Severity> {
         Some(self.error_level)
     }
+    fn accepts_access(&self) -> bool {
+        self.access_logger.is_some() && self.active.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    fn accepts_dns(&self) -> bool {
+        self.dns
+            && self.access_logger.is_some()
+            && self.active.load(std::sync::atomic::Ordering::Relaxed)
+    }
     fn handle(&self, msg: &dyn crate::common::log::Message) {
         if !self.active.load(std::sync::atomic::Ordering::SeqCst) {
             return;

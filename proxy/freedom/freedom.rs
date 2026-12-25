@@ -429,7 +429,7 @@ impl OutboundHandler for Handler {
             }
             _ => Arc::new(ConnectedUdp::with_destination(socket, resolved.clone())),
         };
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "connection opened to {}, local endpoint {}, remote endpoint {}",
             dest.go_string(),
             local_endpoint,
@@ -532,7 +532,7 @@ impl Handler {
         if let Some(config) = &self.config.fragment {
             // Go: LogDebug(ctx, "FRAGMENT", packetsFrom, packetsTo, ...)
             // serial.Concat joins without spaces.
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "FRAGMENT{}{}{}{}{}{}{}{}",
                 config.packets_from,
                 config.packets_to,
@@ -576,7 +576,7 @@ impl Handler {
                 .and_then(|wrapper| wrapper.local_addr())
                 .map(|addr| addr.to_string())
                 .unwrap_or_default();
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "connection opened to {}, local endpoint {}, remote endpoint {}",
                 dest.go_string(),
                 local_endpoint,
@@ -590,7 +590,7 @@ impl Handler {
             let stream = finalmask
                 .dial_tcp(&dial_dest, session.source, || TcpDialer::dial(&dial_dest))
                 .await?;
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "connection opened to {}, local endpoint {}, remote endpoint {}",
                 dest.go_string(),
                 "",
@@ -608,7 +608,7 @@ impl Handler {
                 drop(s);
                 return Ok(super::firewall_io::blackhole_stream(rule.clone()));
             }
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "connection opened to {}, local endpoint {}, remote endpoint {}",
                 dest.go_string(),
                 local.map(|a| a.to_string()).unwrap_or_default(),
@@ -645,7 +645,7 @@ impl FreedomPacketConn {
             return Ok(());
         }
         // Go: LogDebug(ctx, "NOISE", h.config.Noises)
-        crate::common::errors::log_debug(format!("NOISE{:?}", self.config.noises));
+        crate::common::errors::log_debug_fmt(format_args!("NOISE{:?}", self.config.noises));
         let is_ipv6 = matches!(&target.address, Address::Ipv6(_));
         for noise in &self.config.noises {
             match noise.apply_to.as_str() {

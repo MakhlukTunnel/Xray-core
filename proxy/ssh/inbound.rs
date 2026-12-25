@@ -268,12 +268,12 @@ pub fn create_ssh_config(
             match PrivateKey::random(&mut safe_rng(), algorithm.clone()) {
                 Ok(key) => {
                     keys.push(key);
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "Generated SSH host key with algorithm: {algorithm:?}"
                     ));
                 }
                 Err(e) => {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "Failed to generate key for algorithm {algorithm:?}: {e}"
                     ));
                     // Jangan crash, lanjut ke algoritma berikutnya
@@ -549,7 +549,7 @@ impl Handler for SshSession {
                 self.user_level,
             ));
         }
-        context.sniffing_request = self.sniffing.clone();
+        context.sniffing_request = self.sniffing.clone().map(std::sync::Arc::new);
         let dispatcher = self.dispatcher.clone();
         tokio::spawn(async move {
             let _permit = permit;

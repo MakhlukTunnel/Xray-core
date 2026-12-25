@@ -210,7 +210,7 @@ impl ListeningInbound {
                 return Err(Error::Config("port lists require a listener group".into()));
             }
         };
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "creating stream worker on {}:{}",
             address.ip(),
             address.port()

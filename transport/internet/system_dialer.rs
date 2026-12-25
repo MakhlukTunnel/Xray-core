@@ -421,7 +421,7 @@ impl SystemDialerTrait for DefaultSystemDialer {
         dest: &Destination,
         _sockopt: Option<&SocketOptions>,
     ) -> Result<BoxStream> {
-        crate::common::errors::log_debug(format!("dialing to {}", dest.go_string()));
+        crate::common::errors::log_debug_fmt(format_args!("dialing to {}", dest.go_string()));
         let addr_str = match &dest.address {
             Address::Ipv6(ip) => format!("[{}]:{}", ip, dest.port),
             _ => format!("{}:{}", dest.address, dest.port),

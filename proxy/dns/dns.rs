@@ -3,7 +3,10 @@ use crate::{
     app::dns::DnsClient,
     common::{
         buf::{Buffer, MultiBuffer, buffer::DEFAULT_BUFFER_SIZE},
-        errors::{Error, Result, error_is, log_error, log_info, log_info_inner, log_warning_inner},
+        errors::{
+            Error, Result, error_is, log_error, log_info, log_info_fmt, log_info_inner,
+            log_warning_inner,
+        },
         net::{BoxPacketConn, BoxStream, Destination, Network, PacketConn},
         protocol::{
             SessionContext,
@@ -317,7 +320,7 @@ impl DnsOutbound {
         match action {
             RuleAction::Direct => upstream.send(wire).await,
             RuleAction::Drop => {
-                log_info(format!(
+                log_info_fmt(format_args!(
                     "blocked type {} query for domain {}",
                     qtype_name(query.qtype),
                     query.domain
@@ -328,7 +331,7 @@ impl DnsOutbound {
                 if action == RuleAction::Return || !matches!(query.qtype, 1 | 28) =>
             {
                 if action == RuleAction::Return {
-                    log_info(format!(
+                    log_info_fmt(format_args!(
                         "rejected type {} query for domain {}",
                         qtype_name(query.qtype),
                         query.domain
@@ -408,7 +411,7 @@ impl DnsOutbound {
         self.idle_timer(closed.clone(), updated.clone());
         let (terminal_sender, mut terminal) = watch::channel(None);
         let dest = config::destination(&self.config, &dest)?;
-        log_info(format!("handling DNS traffic to {}", dest.go_string()));
+        log_info_fmt(format_args!("handling DNS traffic to {}", dest.go_string()));
         let upstream = Upstream::new(
             dest,
             responses,
@@ -470,7 +473,7 @@ impl DnsOutbound {
         let responses = Responses::new(closed.clone(), Network::Tcp, buffer_policy);
         let receive = responses.reader.clone();
         let dest = config::destination(&self.config, &dest)?;
-        log_info(format!("handling DNS traffic to {}", dest.go_string()));
+        log_info_fmt(format_args!("handling DNS traffic to {}", dest.go_string()));
         let upstream = Upstream::new(
             dest,
             responses,
@@ -808,7 +811,7 @@ impl OutboundHandler for DnsOutbound {
             Some(crate::transport::pipe::options_from_context(session).limit),
         );
         let destination = config::destination(&self.config, &session.destination)?;
-        log_info(format!(
+        log_info_fmt(format_args!(
             "handling DNS traffic to {}",
             destination.go_string()
         ));

@@ -30,7 +30,7 @@ pub(super) fn verify_dns_routing(
     let mut session = SessionContext::new(inbound_tag, Destination::udp(Address::ip(address), 53));
     session.inbound_name = Some("tun".into());
     session.source = Some(SocketAddr::new(source, 49152));
-    let context = SessionRouteContext::new(session);
+    let context = SessionRouteContext::new(&session);
     let (tag, _) = instance
         .router
         .pick_route_with_context(&context)

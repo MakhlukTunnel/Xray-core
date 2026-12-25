@@ -206,7 +206,7 @@ impl GrpcListener {
                     return Err(e);
                 }
             };
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "gRPC listen for service name `{}` tun `{}` multi tun `{}`",
             config.get_service_name(),
             config.get_tun_stream_name(),

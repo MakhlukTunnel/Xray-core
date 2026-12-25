@@ -97,7 +97,7 @@ impl IpRegistry {
             live.push(matcher);
             true
         });
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "reloading GeoIP data for {} IP matcher(s)",
             live.len()
         ));
@@ -109,7 +109,7 @@ impl IpRegistry {
         for (handle, matcher) in staged {
             handle.reload(matcher);
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "reloaded GeoIP data for {} IP matcher(s)",
             reload_count
         ));

@@ -452,6 +452,9 @@ pub fn parse_capsule_header(data: &[u8]) -> Option<(u64, u64, usize)> {
 }
 
 pub fn append_capsule(buf: &mut Vec<u8>, capsule_type: u64, payload: &[u8]) {
+    buf.reserve(
+        quic_varint_len(capsule_type) + quic_varint_len(payload.len() as u64) + payload.len(),
+    );
     append_quic_varint(buf, capsule_type);
     append_quic_varint(buf, payload.len() as u64);
     buf.extend_from_slice(payload);
@@ -460,10 +463,16 @@ pub fn append_capsule(buf: &mut Vec<u8>, capsule_type: u64, payload: &[u8]) {
 /// DATAGRAM capsule (type 0) carrying a context ID varint + payload,
 /// used when datagrams travel on the request stream (HTTP/2).
 pub fn append_datagram_capsule(buf: &mut Vec<u8>, context_id: u64, payload: &[u8]) {
-    let mut body = Vec::with_capacity(quic_varint_len(context_id) + payload.len());
-    append_quic_varint(&mut body, context_id);
-    body.extend_from_slice(payload);
-    append_capsule(buf, CAPSULE_TYPE_DATAGRAM, &body);
+    // One allocation: header, context ID and payload written
+    // straight into the caller's buffer.
+    let body_len = quic_varint_len(context_id) + payload.len();
+    buf.reserve(
+        quic_varint_len(CAPSULE_TYPE_DATAGRAM) + quic_varint_len(body_len as u64) + body_len,
+    );
+    append_quic_varint(buf, CAPSULE_TYPE_DATAGRAM);
+    append_quic_varint(buf, body_len as u64);
+    append_quic_varint(buf, context_id);
+    buf.extend_from_slice(payload);
 }
 
 pub fn parse_datagram_capsule(payload: &[u8]) -> Result<(u64, &[u8])> {

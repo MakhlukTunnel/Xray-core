@@ -413,7 +413,10 @@ impl ClientCarrier {
             return Ok(None);
         }
         let session_id = session_number as u16;
-        crate::common::errors::log_info(format!("dispatching request to {}", target.go_string()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "dispatching request to {}",
+            target.go_string()
+        ));
         let (sender, receiver) = mpsc::channel(64);
         self.sessions
             .lock()
@@ -631,7 +634,10 @@ async fn run_child(
     force_stream: bool,
 ) {
     let (mut child_reader, mut child_writer) = tokio::io::split(child);
-    crate::common::errors::log_info(format!("dispatching request to {}", target.go_string()));
+    crate::common::errors::log_info_fmt(format_args!(
+        "dispatching request to {}",
+        target.go_string()
+    ));
     let mut encoder = SessionWriter::new(session_id, target).with_inbound(inbound);
     if force_stream {
         encoder = encoder.force_stream();
@@ -660,7 +666,7 @@ async fn run_child(
                 }
                 Some(CarrierEvent::Failed(error)) => {
                     let _ = child_writer.shutdown().await;
-                    crate::common::errors::log_debug(format!("VLESS multiplex carrier ended: {error}"));
+                    crate::common::errors::log_debug_fmt(format_args!("VLESS multiplex carrier ended: {error}"));
                     break;
                 }
             },

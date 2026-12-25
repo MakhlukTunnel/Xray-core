@@ -168,7 +168,7 @@ mod tests {
                 true,
             )
             .unwrap();
-        let context = SessionRouteContext::new(session.clone());
+        let context = SessionRouteContext::new(&session);
         assert_eq!(router.pick_outbound(&session).as_deref(), Some("direct"));
         assert_eq!(router.pick_route(&context).await.unwrap(), "direct");
         assert!(
@@ -270,7 +270,7 @@ mod tests {
                     router.pick_outbound(&session).as_deref(),
                     (!skip).then_some("resolved")
                 );
-                let context = SessionRouteContext::new(session);
+                let context = SessionRouteContext::new(&session);
                 assert_eq!(
                     router.pick_route(&context).await.ok().as_deref(),
                     (!skip).then_some("resolved")

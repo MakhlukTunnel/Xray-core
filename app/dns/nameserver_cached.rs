@@ -4,7 +4,7 @@ use super::{
     nameserver::{NameServer, QueryBatch},
 };
 use crate::{
-    common::errors::{Error, Result, log_debug, log_debug_inner},
+    common::errors::{Error, Result, log_debug, log_debug_fmt, log_debug_inner},
     features::dns::IPOption,
 };
 use async_trait::async_trait;
@@ -335,7 +335,7 @@ impl NameServer for CachedNameServer {
             fake_enable: false,
         };
         if self.cache.disable_cache {
-            log_debug(format!(
+            log_debug_fmt(format_args!(
                 "DNS cache is disabled. Querying IP for {domain} at {}",
                 self.cache.name
             ));

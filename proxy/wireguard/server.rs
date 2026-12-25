@@ -149,7 +149,10 @@ async fn handle_flow(
         _ => return,
     };
     let Some(wg_peer) = device.peer_by_allowed(local.ip()) else {
-        crate::common::errors::log_info(format!("wireguard: no peer for source {}", local.ip()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "wireguard: no peer for source {}",
+            local.ip()
+        ));
         return;
     };
     let mut session = SessionContext::new(
@@ -167,7 +170,7 @@ async fn handle_flow(
         email: wg_peer.email.clone(),
         level: wg_peer.level,
     });
-    session.sniffing_request = sniffing;
+    session.sniffing_request = sniffing.map(std::sync::Arc::new);
     let result = match stream {
         IpStackStream::Tcp(stream) => dispatcher.dispatch(Box::pin(stream), session).await,
         IpStackStream::Udp(stream) => {
@@ -200,6 +203,6 @@ async fn handle_flow(
         _ => Ok(()),
     };
     if let Err(e) = result {
-        crate::common::errors::log_debug(format!("wireguard flow closed: {e}"));
+        crate::common::errors::log_debug_fmt(format_args!("wireguard flow closed: {e}"));
     }
 }

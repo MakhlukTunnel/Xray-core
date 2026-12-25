@@ -79,7 +79,10 @@ impl MetricsHandler {
                 .await
                 .map_err(|e| Error::Message(format!("listen tcp {}: {e}", self.listen)))?;
             let addr = listener.local_addr().ok();
-            crate::common::errors::log_info(format!("Metrics server listening on {}", self.listen));
+            crate::common::errors::log_info_fmt(format_args!(
+                "Metrics server listening on {}",
+                self.listen
+            ));
             let handler = self.clone();
             let task = tokio::spawn(async move {
                 loop {

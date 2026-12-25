@@ -123,7 +123,7 @@ impl Conn {
             Err(e) => {
                 // Go logs and closes the tunnel on any send failure.
                 if super::connectip::icmp::is_mtu_too_small(&e) {
-                    crate::common::errors::log_warning(format!(
+                    crate::common::errors::log_warning_fmt(format_args!(
                         "MASQUE: closing the tunnel as it cannot carry {}-byte packets",
                         super::dialer::MIN_PACKET_SIZE
                     ));
@@ -170,7 +170,7 @@ async fn serve_address_assignments(conn: Arc<Conn>) {
                 .iter()
                 .any(|a: &AssignedAddress| !a.rejected() && a.ip_prefix.contains(*addr));
             if !kept {
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "MASQUE: closing the tunnel as the proxy withdrew {addr}"
                 ));
                 conn.close().await;

@@ -78,13 +78,13 @@ pub async fn client_stream(
         "localhost"
     };
     if config.multi_mode {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "using gRPC multi mode service name: `{}` stream name: `{}`",
             config.get_service_name(),
             config.get_tun_multi_stream_name()
         ));
     } else {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "using gRPC tun mode service name: `{}` stream name: `{}`",
             config.get_service_name(),
             config.get_tun_stream_name()
@@ -139,7 +139,10 @@ impl GrpcDialer {
 #[async_trait]
 impl Dialer for GrpcDialer {
     async fn dial(&self, dest: &Destination) -> Result<BoxStream> {
-        crate::common::errors::log_info(format!("creating connection to {}", dest.go_string()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "creating connection to {}",
+            dest.go_string()
+        ));
         let stream = SystemDialer::dial_tcp(dest).await?;
         let authority = if !self.config.authority.is_empty() {
             self.config.authority.clone()

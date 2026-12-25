@@ -14,7 +14,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
         crate::common::log::Severity::Warning,
         "proxy/tun",
         None,
-        format!("adding route to destination {} via {}", dest, via.name),
+        &format_args!("adding route to destination {} via {}", dest, via.name),
     );
     let next_hop: SocketAddr = if dest.addr().is_ipv4() {
         (
@@ -36,7 +36,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
             crate::common::log::Severity::Info,
             "proxy/tun",
             None,
-            format!(
+            &format_args!(
                 "successfully added route to destination {} via {}",
                 dest, via.name
             ),
@@ -45,7 +45,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
             crate::common::log::Severity::Warning,
             "proxy/tun",
             None,
-            format!(
+            &format_args!(
                 "route to destination {} via {} already exists",
                 dest, via.name
             ),
@@ -55,7 +55,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
                 crate::common::log::Severity::Error,
                 "proxy/tun",
                 None,
-                format!(
+                &format_args!(
                     "failed to add route to destination {} via {}: {}",
                     dest, via.name, e
                 ),
@@ -71,7 +71,7 @@ pub fn delete_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
         crate::common::log::Severity::Warning,
         "proxy/tun",
         None,
-        format!("deleting route to destination {} via {}", dest, via.name),
+        &format_args!("deleting route to destination {} via {}", dest, via.name),
     );
     let next_hop: SocketAddr = if dest.addr().is_ipv4() {
         let Some(v4) = via.addr_v4 else {
@@ -91,7 +91,7 @@ pub fn delete_route(via: &OutboundInterface, dest: &IpNet) -> io::Result<()> {
             crate::common::log::Severity::Debug,
             "proxy/tun",
             None,
-            format!(
+            &format_args!(
                 "delete route to destination {} via {}: {}",
                 dest, via.name, e
             ),

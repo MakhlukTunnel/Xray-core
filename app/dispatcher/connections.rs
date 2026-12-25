@@ -11,7 +11,7 @@
 //! `Arc` inside `DefaultDispatcher`, so scoped dispatcher
 //! clones (inbound local/gateway) share one registry.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +20,10 @@ use crate::features::stats::Counter;
 
 /// Closed connections kept for the snapshot history.
 pub const CLOSED_HISTORY_LIMIT: usize = 128;
+/// Removed-user tombstones: bounded count + TTL so a long-lived
+/// server cannot accumulate them without limit.
+const REMOVED_USER_LIMIT: usize = 4096;
+const REMOVED_USER_TTL: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
 
 const STATE_OPENING: u8 = 0;
 const STATE_ACTIVE: u8 = 1;
@@ -115,7 +119,7 @@ struct Inner {
     /// cannot open new child connections for that user.
     /// Cleared when the user is re-added or the inbound is
     /// removed/re-added.
-    removed_users: HashSet<(String, String)>,
+    removed_users: HashMap<(String, String), std::time::Instant>,
 }
 
 #[derive(Default)]
@@ -152,29 +156,54 @@ pub struct ConnectionSnapshot {
 
 impl ConnectionSnapshot {
     pub fn to_json(&self) -> String {
-        fn entry(info: &ConnectionInfo) -> serde_json::Value {
-            serde_json::json!({
-                "id": info.id,
-                "state": info.state,
-                "inboundTag": info.inbound_tag,
-                "outboundTag": info.outbound_tag,
-                "network": info.network,
-                "addressType": info.address_type,
-                "address": info.address,
-                "port": info.port,
-                "startedUnixMs": info.started_unix_ms,
-                "closedUnixMs": info.closed_unix_ms,
-                "uplinkBytes": info.uplink_bytes,
-                "downlinkBytes": info.downlink_bytes,
-            })
+        // Serialize borrowed views directly: no Value tree.
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Entry<'a> {
+            id: u64,
+            state: &'a str,
+            inbound_tag: &'a Option<String>,
+            outbound_tag: &'a Option<String>,
+            network: &'a str,
+            address_type: &'a str,
+            address: &'a str,
+            port: u16,
+            started_unix_ms: u64,
+            closed_unix_ms: Option<u64>,
+            uplink_bytes: u64,
+            downlink_bytes: u64,
         }
-        serde_json::json!({
-            "schemaVersion": 1,
-            "revision": self.revision,
-            "connections": self.connections.iter().map(entry).collect::<Vec<_>>(),
-            "closedConnections": self.closed_connections.iter().map(entry).collect::<Vec<_>>(),
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Snapshot<'a> {
+            schema_version: u32,
+            revision: u64,
+            connections: Vec<Entry<'a>>,
+            closed_connections: Vec<Entry<'a>>,
+        }
+        fn entry(info: &ConnectionInfo) -> Entry<'_> {
+            Entry {
+                id: info.id,
+                state: info.state,
+                inbound_tag: &info.inbound_tag,
+                outbound_tag: &info.outbound_tag,
+                network: info.network,
+                address_type: info.address_type,
+                address: &info.address,
+                port: info.port,
+                started_unix_ms: info.started_unix_ms,
+                closed_unix_ms: info.closed_unix_ms,
+                uplink_bytes: info.uplink_bytes,
+                downlink_bytes: info.downlink_bytes,
+            }
+        }
+        serde_json::to_string(&Snapshot {
+            schema_version: 1,
+            revision: self.revision,
+            connections: self.connections.iter().map(entry).collect(),
+            closed_connections: self.closed_connections.iter().map(entry).collect(),
         })
-        .to_string()
+        .unwrap_or_default()
     }
 }
 
@@ -200,21 +229,44 @@ pub struct OutboundAccountingSnapshot {
 
 impl OutboundAccountingSnapshot {
     pub fn to_json(&self) -> String {
-        serde_json::json!({
-            "schemaVersion": 1,
-            "revision": self.revision,
-            "outbounds": self.outbounds.iter().map(|o| serde_json::json!({
-                "outboundTag": o.outbound_tag,
-                "openedConnections": o.opened_connections,
-                "completedConnections": o.completed_connections,
-                "hostClosedConnections": o.host_closed_connections,
-                "uplinkBytes": o.uplink_bytes,
-                "downlinkBytes": o.downlink_bytes,
-                "activeUplinkBytes": o.active_uplink_bytes,
-                "activeDownlinkBytes": o.active_downlink_bytes,
-            })).collect::<Vec<_>>(),
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Entry<'a> {
+            outbound_tag: &'a Option<String>,
+            opened_connections: u64,
+            completed_connections: u64,
+            host_closed_connections: u64,
+            uplink_bytes: u64,
+            downlink_bytes: u64,
+            active_uplink_bytes: u64,
+            active_downlink_bytes: u64,
+        }
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Snapshot<'a> {
+            schema_version: u32,
+            revision: u64,
+            outbounds: Vec<Entry<'a>>,
+        }
+        serde_json::to_string(&Snapshot {
+            schema_version: 1,
+            revision: self.revision,
+            outbounds: self
+                .outbounds
+                .iter()
+                .map(|o| Entry {
+                    outbound_tag: &o.outbound_tag,
+                    opened_connections: o.opened_connections,
+                    completed_connections: o.completed_connections,
+                    host_closed_connections: o.host_closed_connections,
+                    uplink_bytes: o.uplink_bytes,
+                    downlink_bytes: o.downlink_bytes,
+                    active_uplink_bytes: o.active_uplink_bytes,
+                    active_downlink_bytes: o.active_downlink_bytes,
+                })
+                .collect(),
         })
-        .to_string()
+        .unwrap_or_default()
     }
 }
 
@@ -240,7 +292,8 @@ impl ConnectionRegistry {
         let removed = user_email.is_some_and(|email| {
             inner
                 .removed_users
-                .contains(&(inbound_tag.to_string(), email.to_string()))
+                .get(&(inbound_tag.to_string(), email.to_string()))
+                .is_some_and(|at| at.elapsed() < REMOVED_USER_TTL)
         });
         inner.next_id += 1;
         inner.revision += 1;
@@ -381,9 +434,27 @@ impl ConnectionRegistry {
     pub fn close_by_user(&self, inbound_tag: &str, email: &str) -> u64 {
         let ids: Vec<u64> = {
             let mut inner = self.inner.lock().unwrap();
-            inner
-                .removed_users
-                .insert((inbound_tag.to_string(), email.to_string()));
+            // Bounded tombstones: expired first, then oldest.
+            if inner.removed_users.len() >= REMOVED_USER_LIMIT {
+                inner
+                    .removed_users
+                    .retain(|_, at| at.elapsed() < REMOVED_USER_TTL);
+                while inner.removed_users.len() >= REMOVED_USER_LIMIT {
+                    let Some(oldest) = inner
+                        .removed_users
+                        .iter()
+                        .min_by_key(|(_, at)| **at)
+                        .map(|(key, _)| key.clone())
+                    else {
+                        break;
+                    };
+                    inner.removed_users.remove(&oldest);
+                }
+            }
+            inner.removed_users.insert(
+                (inbound_tag.to_string(), email.to_string()),
+                std::time::Instant::now(),
+            );
             inner
                 .live
                 .values()
@@ -405,7 +476,9 @@ impl ConnectionRegistry {
             .lock()
             .unwrap()
             .removed_users
-            .retain(|(tag, removed)| !(tag == inbound_tag && removed.eq_ignore_ascii_case(email)));
+            .retain(|(tag, removed), _| {
+                !(tag == inbound_tag && removed.eq_ignore_ascii_case(email))
+            });
     }
     /// Inbound removed/re-added: its removal tombstones no
     /// longer describe the (possibly new) handler's users.
@@ -414,7 +487,7 @@ impl ConnectionRegistry {
             .lock()
             .unwrap()
             .removed_users
-            .retain(|(tag, _)| tag != inbound_tag);
+            .retain(|(tag, _), _| tag != inbound_tag);
     }
     pub fn close_all(&self) -> u64 {
         let ids: Vec<u64> = self.inner.lock().unwrap().live.keys().copied().collect();

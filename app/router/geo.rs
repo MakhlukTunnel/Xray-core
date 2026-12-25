@@ -188,10 +188,13 @@ impl GeoDatabase {
         let (geosite_path, geoip_path) =
             (find_asset_file("geosite.dat"), find_asset_file("geoip.dat"));
         if let Some(ref p) = geosite_path {
-            crate::common::errors::log_info(format!("Found geosite.dat at {}", p.display()));
+            crate::common::errors::log_info_fmt(format_args!(
+                "Found geosite.dat at {}",
+                p.display()
+            ));
         }
         if let Some(ref p) = geoip_path {
-            crate::common::errors::log_info(format!("Found geoip.dat at {}", p.display()));
+            crate::common::errors::log_info_fmt(format_args!("Found geoip.dat at {}", p.display()));
         }
         Self::with_asset_paths(geoip_path, geosite_path)
     }
@@ -319,7 +322,7 @@ impl GeoDatabase {
             .map_or((group_key, None), |(c, a)| (c, Some(a)));
         match load_geosite_code_from_dat(&path, code, attr) {
             Ok(Some(idx)) => {
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "Loaded geosite:{} (full={}, domain={}, substr={}, regex={}) from {}",
                     group_key,
                     idx.full.len(),
@@ -333,12 +336,12 @@ impl GeoDatabase {
                     .unwrap()
                     .insert(group_key.to_string(), idx);
             }
-            Ok(None) => crate::common::errors::log_warning(format!(
+            Ok(None) => crate::common::errors::log_warning_fmt(format_args!(
                 "geosite:{} not found in {}; keeping fallback if any",
                 group_key,
                 path.display()
             )),
-            Err(e) => crate::common::errors::log_warning(format!(
+            Err(e) => crate::common::errors::log_warning_fmt(format_args!(
                 "Failed to load geosite:{} from {}: {}",
                 group_key,
                 path.display(),
@@ -362,7 +365,7 @@ impl GeoDatabase {
         let Some(path) = path_opt else { return };
         match load_geoip_code_from_dat(&path, group_key) {
             Ok(Some(idx)) => {
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "Loaded geoip:{} (v4_ranges={}, v6_ranges={}) from {}",
                     group_key,
                     idx.v4.len(),
@@ -374,12 +377,12 @@ impl GeoDatabase {
                     .unwrap()
                     .insert(group_key.to_string(), idx);
             }
-            Ok(None) => crate::common::errors::log_warning(format!(
+            Ok(None) => crate::common::errors::log_warning_fmt(format_args!(
                 "geoip:{} not found in {}; keeping fallback if any",
                 group_key,
                 path.display()
             )),
-            Err(e) => crate::common::errors::log_warning(format!(
+            Err(e) => crate::common::errors::log_warning_fmt(format_args!(
                 "Failed to load geoip:{} from {}: {}",
                 group_key,
                 path.display(),

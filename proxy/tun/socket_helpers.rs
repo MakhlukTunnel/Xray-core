@@ -75,7 +75,7 @@ pub async fn new_tcp_stream(
         socket2::Domain::IPV6
     };
     let socket = socket2::Socket::new(family, socket2::Type::STREAM, None)?;
-    crate::common::errors::log_debug(format!("created tcp socket for {}", endpoint));
+    crate::common::errors::log_debug_fmt(format_args!("created tcp socket for {}", endpoint));
     #[cfg(target_os = "android")]
     if !endpoint.ip().is_loopback() {
         use std::os::fd::AsRawFd;
@@ -86,7 +86,9 @@ pub async fn new_tcp_stream(
         && let Some(iface) = iface
     {
         must_bind_socket_on_interface(&socket, iface, family)?;
-        crate::common::errors::log_debug(format!("tcp socket bound to interface: {socket:?}"));
+        crate::common::errors::log_debug_fmt(format_args!(
+            "tcp socket bound to interface: {socket:?}"
+        ));
     }
     socket.set_keepalive(true)?;
     socket.set_tcp_nodelay(true)?;
@@ -132,7 +134,7 @@ pub async fn new_udp_socket(
         match (src, iface) {
             (_, Some(iface)) if !dst_is_loopback => {
                 must_bind_socket_on_interface(&socket, iface, family).inspect_err(|x| {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "failed to bind socket to interface: {}",
                         x
                     ));
@@ -141,13 +143,13 @@ pub async fn new_udp_socket(
                 if let Some(addr) = src {
                     socket.bind(&socket2::SockAddr::from(addr))?;
                 }
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "udp socket bound: {socket:?} iface={iface:?}"
                 ));
             }
             (Some(src), _) => {
                 socket.bind(&src.into())?;
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "udp socket bound: {socket:?} src={src:?}"
                 ));
             }
@@ -162,12 +164,12 @@ pub async fn new_udp_socket(
                     .parse()
                     .unwrap();
                     socket.bind(&socket2::SockAddr::from(bind_addr))?;
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "udp socket bound to default address on Windows: {socket:?} addr={bind_addr:?}"
                     ));
                 }
                 #[cfg(not(target_os = "windows"))]
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "udp socket not bound to any specific address: {socket:?}"
                 ));
             }

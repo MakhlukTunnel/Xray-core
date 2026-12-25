@@ -209,7 +209,7 @@ pub async fn listen(
             }
         };
         bound = ep.local_addr().unwrap_or(address);
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "listening UDP for MASQUE over HTTP/3 on {}:{}",
             address.ip(),
             address.port()
@@ -247,7 +247,7 @@ pub async fn listen(
         if !h3 {
             bound = listener.local_addr().unwrap_or(address);
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "listening TCP for MASQUE over HTTP/2 on {}:{}",
             address.ip(),
             address.port()
@@ -416,7 +416,7 @@ async fn serve_h2_conn(
         }
     };
     if alpn.as_deref() != Some(b"h2".as_slice()) {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "MASQUE: the client negotiated {} instead of h2",
             alpn.as_deref()
                 .map(String::from_utf8_lossy)

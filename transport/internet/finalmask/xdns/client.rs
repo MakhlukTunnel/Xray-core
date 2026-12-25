@@ -245,7 +245,7 @@ impl XdnsClient {
             }
             return;
         }
-        crate::common::errors::log_error(format!("err size {}", p.len()));
+        crate::common::errors::log_error_fmt(format_args!("err size {}", p.len()));
     }
 
     async fn read(
@@ -280,7 +280,7 @@ impl XdnsClient {
             .iter()
             .find(|rr| rr.rrtype == 41)
             .map_or(0, |rr| rr.class);
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "{addr} edns0 {edns0} buf {} {}",
             buf.len(),
             super::dns::type_string(msg.questions[0].qtype)
@@ -359,7 +359,7 @@ impl XdnsClient {
             return Err(Error::Message("io: read/write on closed pipe".into()));
         }
         if p.is_empty() || p.len() > 4096 {
-            crate::common::errors::log_error(format!("err size {}", p.len()));
+            crate::common::errors::log_error_fmt(format_args!("err size {}", p.len()));
             return Err(Error::Message("err size".into()));
         }
         self.send(p);

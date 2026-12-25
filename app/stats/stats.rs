@@ -124,6 +124,11 @@ impl StatsManager {
         self.counter(name, true)
     }
     fn counter(&self, name: &str, reuse: bool) -> Result<Arc<Counter>> {
+        // Read-lock fast path: per-connection registration of an
+        // existing counter must not serialize on the write lock.
+        if reuse && let Some(counter) = self.state.read().unwrap().counters.get(name) {
+            return Ok(counter.clone());
+        }
         let mut state = self.state.write().unwrap();
         if let Some(counter) = state.counters.get(name) {
             return if reuse {
@@ -159,6 +164,9 @@ impl StatsManager {
         self.online_map(name, true)
     }
     fn online_map(&self, name: &str, reuse: bool) -> Result<Arc<dyn OnlineMap>> {
+        if reuse && let Some(map) = self.state.read().unwrap().online_maps.get(name) {
+            return Ok(map.clone());
+        }
         let mut state = self.state.write().unwrap();
         if let Some(map) = state.online_maps.get(name) {
             return if reuse {

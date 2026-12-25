@@ -258,7 +258,7 @@ mod tests {
             level: 1,
         });
 
-        let sess_route_ctx = SessionRouteContext::new(sess);
+        let sess_route_ctx = SessionRouteContext::new(&sess);
         assert_eq!(sess_route_ctx.get_inbound_tag(), "dokodemo-in");
         assert_eq!(sess_route_ctx.get_source_port(), 12345);
         assert_eq!(sess_route_ctx.get_user(), Some("sess_user@test.com"));

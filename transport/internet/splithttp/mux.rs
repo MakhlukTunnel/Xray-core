@@ -84,7 +84,7 @@ impl XmuxManager {
             if client.is_reusable() {
                 true
             } else {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "XMUX: removing xmuxClient, IsClosed() = {}, Running = {}, leftUsage = {}, LeftRequests = {}, UnreusableAt = {:?}",
                     client.connection.is_closed(),
                     client.running.load(Ordering::SeqCst),
@@ -106,7 +106,7 @@ impl XmuxManager {
             return create.then(|| self.create());
         }
         if create && self.connections > 0 && self.clients.len() < (self.connections as usize) {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XMUX: creating xmuxClient because maxConnections was not hit, xmuxClients = {}",
                 self.clients.len()
             ));
@@ -123,7 +123,7 @@ impl XmuxManager {
             .collect();
         if candidates.is_empty() {
             if create {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "XMUX: creating xmuxClient because maxConcurrency was hit, xmuxClients = {}",
                     self.clients.len()
                 ));

@@ -249,7 +249,19 @@ impl tokio::io::AsyncWrite for PacketStream {
         };
         let mut reserve = self.reserve.lock().unwrap();
         if reserve.is_none() {
-            *reserve = Some(Box::pin(outbound.clone().reserve_owned()));
+            // Fast path: a free slot needs no boxed reserve future.
+            match outbound.try_reserve() {
+                Ok(permit) => {
+                    permit.send(buf.to_vec());
+                    return std::task::Poll::Ready(Ok(buf.len()));
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                    return std::task::Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into()));
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
+                    *reserve = Some(Box::pin(outbound.clone().reserve_owned()));
+                }
+            }
         }
         match std::future::Future::poll(reserve.as_mut().unwrap().as_mut(), cx) {
             std::task::Poll::Ready(Ok(permit)) => {
@@ -287,7 +299,7 @@ impl tokio::io::AsyncWrite for PacketStream {
 /// outbounds (shadowsocks, socks, hysteria, ...) serve a UDP
 /// destination reached through `connect` instead of `connect_packet`.
 pub fn packet_conn_stream(conn: BoxPacketConn) -> super::BoxStream {
-    let (stream, inbound, mut outbound) = PacketStream::channel(64);
+    let (stream, inbound, mut outbound) = PacketStream::channel(16);
     let reader = conn.clone();
     tokio::spawn(async move {
         loop {
@@ -330,6 +342,10 @@ pub struct ConnectedUdp {
     socket: UdpSocket,
     destination: Option<Destination>,
     closed: CancellationToken,
+    /// One reusable receive buffer (capacity only; payloads handed
+    /// to callers are exact-sized copies). Concurrent receivers
+    /// beyond the first allocate a temporary.
+    recv_buf: std::sync::Mutex<Option<Vec<u8>>>,
 }
 
 impl ConnectedUdp {
@@ -338,6 +354,7 @@ impl ConnectedUdp {
             socket,
             destination: None,
             closed: CancellationToken::new(),
+            recv_buf: std::sync::Mutex::new(None),
         }
     }
 
@@ -349,7 +366,39 @@ impl ConnectedUdp {
             socket,
             destination: Some(destination),
             closed: CancellationToken::new(),
+            recv_buf: std::sync::Mutex::new(None),
         }
+    }
+}
+
+impl ConnectedUdp {
+    async fn recv_datagram(&self) -> Result<(Vec<u8>, std::net::SocketAddr)> {
+        let mut buf = self
+            .recv_buf
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap_or_else(|| Vec::with_capacity(65535));
+        buf.clear();
+        if buf.capacity() < 65535 {
+            buf.reserve(65535 - buf.capacity());
+        }
+        let result = tokio::select! {
+            biased;
+            _ = self.closed.cancelled() => Err(Error::Closed),
+            result = async {
+                let mut read_buf =
+                    tokio::io::ReadBuf::uninit(buf.spare_capacity_mut());
+                let (_, source) = self.socket.recv_buf_from(&mut read_buf).await?;
+                Ok::<_, Error>((read_buf.filled().to_vec(), source))
+            } => result
+        };
+        buf.clear();
+        let mut pool = self.recv_buf.lock().unwrap();
+        if pool.is_none() {
+            *pool = Some(buf);
+        }
+        result
     }
 }
 
@@ -373,16 +422,7 @@ impl PacketConn for ConnectedUdp {
         }
     }
     async fn recv(&self) -> Result<Vec<u8>> {
-        let mut payload = vec![0; 65535];
-        tokio::select! {
-            biased;
-            _ = self.closed.cancelled() => Err(Error::Closed),
-            result = async {
-                let n = self.socket.recv_from(&mut payload).await?.0;
-                payload.truncate(n);
-                Ok::<Vec<u8>, Error>(payload)
-            } => result
-        }
+        Ok(self.recv_datagram().await?.0)
     }
     async fn send_to(&self, payload: &[u8], destination: &Destination) -> Result<()> {
         let target = destination
@@ -395,18 +435,10 @@ impl PacketConn for ConnectedUdp {
         }
     }
     async fn recv_from(&self) -> Result<(Vec<u8>, Destination)> {
-        let mut payload = vec![0; 65535];
-        tokio::select! {
-            biased;
-            _ = self.closed.cancelled() => Err(Error::Closed),
-            result = self.socket.recv_from(&mut payload) => {
-                let (n, source) = result?;
-                payload.truncate(n);
-                let mut destination = Destination::from(source);
-                destination.network = Network::Udp;
-                Ok((payload, destination))
-            }
-        }
+        let (payload, source) = self.recv_datagram().await?;
+        let mut destination = Destination::from(source);
+        destination.network = Network::Udp;
+        Ok((payload, destination))
     }
     fn close(&self) {
         self.closed.cancel();
@@ -459,8 +491,16 @@ impl PacketConn for DnsTcpConn {
                 let mut reader = self.reader.lock().await;
                 let guard = self.stopped.clone().drop_guard();
                 let length = usize::from(reader.read_u16().await?);
-                let mut payload = vec![0; length];
-                reader.read_exact(&mut payload).await?;
+                let mut payload = Vec::with_capacity(length);
+                (&mut *reader)
+                    .take(length as u64)
+                    .read_to_end(&mut payload)
+                    .await?;
+                if payload.len() != length {
+                    return Err(Error::Io(std::io::Error::from(
+                        std::io::ErrorKind::UnexpectedEof,
+                    )));
+                }
                 guard.disarm();
                 Ok(payload)
             } => { if result.is_err() { self.close(); } result }

@@ -2,6 +2,8 @@ use super::xor::{XorState, new_ctr};
 use crate::common::crypto::{blake3, rand_between};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
+#[allow(deprecated)]
+use aes_gcm::aead::AeadInPlace;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce as AesNonce};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce, aead::Payload as ChaChaPayload};
@@ -99,6 +101,7 @@ pub struct AeadConn {
     pub nonce: [u8; 12],
 }
 
+#[allow(deprecated)]
 impl AeadConn {
     pub fn new(ctx: &[u8], key: &[u8], use_aes: bool) -> Self {
         let k = blake3::derive_key(ctx, key);
@@ -137,6 +140,63 @@ impl AeadConn {
                 )
                 .expect("AEAD seal cannot fail for in-memory buffers"),
         }
+    }
+
+    /// Seal `buf[start..]` in place with `aad`, appending the tag.
+    pub fn seal_tail(&mut self, buf: &mut Vec<u8>, start: usize, aad: &[u8]) {
+        let nonce = increase_nonce(&mut self.nonce);
+        let tag: [u8; 16] = match &self.cipher {
+            Cipher::Aes(c) => c
+                .encrypt_in_place_detached(
+                    &AesNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    aad,
+                    &mut buf[start..],
+                )
+                .expect("AEAD seal cannot fail for in-memory buffers")
+                .into(),
+            Cipher::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.encrypt_in_place_detached(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    aad,
+                    &mut buf[start..],
+                )
+                .expect("AEAD seal cannot fail for in-memory buffers")
+                .into()
+            }
+        };
+        buf.extend_from_slice(&tag);
+    }
+
+    /// Open ciphertext+tag in `buf` in place; returns plaintext len.
+    pub fn open_in_place(&mut self, buf: &mut [u8], aad: &[u8]) -> Result<usize> {
+        let nonce = increase_nonce(&mut self.nonce);
+        if buf.len() < 16 {
+            return Err(Error::Crypto(
+                "cipher: message authentication failed".into(),
+            ));
+        }
+        let (cipher, tag) = buf.split_at_mut(buf.len() - 16);
+        let result = match &self.cipher {
+            Cipher::Aes(c) => c.decrypt_in_place_detached(
+                &AesNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                aad,
+                cipher,
+                aes_gcm::Tag::from_slice(tag),
+            ),
+            Cipher::ChaCha(c) => {
+                use chacha20poly1305::aead::AeadInPlace as _;
+                c.decrypt_in_place_detached(
+                    &ChaChaNonce::try_from(nonce.as_slice()).expect("12-byte nonce"),
+                    aad,
+                    cipher,
+                    chacha20poly1305::Tag::from_slice(tag),
+                )
+                .map_err(|_| aes_gcm::aead::Error)
+            }
+        };
+        result.map_err(|_| Error::Crypto("cipher: message authentication failed".into()))?;
+        Ok(cipher.len())
     }
 
     /// Go `AEAD.Open(dst, nonce, ...)`.
@@ -434,7 +494,7 @@ impl AsyncRead for CommonConn {
                     match self.poll_read_exact(cx, &mut raw, len) {
                         Poll::Ready(Ok(_)) => {
                             let peer_aead = self.peer_aead.as_mut().unwrap();
-                            if let Err(e) = peer_aead.open(None, &raw, &[]) {
+                            if let Err(e) = peer_aead.open_in_place(&mut raw, &[]) {
                                 return Poll::Ready(Err(Self::io_error(e)));
                             }
                             self.peer_padding = None;
@@ -490,25 +550,34 @@ impl AsyncRead for CommonConn {
                     len,
                 } => match self.poll_read_exact(cx, &mut raw, len) {
                     Poll::Ready(Ok(_)) => {
-                        let united_key = self.united_key.clone();
                         let use_aes = self.use_aes;
+                        let need_rekey = self.peer_aead.as_ref().unwrap().nonce == MAX_NONCE;
+                        let united_key = need_rekey.then(|| self.united_key.clone());
                         let peer_aead = self.peer_aead.as_mut().unwrap();
-                        let rekey = if peer_aead.nonce == MAX_NONCE {
-                            let mut ctx = header.to_vec();
+                        let rekey = if need_rekey {
+                            let mut ctx = Vec::with_capacity(header.len() + raw.len());
+                            ctx.extend_from_slice(&header);
                             ctx.extend_from_slice(&raw);
-                            Some(AeadConn::new(&ctx, &united_key, use_aes))
+                            Some(AeadConn::new(
+                                &ctx,
+                                united_key.as_deref().unwrap_or(&[]),
+                                use_aes,
+                            ))
                         } else {
                             None
                         };
-                        let opened = peer_aead.open(None, &raw, &header);
+                        let opened = peer_aead.open_in_place(&mut raw, &header);
                         if let Some(new_aead) = rekey {
                             self.peer_aead = Some(new_aead);
                         }
                         match opened {
-                            Ok(plain) => {
-                                self.plain = plain;
+                            Ok(plain_len) => {
+                                raw.truncate(plain_len);
+                                // Swap: decrypted buf becomes plain, old
+                                // plain capacity reused for next header.
+                                std::mem::swap(&mut self.plain, &mut raw);
                                 self.plain_offset = 0;
-                                self.read_state = ReadState::Header { buf: Vec::new() };
+                                self.read_state = ReadState::Header { buf: raw };
                             }
                             Err(e) => return Poll::Ready(Err(Self::io_error(e))),
                         }
@@ -551,27 +620,39 @@ impl AsyncWrite for CommonConn {
             Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
             Poll::Pending => return Poll::Pending,
         }
-        let chunk = &buf[..buf.len().min(8192)];
-        let mut frame = vec![0u8; 5 + chunk.len() + 16];
-        encode_header(&mut frame, chunk.len() + 16);
+        let chunk_len = buf.len().min(8192);
         let max = self.aead.nonce == MAX_NONCE;
-        let sealed = self.aead.seal(None, chunk, &frame[..5]);
-        frame[5..].copy_from_slice(&sealed);
+        self.write_buf.clear();
+        self.write_buf.reserve(chunk_len + 21);
+        if let Some(pre_write) = self.pre_write.take() {
+            self.write_buf.extend_from_slice(&pre_write);
+        }
+        let frame_start = self.write_buf.len();
+        self.write_buf.resize(frame_start + 5, 0);
+        encode_header(
+            &mut self.write_buf[frame_start..frame_start + 5],
+            chunk_len + 16,
+        );
+        self.write_buf.extend_from_slice(&buf[..chunk_len]);
+        let header: [u8; 5] = self.write_buf[frame_start..frame_start + 5]
+            .try_into()
+            .unwrap();
+        let mut write_buf = std::mem::take(&mut self.write_buf);
+        self.aead
+            .seal_tail(&mut write_buf, frame_start + 5, &header);
+        self.write_buf = write_buf;
         if max {
+            let frame = self.write_buf[frame_start..].to_vec();
             self.aead = AeadConn::new(&frame, &self.united_key, self.use_aes);
         }
-        let mut out = Vec::new();
-        if let Some(pre_write) = self.pre_write.take() {
-            out.extend_from_slice(&pre_write);
+        if self.xor.is_some() {
+            let mut write_buf = std::mem::take(&mut self.write_buf);
+            self.xor.as_mut().unwrap().write_transform(&mut write_buf);
+            self.write_buf = write_buf;
         }
-        out.extend_from_slice(&frame);
-        if let Some(xor) = &mut self.xor {
-            xor.write_transform(&mut out);
-        }
-        self.write_buf = out;
         self.write_offset = 0;
         match self.poll_flush_write_buf(cx) {
-            Poll::Ready(Ok(())) | Poll::Pending => Poll::Ready(Ok(chunk.len())),
+            Poll::Ready(Ok(())) | Poll::Pending => Poll::Ready(Ok(chunk_len)),
             Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
         }
     }

@@ -27,8 +27,10 @@ impl Addons {
 pub struct LengthPacketStream {
     inner: crate::common::net::BoxStream,
     read_buf: Vec<u8>,
+    read_offset: usize,
     packet_remaining: usize,
     pending_write: Vec<u8>,
+    write_offset: usize,
 }
 
 impl LengthPacketStream {
@@ -36,8 +38,10 @@ impl LengthPacketStream {
         Self {
             inner,
             read_buf: Vec::new(),
+            read_offset: 0,
             packet_remaining: 0,
             pending_write: Vec::new(),
+            write_offset: 0,
         }
     }
 
@@ -46,8 +50,10 @@ impl LengthPacketStream {
         cx: &mut std::task::Context<'_>,
     ) -> std::task::Poll<std::io::Result<()>> {
         use tokio::io::AsyncWrite;
-        while !self.pending_write.is_empty() {
-            match std::pin::Pin::new(&mut self.inner).poll_write(cx, &self.pending_write) {
+        while self.write_offset < self.pending_write.len() {
+            match std::pin::Pin::new(&mut self.inner)
+                .poll_write(cx, &self.pending_write[self.write_offset..])
+            {
                 std::task::Poll::Ready(Ok(0)) => {
                     return std::task::Poll::Ready(Err(std::io::Error::new(
                         std::io::ErrorKind::WriteZero,
@@ -55,8 +61,12 @@ impl LengthPacketStream {
                     )));
                 }
                 std::task::Poll::Ready(Ok(n)) => {
-                    let n = n.min(self.pending_write.len());
-                    self.pending_write.drain(..n);
+                    let n = n.min(self.pending_write.len() - self.write_offset);
+                    self.write_offset += n;
+                    if self.write_offset >= self.pending_write.len() {
+                        self.pending_write.clear();
+                        self.write_offset = 0;
+                    }
                 }
                 std::task::Poll::Ready(Err(error)) => {
                     return std::task::Poll::Ready(Err(error));
@@ -79,21 +89,28 @@ impl tokio::io::AsyncRead for LengthPacketStream {
                 // Return one whole packet: a partial inner read must
                 // not become a truncated datagram downstream. Only a
                 // caller buffer smaller than the packet splits it.
-                if self.read_buf.len() >= self.packet_remaining
-                    || self.read_buf.len() >= buf.remaining()
-                {
-                    let n = buf
-                        .remaining()
-                        .min(self.packet_remaining)
-                        .min(self.read_buf.len());
-                    buf.put_slice(&self.read_buf[..n]);
-                    self.read_buf.drain(..n);
+                let available = self.read_buf.len() - self.read_offset;
+                if available >= self.packet_remaining || available >= buf.remaining() {
+                    let n = buf.remaining().min(self.packet_remaining).min(available);
+                    buf.put_slice(&self.read_buf[self.read_offset..self.read_offset + n]);
+                    self.read_offset += n;
+                    if self.read_offset >= self.read_buf.len() {
+                        self.read_buf.clear();
+                        self.read_offset = 0;
+                    }
                     self.packet_remaining -= n;
                     return std::task::Poll::Ready(Ok(()));
                 }
-            } else if self.read_buf.len() >= 2 {
-                let length = u16::from_be_bytes([self.read_buf[0], self.read_buf[1]]) as usize;
-                self.read_buf.drain(..2);
+            } else if self.read_buf.len() - self.read_offset >= 2 {
+                let length = u16::from_be_bytes([
+                    self.read_buf[self.read_offset],
+                    self.read_buf[self.read_offset + 1],
+                ]) as usize;
+                self.read_offset += 2;
+                if self.read_offset >= self.read_buf.len() {
+                    self.read_buf.clear();
+                    self.read_offset = 0;
+                }
                 // An empty packet must not read as EOF.
                 self.packet_remaining = length;
                 continue;
@@ -104,13 +121,20 @@ impl tokio::io::AsyncRead for LengthPacketStream {
                 std::task::Poll::Ready(Ok(())) => {
                     let filled = temp_buf.filled();
                     if filled.is_empty() {
-                        if self.packet_remaining > 0 || !self.read_buf.is_empty() {
+                        if self.packet_remaining > 0 || self.read_offset < self.read_buf.len() {
                             return std::task::Poll::Ready(Err(std::io::Error::new(
                                 std::io::ErrorKind::UnexpectedEof,
                                 "VLESS UDP stream closed mid-frame",
                             )));
                         }
                         return std::task::Poll::Ready(Ok(()));
+                    }
+                    if self.read_offset > 0 {
+                        let offset = self.read_offset;
+                        self.read_buf.copy_within(offset.., 0);
+                        let kept = self.read_buf.len() - offset;
+                        self.read_buf.truncate(kept);
+                        self.read_offset = 0;
                     }
                     self.read_buf.extend_from_slice(filled);
                 }
@@ -129,7 +153,7 @@ impl tokio::io::AsyncWrite for LengthPacketStream {
         if buf.is_empty() {
             return std::task::Poll::Ready(Ok(0));
         }
-        if !self.pending_write.is_empty() {
+        if self.write_offset < self.pending_write.len() {
             match self.flush_pending_write(cx) {
                 std::task::Poll::Ready(Ok(())) => {}
                 // Nothing consumed yet: the caller retries this buffer.
@@ -146,6 +170,8 @@ impl tokio::io::AsyncWrite for LengthPacketStream {
         match std::pin::Pin::new(&mut self.inner).poll_write(cx, &frame) {
             std::task::Poll::Ready(Ok(0)) => std::task::Poll::Ready(Ok(0)),
             std::task::Poll::Ready(Ok(written)) => {
+                self.pending_write.clear();
+                self.write_offset = 0;
                 self.pending_write
                     .extend_from_slice(&frame[written.min(frame.len())..]);
                 std::task::Poll::Ready(Ok(payload.len()))
@@ -153,6 +179,7 @@ impl tokio::io::AsyncWrite for LengthPacketStream {
             std::task::Poll::Pending => {
                 // Buffer one frame; the next write blocks on flushing it.
                 self.pending_write = frame;
+                self.write_offset = 0;
                 std::task::Poll::Ready(Ok(payload.len()))
             }
             std::task::Poll::Ready(Err(error)) => std::task::Poll::Ready(Err(error)),

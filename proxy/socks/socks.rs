@@ -408,7 +408,7 @@ impl Server {
             "",
             self.settings.user_level,
         )));
-        session.sniffing_request = sniffing;
+        session.sniffing_request = sniffing.map(std::sync::Arc::new);
         let idle = dispatcher.packet_timeouts(&session).connection_idle;
         let mut socket = TempUdpConn::new(
             socket,
@@ -436,18 +436,18 @@ impl Server {
                 packet = socket.read(&mut datagram), if read_udp => {
                     let (size, source) = match packet.map(|(size, source)| (size.min(crate::common::buf::buffer::DEFAULT_BUFFER_SIZE), source)) {
                         Ok(packet) => packet,
-                        Err(error) => { crate::common::errors::log_debug(format!("SOCKS UDP read: {error}")); read_udp = false; ray = None; continue; }
+                        Err(error) => { crate::common::errors::log_debug_fmt(format_args!("SOCKS UDP read: {error}")); read_udp = false; ray = None; continue; }
                     };
                     if !seen_udp_client {
                         seen_udp_client = true;
-                        crate::common::errors::log_info(format!(
+                        crate::common::errors::log_info_fmt(format_args!(
                             "client UDP connection from {}",
                             Destination::udp(Address::ip(source.ip()), source.port()).go_string()
                         ));
                     }
                     let (destination, payload) = match SocksProtocol::decode_udp_packet(&datagram[..size]) { Ok(value) => value, Err(error) => { crate::common::errors::log_info_inner(error, "failed to parse UDP request"); continue } };
                     if payload.is_empty() || destination.port == 0 { continue; }
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "send packet to {} with {} bytes",
                         destination.go_string(),
                         payload.len()
@@ -466,7 +466,7 @@ impl Server {
                             _ = stopped.cancelled() => break,
                             result = dispatcher.connect_packet(session.clone()) => match result {
                                 Ok(connection) => connection,
-                                Err(error) => { crate::common::errors::log_debug(format!("SOCKS UDP dispatch: {error}")); continue; }
+                                Err(error) => { crate::common::errors::log_debug_fmt(format_args!("SOCKS UDP dispatch: {error}")); continue; }
                             }
                         };
                         ray = Some(UdpRay::new(connection, destination.clone()));
@@ -480,7 +480,7 @@ impl Server {
                         } => result,
                     };
                     if let Err(error) = sent {
-                        crate::common::errors::log_debug(format!("SOCKS UDP dispatch write: {error}"));
+                        crate::common::errors::log_debug_fmt(format_args!("SOCKS UDP dispatch write: {error}"));
                         ray = None;
                     }
                 }
@@ -500,7 +500,7 @@ impl Server {
                     let active = ray.as_ref().unwrap();
                     active.timer.update();
                     let source = if source.port == 0 { &active.request } else { &source };
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "writing back UDP response with {} bytes",
                         payload.len()
                     ));
@@ -654,7 +654,7 @@ impl Server {
         }
         let request = self.read_request(&mut stream, first, remote).await?;
         if request.destination.network == Network::Tcp {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "TCP Connect request to {}",
                 request.destination.go_string()
             ));
@@ -731,7 +731,7 @@ impl Server {
                 self.serve_udp(stream, request, dispatcher, sniffing).await
             }
             Some(Handshake::Tcp(mut result)) => {
-                result.session.sniffing_request = sniffing;
+                result.session.sniffing_request = sniffing.map(std::sync::Arc::new);
                 dispatcher.dispatch(result.stream, result.session).await
             }
         }

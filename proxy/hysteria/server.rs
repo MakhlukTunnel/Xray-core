@@ -83,7 +83,7 @@ impl HysteriaServer {
             let server = server.clone();
             tokio::spawn(async move {
                 if let Err(e) = server.process(accepted).await {
-                    crate::common::errors::log_debug(format!("hysteria inbound: {e}"));
+                    crate::common::errors::log_debug_fmt(format_args!("hysteria inbound: {e}"));
                 }
             });
         });
@@ -109,7 +109,7 @@ impl HysteriaServer {
         let mut session = SessionContext::new(self.tag.clone(), destination);
         session.inbound_name = Some("hysteria".into());
         session.source = Some(remote);
-        session.sniffing_request = self.sniffing.clone();
+        session.sniffing_request = self.sniffing.clone().map(std::sync::Arc::new);
         if let Some(user) = user {
             session.user = Some(crate::common::protocol::User {
                 id: crate::common::uuid::Uuid::nil(),
@@ -142,14 +142,14 @@ impl HysteriaServer {
                 let addr = match read_tcp_request(&mut stream).await {
                     Ok(addr) => addr,
                     Err(e) => {
-                        crate::common::errors::log_debug(format!(
+                        crate::common::errors::log_debug_fmt(format_args!(
                             "hysteria: access rejected from {remote}: {e}"
                         ));
                         return Err(e);
                     }
                 };
                 let destination = Destination::parse_str(&addr, Network::Tcp)?;
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "tunnelling request to {}",
                     destination.go_string()
                 ));

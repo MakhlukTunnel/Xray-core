@@ -276,14 +276,21 @@ fn stamp_resolver_ip(
     if ip.is_unspecified() || ip.is_multicast() || packet.len() < 12 {
         return;
     }
-    let addr: Vec<u8> = match ip {
-        std::net::IpAddr::V4(v4) => v4.octets().to_vec(),
-        std::net::IpAddr::V6(v6) => v6.octets().to_vec(),
+    // Stamp option built on the stack (4 header + up to 16 addr).
+    let mut option_buf = [0u8; 20];
+    let addr_len = match ip {
+        std::net::IpAddr::V4(v4) => {
+            option_buf[4..8].copy_from_slice(&v4.octets());
+            4
+        }
+        std::net::IpAddr::V6(v6) => {
+            option_buf[4..20].copy_from_slice(&v6.octets());
+            16
+        }
     };
-    let mut option = Vec::with_capacity(4 + addr.len());
-    option.extend_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
-    option.extend_from_slice(&(addr.len() as u16).to_be_bytes());
-    option.extend_from_slice(&addr);
+    option_buf[..2].copy_from_slice(&EDNS_OPTION_FORWARDED_RESOLVER.to_be_bytes());
+    option_buf[2..4].copy_from_slice(&(addr_len as u16).to_be_bytes());
+    let option = &option_buf[..4 + addr_len];
 
     let count = |offset: usize| u16::from_be_bytes([packet[offset], packet[offset + 1]]) as usize;
     let (an, ns, ar) = (count(6), count(8), count(10));
@@ -315,7 +322,7 @@ fn stamp_resolver_ip(
         Some((rdlen_pos, rdata_end)) => {
             // Rebuild OPT RDATA without any client-supplied stamp.
             let rdata_start = rdlen_pos + 2;
-            let mut kept = Vec::new();
+            let mut kept = Vec::with_capacity(rdata_end - rdata_start + option.len());
             let mut opt_pos = rdata_start;
             while opt_pos + 4 <= rdata_end {
                 let code = u16::from_be_bytes([packet[opt_pos], packet[opt_pos + 1]]);
@@ -331,7 +338,7 @@ fn stamp_resolver_ip(
             if opt_pos != rdata_end {
                 return;
             }
-            kept.extend_from_slice(&option);
+            kept.extend_from_slice(option);
             if kept.len() > u16::MAX as usize
                 || packet.len() - (rdata_end - rdata_start) + kept.len() > max_packet
             {
@@ -353,7 +360,7 @@ fn stamp_resolver_ip(
             packet.extend_from_slice(&512u16.to_be_bytes());
             packet.extend_from_slice(&0u32.to_be_bytes());
             packet.extend_from_slice(&(option.len() as u16).to_be_bytes());
-            packet.extend_from_slice(&option);
+            packet.extend_from_slice(option);
             let ar = (ar as u16 + 1).to_be_bytes();
             packet[10..12].copy_from_slice(&ar);
         }
@@ -394,7 +401,7 @@ impl Table {
             index: vec![u32::MAX; 65536].into_boxed_slice(),
             vacant: (0..limit as u32).rev().collect(),
             free: ids.into(),
-            deadlines: VecDeque::with_capacity(65536),
+            deadlines: VecDeque::with_capacity(limit.min(1024)),
             active: 0,
             limit,
         }
@@ -538,7 +545,7 @@ impl Server {
                 )));
                 sockets.push(upstream);
             }
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "dns-router[{}]: route backend={} sockets={}",
                 self.tag, backend, self.settings.upstream_sockets
             ));
@@ -570,7 +577,7 @@ impl Server {
                 }
                 if stats_seconds > 0 && now >= report {
                     let s = &sweep_stats;
-                    crate::common::errors::log_info(format!(
+                    crate::common::errors::log_info_fmt(format_args!(
                         "dns-router[{tag}] uptime_ms={now} active={active} queries={} forwarded={} replies={} refused={} malformed={} overload={} expired={} bad_reply={} io_drop={}",
                         s.queries.load(Ordering::Relaxed),
                         s.forwarded.load(Ordering::Relaxed),
@@ -600,7 +607,9 @@ async fn reply_loop(
     started: Instant,
     _timeout_ms: u64,
 ) {
-    let mut packet = vec![0u8; 65536];
+    // max_packet + 1 so an oversized reply is detected, not
+    // silently truncated into acceptance.
+    let mut packet = vec![0u8; max_packet + 1];
     let mut name = [0u8; 255];
     loop {
         let len = match upstream.socket.recv(&mut packet).await {

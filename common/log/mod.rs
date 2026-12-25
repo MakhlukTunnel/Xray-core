@@ -20,8 +20,9 @@ pub use access::{
 };
 pub use dns::{DNS_CACHE_HIT, DNS_CACHE_OPTIMISTE, DNS_QUERIED, DnsLog, DnsStatus, format_dns_log};
 pub use log::{
-    GeneralMessage, Handler, LogLevel, LogSink, Message, SyncHandler, get_log_handler,
-    get_severity, record, register_handler, set_log_sink,
+    GeneralMessage, Handler, LogLevel, LogSink, Message, SyncHandler, access_log_enabled,
+    dns_log_enabled, get_log_handler, get_severity, record, register_handler, set_log_sink,
+    severity_enabled,
 };
 pub use log_pb::Severity;
 pub use logger::{

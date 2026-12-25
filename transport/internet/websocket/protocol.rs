@@ -86,18 +86,24 @@ impl Message {
     }
 }
 
-/// Encode one final frame. Clients mask with a fresh random mask; servers
-/// never mask.
-pub(crate) fn encode_frame(role: Role, opcode: u8, payload: &[u8]) -> Vec<u8> {
+/// Encode into a caller-owned buffer (cleared first) so the writer
+/// task reuses one allocation per connection.
+pub(crate) fn encode_frame_into(role: Role, opcode: u8, payload: &[u8], frame: &mut Vec<u8>) {
     let mask = match role {
         Role::Client => Some(rand::random::<[u8; 4]>()),
         Role::Server => None,
     };
-    encode_frame_with_mask(opcode, payload, mask)
+    encode_frame_with_mask_into(opcode, payload, mask, frame);
 }
 
-fn encode_frame_with_mask(opcode: u8, payload: &[u8], mask: Option<[u8; 4]>) -> Vec<u8> {
-    let mut frame = Vec::with_capacity(payload.len() + 14);
+fn encode_frame_with_mask_into(
+    opcode: u8,
+    payload: &[u8],
+    mask: Option<[u8; 4]>,
+    frame: &mut Vec<u8>,
+) {
+    frame.clear();
+    frame.reserve(payload.len() + 14);
     frame.push(0x80 | opcode);
     let mask_bit = if mask.is_some() { 0x80 } else { 0 };
     match payload.len() {
@@ -114,16 +120,12 @@ fn encode_frame_with_mask(opcode: u8, payload: &[u8], mask: Option<[u8; 4]>) -> 
     match mask {
         Some(mask) => {
             frame.extend_from_slice(&mask);
-            frame.extend(
-                payload
-                    .iter()
-                    .enumerate()
-                    .map(|(index, byte)| byte ^ mask[index & 3]),
-            );
+            let start = frame.len();
+            frame.extend_from_slice(payload);
+            apply_mask(&mut frame[start..], mask);
         }
         None => frame.extend_from_slice(payload),
     }
-    frame
 }
 
 #[derive(Debug)]
@@ -357,18 +359,28 @@ impl Decoder {
                         "While waiting for more fragments received a data frame",
                     ));
                 }
+                if frame.fin {
+                    // Fast path: move the payload, no Incomplete copy.
+                    if payload.len() > MAX_MESSAGE_SIZE {
+                        return Err(ReadError::TooLong {
+                            size: payload.len() as u64,
+                            max_size: MAX_MESSAGE_SIZE as u64,
+                        });
+                    }
+                    return Ok(Some(if frame.opcode == 1 {
+                        Message::Text(String::from_utf8(payload).map_err(|_| ReadError::Utf8)?)
+                    } else {
+                        Message::Binary(payload)
+                    }));
+                }
                 let mut incomplete = Incomplete {
                     text: frame.opcode == 1,
                     data: Vec::new(),
                     validated: 0,
                 };
                 incomplete.extend(&payload)?;
-                if frame.fin {
-                    Ok(Some(incomplete.complete()?))
-                } else {
-                    self.incomplete = Some(incomplete);
-                    Ok(None)
-                }
+                self.incomplete = Some(incomplete);
+                Ok(None)
             }
             _ => unreachable!("reserved opcodes rejected at header parse"),
         }
@@ -384,7 +396,15 @@ struct RawFrame {
 }
 
 fn apply_mask(payload: &mut [u8], mask: [u8; 4]) {
-    for (index, byte) in payload.iter_mut().enumerate() {
+    let wide = u64::from_ne_bytes([
+        mask[0], mask[1], mask[2], mask[3], mask[0], mask[1], mask[2], mask[3],
+    ]);
+    let mut chunks = payload.chunks_exact_mut(8);
+    for chunk in &mut chunks {
+        let value = u64::from_ne_bytes(chunk.try_into().unwrap()) ^ wide;
+        chunk.copy_from_slice(&value.to_ne_bytes());
+    }
+    for (index, byte) in chunks.into_remainder().iter_mut().enumerate() {
         *byte ^= mask[index & 3];
     }
 }
@@ -539,7 +559,8 @@ impl<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin> TestPeer<S> {
 
     pub(crate) async fn send(&mut self, message: Message) -> io::Result<()> {
         use tokio::io::AsyncWriteExt;
-        let frame = encode_frame(self.role, message.opcode(), &message.payload());
+        let mut frame = Vec::with_capacity(message.payload().len() + 14);
+        encode_frame_into(self.role, message.opcode(), &message.payload(), &mut frame);
         self.write.write_all(&frame).await?;
         self.write.flush().await
     }

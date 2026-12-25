@@ -709,7 +709,7 @@ async fn udpgw_shares_one_ssh_channel_for_concurrent_udp_flows_and_tcp() {
                 Some("udp".into()),
             )),
         ));
-        let (reply_tx, mut replies) = tokio::sync::mpsc::unbounded_channel();
+        let (reply_tx, mut replies) = tokio::sync::mpsc::channel(128);
         let (destroy, destroyed) = tokio::sync::oneshot::channel();
         let local = "10.0.0.2:12345".parse().unwrap();
         let tun = crate::proxy::tun::ipstack::IpStackUdpStream::new(
@@ -748,7 +748,7 @@ async fn udpgw_shares_one_ssh_channel_for_concurrent_udp_flows_and_tcp() {
         ] {
             let mut packet = first.clone();
             packet.payload = Some(payload.clone());
-            input.send(packet).unwrap();
+            input.try_send(packet).unwrap();
             let reply = tokio::time::timeout(Duration::from_secs(3), replies.recv())
                 .await
                 .unwrap()

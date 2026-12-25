@@ -42,7 +42,7 @@ pub fn spawn_inbound(
     let std_listener = match std::net::TcpListener::bind(addr) {
         Ok(listener) => listener,
         Err(e) => {
-            crate::common::errors::log_warning(format!(
+            crate::common::errors::log_warning_fmt(format_args!(
                 "Inbound [{}] could not bind to {} ({}). Continuing other inbounds...",
                 handler.tag(),
                 addr,
@@ -53,13 +53,17 @@ pub fn spawn_inbound(
     };
     let _ = std_listener.set_nonblocking(true);
     let listener = TcpListener::from_std(std_listener).ok()?;
-    crate::common::errors::log_info(format!("Inbound [{}] listening on {}", handler.tag(), addr));
+    crate::common::errors::log_info_fmt(format_args!(
+        "Inbound [{}] listening on {}",
+        handler.tag(),
+        addr
+    ));
     Some(tokio::spawn(async move {
         loop {
             let (stream, remote_addr) = match listener.accept().await {
                 Ok(pair) => pair,
                 Err(e) => {
-                    crate::common::errors::log_warning(format!(
+                    crate::common::errors::log_warning_fmt(format_args!(
                         "Inbound [{}] accept failed: {}",
                         handler.tag(),
                         e
@@ -76,7 +80,7 @@ pub fn spawn_inbound(
                 match h.serve_connection(Box::pin(stream), remote_addr, d).await {
                     Ok(()) => {}
                     Err(Error::Closed) => {}
-                    Err(e) => crate::common::errors::log_warning(format!(
+                    Err(e) => crate::common::errors::log_warning_fmt(format_args!(
                         "[{}] Handshake failed from {}: {}",
                         h.tag(),
                         remote_addr,

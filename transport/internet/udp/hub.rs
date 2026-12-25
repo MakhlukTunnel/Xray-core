@@ -209,7 +209,11 @@ impl Hub {
             stream_settings.and_then(|settings| settings.socket_settings.as_ref()),
         )
         .await?;
-        crate::common::errors::log_info(format!("listening UDP on {}:{}", address, port.value()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "listening UDP on {}:{}",
+            address,
+            port.value()
+        ));
         let local_addr = udp.local_addr()?;
         let socket = Arc::new(HubSocket {
             socket: Mutex::new(Some(udp)),
@@ -235,7 +239,7 @@ impl Hub {
                         let target = if recv_orig_dest && noob > 0 {
                             match platform_hub::retrieve_original_dest(&oob[..noob]) {
                                 Some(target) => {
-                                    crate::common::errors::log_debug(format!(
+                                    crate::common::errors::log_debug_fmt(format_args!(
                                         "UDP original destination: {}",
                                         target.go_string()
                                     ));

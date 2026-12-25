@@ -280,14 +280,7 @@ pub fn encode_reply(id: u16, remote: SocketAddr, payload: &[u8]) -> Result<Vec<u
     } else {
         0
     };
-    Frame {
-        flags,
-        id,
-        remote,
-        payload: payload.to_vec(),
-    }
-    .encode()
-    .map_err(Error::Io)
+    Frame::encode_parts(flags, id, remote, payload).map_err(Error::Io)
 }
 
 fn encode_dns_reply(id: u16, remote: SocketAddr, payload: &[u8]) -> Result<Vec<u8>> {
@@ -297,14 +290,7 @@ fn encode_dns_reply(id: u16, remote: SocketAddr, payload: &[u8]) -> Result<Vec<u
         } else {
             0
         };
-    Frame {
-        flags,
-        id,
-        remote,
-        payload: payload.to_vec(),
-    }
-    .encode()
-    .map_err(Error::Io)
+    Frame::encode_parts(flags, id, remote, payload).map_err(Error::Io)
 }
 
 async fn forward_dns_query(

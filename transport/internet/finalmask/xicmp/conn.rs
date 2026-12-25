@@ -218,7 +218,7 @@ impl ClientConn {
 
     pub async fn send_to(&self, payload: &[u8], _addr: SocketAddr) -> Result<usize> {
         if payload.len() + 16 > 4096 {
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "xicmp: drop packet with size {}",
                 payload.len()
             ));
@@ -387,7 +387,7 @@ impl ServerConn {
 
     pub async fn send_to(&self, payload: &[u8], addr: SocketAddr) -> Result<usize> {
         if payload.len() + 8 > 4096 {
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "xicmp: drop packet to {addr} with size {}",
                 payload.len()
             ));
@@ -401,7 +401,7 @@ impl ServerConn {
                     (record.id, record.seq, record.addr)
                 }
                 None => {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "xicmp: drop packet to {addr} with size {}",
                         payload.len()
                     ));

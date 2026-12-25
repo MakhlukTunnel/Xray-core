@@ -340,7 +340,9 @@ impl Handler {
                             b'?' | b' ' => {
                                 if let Ok(parsed) = std::str::from_utf8(&first[i..j]) {
                                     path = parsed.to_string();
-                                    crate::common::errors::log_info(format!("realPath ={path}"));
+                                    crate::common::errors::log_info_fmt(format_args!(
+                                        "realPath ={path}"
+                                    ));
                                     if !pfb.contains_key(&path) {
                                         path = String::new();
                                     }
@@ -454,7 +456,7 @@ impl Handler {
             result.session.local = local_addr;
         }
         if result.session.sniffing_request.is_none() {
-            result.session.sniffing_request = sniffing;
+            result.session.sniffing_request = sniffing.map(std::sync::Arc::new);
         }
         if result.session.request_command == Some(RequestCommand::Rvs) {
             let user_id = result
@@ -569,15 +571,15 @@ impl Handler {
             return Err(Error::Closed);
         }
         first.truncate(first_len);
-        crate::common::errors::log_info(format!("firstLen = {first_len}"));
+        crate::common::errors::log_info_fmt(format_args!("firstLen = {first_len}"));
         let has_fallbacks = !self.fallbacks.is_empty();
         let make_fallback =
             |recorded: Vec<u8>, stream: BoxStream, inner: String| -> Result<Accepted> {
                 crate::common::errors::log_info_inner(inner, "fallback starts");
                 let (name, alpn) = match &tls {
                     Some((name, alpn)) => {
-                        crate::common::errors::log_info(format!("realName ={name}"));
-                        crate::common::errors::log_info(format!("realAlpn ={alpn}"));
+                        crate::common::errors::log_info_fmt(format_args!("realName ={name}"));
+                        crate::common::errors::log_info_fmt(format_args!("realAlpn ={alpn}"));
                         (name.as_str(), alpn.as_str())
                     }
                     None => ("", ""),
@@ -642,7 +644,7 @@ impl Handler {
                 )));
             }
         };
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "received request for {}",
             req.destination.go_string()
         ));

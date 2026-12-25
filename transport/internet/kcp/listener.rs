@@ -33,7 +33,7 @@ pub fn server_sessions(
             let packet = &buf[..n];
             // Go: discard invalid payloads; conv/cmd from first segment.
             let Some((first, _)) = read_segment(packet) else {
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "discarding invalid payload from udp:{src}"
                 ));
                 continue;
@@ -99,7 +99,11 @@ impl KcpListener {
         let socket = Arc::new(
             super::super::system_listener::SystemListener::listen_packet(addr, None).await?,
         );
-        crate::common::errors::log_info(format!("listening on {}:{}", addr.ip(), addr.port()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "listening on {}:{}",
+            addr.ip(),
+            addr.port()
+        ));
         Ok(Self {
             _socket: socket,
             sessions: Arc::new(RwLock::new(HashMap::new())),

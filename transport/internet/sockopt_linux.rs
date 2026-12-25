@@ -59,7 +59,7 @@ pub(crate) fn apply_accepted_socket_options(
         let socket = socket2::SockRef::from(stream);
         // SockRef dereferences to Socket without taking ownership of the fd.
         if let Err(error) = apply_keepalive(&socket, opts) {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "failed to apply keepalive to accepted connection: {error}"
             ));
         }

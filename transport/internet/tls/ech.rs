@@ -664,7 +664,7 @@ pub async fn resolve_ech_config_list(settings: &EchSettings, server_name: &str) 
         match go_base64_decode(config_list) {
             Ok(config) => Ok(config),
             Err(err) => {
-                crate::common::errors::log_error(format!(
+                crate::common::errors::log_error_fmt(format_args!(
                     "transport/internet/tls: Failed to unmarshal ECHConfigList: {err}"
                 ));
                 Err(())
@@ -730,7 +730,7 @@ fn query_record(
         if let Some((config, expire)) = &record
             && *expire > Instant::now()
         {
-            crate::common::errors::log_debug(format!("Cache hit for domain: {domain}"));
+            crate::common::errors::log_debug_fmt(format_args!("Cache hit for domain: {domain}"));
             return Ok(config.clone());
         }
         let stale_too_old = match &record {
@@ -777,12 +777,12 @@ async fn update_record_locked(
     if let Some((config, expire)) = cached
         && expire > Instant::now()
     {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "Cache hit for domain after double check: {domain}"
         ));
         return Ok(config);
     }
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "Trying to query ECH config for domain: {domain} with ECH server: {server}"
     ));
     // Boxed to break the type-level cycle through the DoH TLS
@@ -918,7 +918,7 @@ fn parse_dns_ech_response(msg: &[u8], domain: &str) -> Result<(Vec<u8>, u32), St
                 if params_at <= rdata.len()
                     && let Some(ech) = parse_svcb_ech_param(&rdata[params_at..])
                 {
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "Get ECH config:{} TTL:{}",
                         crate::common::base64::engine::general_purpose::STANDARD.encode(&ech),
                         first_ttl

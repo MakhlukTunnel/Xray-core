@@ -33,7 +33,7 @@ mod tests {
 
         let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
         let server_addr = server_socket.local_addr().unwrap();
-        let (server_in_tx, mut server_in_rx) = mpsc::unbounded_channel();
+        let (server_in_tx, mut server_in_rx) = mpsc::channel(128);
         let server_config = DeviceConfig {
             secret_key: server_secret,
             address: vec!["10.0.0.1".parse().unwrap()],
@@ -50,7 +50,7 @@ mod tests {
         server.spawn();
 
         let client_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
-        let (client_in_tx, mut client_in_rx) = mpsc::unbounded_channel();
+        let (client_in_tx, mut client_in_rx) = mpsc::channel(128);
         let client_config = DeviceConfig {
             secret_key: client_secret,
             address: vec!["10.0.0.2".parse().unwrap()],

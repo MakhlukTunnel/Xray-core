@@ -40,7 +40,7 @@ pub fn maybe_add_routes(cfg: &TunConfig, tun_name: &str) -> std::io::Result<()> 
             crate::common::log::Severity::Warning,
             "proxy/tun",
             None,
-            "route_all is enabled, traffic will be routed through the tun interface".to_string(),
+            &"route_all is enabled, traffic will be routed through the tun interface",
         );
         #[cfg(not(target_os = "linux"))]
         {

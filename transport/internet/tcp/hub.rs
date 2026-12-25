@@ -12,7 +12,11 @@ pub struct TcpHub {
 impl TcpHub {
     pub async fn listen(addr: SocketAddr) -> Result<Self> {
         let hub = Self::listen_with_sockopt(addr, None).await?;
-        crate::common::errors::log_info(format!("listening tcp on {}:{}", addr.ip(), addr.port()));
+        crate::common::errors::log_info_fmt(format_args!(
+            "listening tcp on {}:{}",
+            addr.ip(),
+            addr.port()
+        ));
         Ok(hub)
     }
     /// Listen without the TCP listening log (websocket/httpupgrade

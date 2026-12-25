@@ -12,14 +12,14 @@ impl Counter {
         }
     }
     pub fn value(&self) -> i64 {
-        self.value.load(Ordering::SeqCst)
+        self.value.load(Ordering::Relaxed)
     }
     pub fn set(&self, new_val: i64) -> i64 {
-        self.value.swap(new_val, Ordering::SeqCst)
+        self.value.swap(new_val, Ordering::Relaxed)
     }
     pub fn add(&self, delta: i64) -> i64 {
         self.value
-            .fetch_add(delta, Ordering::SeqCst)
+            .fetch_add(delta, Ordering::Relaxed)
             .wrapping_add(delta)
     }
 }

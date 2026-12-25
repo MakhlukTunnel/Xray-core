@@ -13,10 +13,8 @@ pub(super) fn empty() -> Body {
         .map_err(|never| match never {})
         .boxed()
 }
-pub(super) fn full(bytes: Vec<u8>) -> Body {
-    Full::new(Bytes::from(bytes))
-        .map_err(|never| match never {})
-        .boxed()
+pub(super) fn full(bytes: Bytes) -> Body {
+    Full::new(bytes).map_err(|never| match never {}).boxed()
 }
 pub(super) fn body(reader: Reader) -> Body {
     BodyExt::boxed(StreamBody::new(

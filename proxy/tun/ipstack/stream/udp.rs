@@ -1,6 +1,6 @@
 use crate::proxy::tun::ipstack::headers::{IpNumber, Ipv4Header, Ipv6Header, UdpHeader};
 use crate::proxy::tun::ipstack::{
-    IpStackError, PacketReceiver, PacketSender, TTL,
+    IpStackError, PacketReceiver, PacketSender, SESSION_QUEUE, TTL,
     packet::{IpHeader, NetworkPacket, TransportHeader},
 };
 use std::{future::Future, net::SocketAddr, pin::Pin, time::Duration};
@@ -34,7 +34,7 @@ impl IpStackUdpStream {
         timeout_interval: Duration,
         destroy_messenger: Option<::tokio::sync::oneshot::Sender<()>>,
     ) -> Self {
-        let (stream_sender, stream_receiver) = mpsc::unbounded_channel::<NetworkPacket>();
+        let (stream_sender, stream_receiver) = mpsc::channel::<NetworkPacket>(SESSION_QUEUE);
         let deadline = tokio::time::Instant::now() + timeout_interval;
         IpStackUdpStream {
             src_addr,
@@ -186,10 +186,12 @@ impl crate::common::net::PacketConn for UdpPacketConn {
             ));
         }
         let packet = stream.create_rev_packet(TTL, payload.to_vec())?;
-        stream
-            .up_pkt_sender
-            .send(packet)
-            .map_err(|_| Error::Closed)?;
+        match stream.up_pkt_sender.try_send(packet) {
+            Ok(()) => {}
+            // Full up queue: drop the datagram.
+            Err(mpsc::error::TrySendError::Full(_)) => {}
+            Err(mpsc::error::TrySendError::Closed(_)) => return Err(Error::Closed),
+        }
         stream.reset_timeout();
         Ok(())
     }
@@ -244,9 +246,13 @@ impl AsyncWrite for IpStackUdpStream {
         self.reset_timeout();
         let packet = self.create_rev_packet(TTL, buf.to_vec())?;
         let payload_len = packet.payload.as_ref().map(|p| p.len()).unwrap_or(0);
-        self.up_pkt_sender
-            .send(packet)
-            .or(Err(std::io::ErrorKind::UnexpectedEof))?;
+        match self.up_pkt_sender.try_send(packet) {
+            Ok(()) => {}
+            Err(mpsc::error::TrySendError::Full(_)) => {}
+            Err(mpsc::error::TrySendError::Closed(_)) => {
+                return std::task::Poll::Ready(Err(std::io::ErrorKind::UnexpectedEof.into()));
+            }
+        }
         std::task::Poll::Ready(Ok(payload_len))
     }
 
@@ -279,7 +285,7 @@ mod tests {
     use tokio::io::AsyncReadExt;
 
     fn stream(first_payload: Vec<u8>) -> IpStackUdpStream {
-        let (up_tx, _up_rx) = mpsc::unbounded_channel();
+        let (up_tx, _up_rx) = mpsc::channel(128);
         IpStackUdpStream::new(
             "127.0.0.1:1234".parse().unwrap(),
             "127.0.0.1:53".parse().unwrap(),
@@ -304,7 +310,7 @@ mod tests {
         let mut s = stream(Vec::new());
         s.first_payload = None;
         let pkt = s.create_rev_packet(64, vec![9u8; 1250]).unwrap();
-        s.stream_sender().send(pkt).unwrap();
+        s.stream_sender().try_send(pkt).unwrap();
         let mut small = [0u8; 502];
         assert_eq!(s.read(&mut small).await.unwrap(), 502);
     }
@@ -315,7 +321,7 @@ mod tests {
             ("10.0.0.2:1234", "192.0.2.5:443", 28),
             ("[fd00::2]:1234", "[2001:db8::5]:443", 48),
         ] {
-            let (up, mut packets) = mpsc::unbounded_channel();
+            let (up, mut packets) = mpsc::channel(128);
             let (destroy, destroyed) = tokio::sync::oneshot::channel();
             let stream = IpStackUdpStream::new(
                 src.parse().unwrap(),
@@ -344,9 +350,9 @@ mod tests {
             assert_eq!(parsed.payload.unwrap(), b"reply");
             let mut packet = template.clone();
             packet.payload = Some(vec![7; 1400]);
-            input.send(packet).unwrap();
+            input.try_send(packet).unwrap();
             assert_eq!(receive.await.unwrap().unwrap(), vec![7; 1400]);
-            input.send(template).unwrap();
+            input.try_send(template).unwrap();
             assert!(connection.recv().await.unwrap().is_empty());
             connection.send(&vec![0; 1500 - headers]).await.unwrap();
             assert_eq!(

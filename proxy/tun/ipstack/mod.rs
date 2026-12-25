@@ -4,12 +4,28 @@ use std::{sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     select,
-    sync::mpsc::{self, UnboundedReceiver, UnboundedSender},
+    sync::mpsc::{self, Receiver, Sender},
     task::JoinHandle,
 };
 
-pub(crate) type PacketSender = UnboundedSender<NetworkPacket>;
-pub(crate) type PacketReceiver = UnboundedReceiver<NetworkPacket>;
+/// TCP packets get backpressure at bounded queues; UDP drops.
+pub(crate) fn is_tcp_packet(packet: &[u8]) -> bool {
+    match packet.first().map(|b| b >> 4) {
+        Some(4) => packet.get(9) == Some(&6),
+        Some(6) => packet.get(6) == Some(&6),
+        _ => false,
+    }
+}
+
+pub(crate) type PacketSender = Sender<NetworkPacket>;
+pub(crate) type PacketReceiver = Receiver<NetworkPacket>;
+/// Bounded queues everywhere: a flooded session/device drops packets
+/// (TCP retransmits, UDP is lossy) instead of growing RAM unbounded.
+/// The device loop only ever `try_send`s, so it cannot deadlock.
+pub(crate) const SESSION_QUEUE: usize = 256;
+pub(crate) const UP_QUEUE: usize = 1024;
+pub(crate) const ACCEPT_QUEUE: usize = 128;
+pub(crate) const DEVICE_QUEUE: usize = 512;
 pub(crate) type SessionCollection = HashMap<NetworkTuple, PacketSender>;
 
 mod error;
@@ -110,8 +126,8 @@ impl IpStackConfig {
 }
 
 pub struct IpStack {
-    accept_receiver: tokio::sync::Mutex<UnboundedReceiver<IpStackStream>>,
-    cmd_sender: UnboundedSender<DialCommand>,
+    accept_receiver: tokio::sync::Mutex<Receiver<IpStackStream>>,
+    cmd_sender: Sender<DialCommand>,
     handle: JoinHandle<Result<()>>,
 }
 
@@ -130,16 +146,16 @@ struct DialCommand {
 /// Packet-oriented device for user-space stacks over a tunnel
 /// (MASQUE): whole IP packets in both directions, one per read.
 pub struct PacketDevice {
-    inbound: UnboundedReceiver<Vec<u8>>,
-    outbound: UnboundedSender<Vec<u8>>,
+    inbound: Receiver<Vec<u8>>,
+    outbound: Sender<Vec<u8>>,
     pending: Option<Vec<u8>>,
 }
 
 /// Handle to feed packets into / receive packets from a
 /// [`PacketDevice`]-backed stack.
 pub struct PacketDeviceHandle {
-    pub inject: UnboundedSender<Vec<u8>>,
-    pub packets: UnboundedReceiver<Vec<u8>>,
+    pub inject: Sender<Vec<u8>>,
+    pub packets: Receiver<Vec<u8>>,
 }
 
 impl tokio::io::AsyncRead for PacketDevice {
@@ -168,9 +184,12 @@ impl tokio::io::AsyncWrite for PacketDevice {
         _cx: &mut std::task::Context<'_>,
         buf: &[u8],
     ) -> std::task::Poll<std::io::Result<usize>> {
-        match self.outbound.send(buf.to_vec()) {
+        // Full device queue drops the packet (like a NIC ring);
+        // never Pending here, which would stall the stack loop.
+        match self.outbound.try_send(buf.to_vec()) {
             Ok(()) => std::task::Poll::Ready(Ok(buf.len())),
-            Err(_) => {
+            Err(mpsc::error::TrySendError::Full(_)) => std::task::Poll::Ready(Ok(buf.len())),
+            Err(mpsc::error::TrySendError::Closed(_)) => {
                 std::task::Poll::Ready(Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe)))
             }
         }
@@ -194,8 +213,8 @@ impl IpStack {
     where
         Device: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let (accept_sender, accept_receiver) = mpsc::unbounded_channel::<IpStackStream>();
-        let (cmd_sender, cmd_receiver) = mpsc::unbounded_channel::<DialCommand>();
+        let (accept_sender, accept_receiver) = mpsc::channel::<IpStackStream>(ACCEPT_QUEUE);
+        let (cmd_sender, cmd_receiver) = mpsc::channel::<DialCommand>(64);
         IpStack {
             accept_receiver: tokio::sync::Mutex::new(accept_receiver),
             cmd_sender,
@@ -205,8 +224,8 @@ impl IpStack {
 
     /// Stack over an in-memory packet device (tunnel glue).
     pub fn new_packet_device(config: IpStackConfig) -> (IpStack, PacketDeviceHandle) {
-        let (inject, inbound) = mpsc::unbounded_channel::<Vec<u8>>();
-        let (outbound, packets) = mpsc::unbounded_channel::<Vec<u8>>();
+        let (inject, inbound) = mpsc::channel::<Vec<u8>>(DEVICE_QUEUE);
+        let (outbound, packets) = mpsc::channel::<Vec<u8>>(DEVICE_QUEUE);
         let device = PacketDevice {
             inbound,
             outbound,
@@ -235,6 +254,7 @@ impl IpStack {
                 local,
                 reply,
             })
+            .await
             .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))?;
         rx.await
             .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))?
@@ -291,15 +311,15 @@ impl Drop for IpStack {
 fn run<Device: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
     config: IpStackConfig,
     mut device: Device,
-    accept_sender: UnboundedSender<IpStackStream>,
-    mut cmd_receiver: UnboundedReceiver<DialCommand>,
+    accept_sender: Sender<IpStackStream>,
+    mut cmd_receiver: Receiver<DialCommand>,
 ) -> JoinHandle<Result<()>> {
     let mut sessions: SessionCollection = HashMap::new();
-    let (session_remove_tx, mut session_remove_rx) = mpsc::unbounded_channel::<NetworkTuple>();
+    let (session_remove_tx, mut session_remove_rx) = mpsc::channel::<NetworkTuple>(1024);
     let pi = config.packet_information;
     let offset = if pi && cfg!(unix) { 4 } else { 0 };
     let mut buffer = vec![0_u8; config.mtu as usize + offset];
-    let (up_pkt_sender, mut up_pkt_receiver) = mpsc::unbounded_channel::<NetworkPacket>();
+    let (up_pkt_sender, mut up_pkt_receiver) = mpsc::channel::<NetworkPacket>(UP_QUEUE);
 
     tokio::spawn(async move {
         loop {
@@ -332,7 +352,7 @@ fn run<Device: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
 fn handle_dial(
     cmd: DialCommand,
     sessions: &mut SessionCollection,
-    session_remove_tx: &UnboundedSender<NetworkTuple>,
+    session_remove_tx: &Sender<NetworkTuple>,
     up_pkt_sender: &PacketSender,
     config: &IpStackConfig,
 ) {
@@ -375,7 +395,7 @@ fn handle_dial(
     let session_remove_tx = session_remove_tx.clone();
     tokio::spawn(async move {
         rx.await.ok();
-        let _ = session_remove_tx.send(tuple);
+        let _ = session_remove_tx.send(tuple).await;
     });
     match stream.stream_sender() {
         Ok(sender) => {
@@ -391,15 +411,15 @@ fn handle_dial(
 async fn process_device_read(
     data: &[u8],
     sessions: &mut SessionCollection,
-    session_remove_tx: &UnboundedSender<NetworkTuple>,
+    session_remove_tx: &Sender<NetworkTuple>,
     up_pkt_sender: &PacketSender,
     config: &IpStackConfig,
-    accept_sender: &UnboundedSender<IpStackStream>,
+    accept_sender: &Sender<IpStackStream>,
 ) -> Result<()> {
     let Ok(packet) = NetworkPacket::parse(data) else {
         if config.accept_enabled {
             let stream = IpStackStream::UnknownNetwork(data.to_owned());
-            accept_sender.send(stream)?;
+            let _ = accept_sender.try_send(stream);
         }
         return Ok(());
     };
@@ -416,7 +436,7 @@ async fn process_device_read(
             config.mtu,
             up_pkt_sender.clone(),
         ));
-        accept_sender.send(stream)?;
+        let _ = accept_sender.try_send(stream);
         return Ok(());
     }
 
@@ -425,7 +445,14 @@ async fn process_device_read(
         std::collections::hash_map::Entry::Occupied(entry) => {
             let len = packet.payload.as_ref().map(|p| p.len()).unwrap_or(0);
             tracing::trace!("packet sent to stream: {network_tuple} len {len}");
-            entry.get().send(packet).map_err(std::io::Error::other)?;
+            match entry.get().try_send(packet) {
+                Ok(()) => {}
+                // Session queue full: drop (TCP retransmits).
+                Err(mpsc::error::TrySendError::Full(_)) => {}
+                Err(mpsc::error::TrySendError::Closed(_)) => {
+                    return Err(std::io::Error::other("session closed").into());
+                }
+            }
         }
         std::collections::hash_map::Entry::Vacant(entry) => {
             if !config.accept_enabled {
@@ -460,13 +487,16 @@ async fn process_device_read(
             let session_remove_tx = session_remove_tx.clone();
             tokio::spawn(async move {
                 rx.await.ok();
-                if let Err(e) = session_remove_tx.send(network_tuple) {
+                if let Err(e) = session_remove_tx.send(network_tuple).await {
                     tracing::error!("Failed to send session removal for {network_tuple}: {e}");
                 }
             });
             let packet_sender = ip_stack_stream.stream_sender()?;
-            accept_sender.send(ip_stack_stream)?;
-            entry.insert(packet_sender);
+            // Accept queue full: drop the new session rather than
+            // queueing streams unbounded; peer retransmits.
+            if accept_sender.try_send(ip_stack_stream).is_ok() {
+                entry.insert(packet_sender);
+            }
             tracing::debug!("session created: {network_tuple}");
         }
     }
@@ -523,11 +553,17 @@ async fn process_upstream_recv<Device: AsyncWrite + Unpin + 'static>(
     };
     #[cfg(unix)]
     if packet_information {
-        if up_packet.src_addr().is_ipv4() {
-            packet_bytes.splice(0..0, [TUN_FLAGS, TUN_PROTO_IP4].concat());
+        let proto = if up_packet.src_addr().is_ipv4() {
+            TUN_PROTO_IP4
         } else {
-            packet_bytes.splice(0..0, [TUN_FLAGS, TUN_PROTO_IP6].concat());
-        }
+            TUN_PROTO_IP6
+        };
+        packet_bytes.reserve(4);
+        let old_len = packet_bytes.len();
+        packet_bytes.resize(old_len + 4, 0);
+        packet_bytes.copy_within(0..old_len, 4);
+        packet_bytes[..2].copy_from_slice(&TUN_FLAGS);
+        packet_bytes[2..4].copy_from_slice(&proto);
     }
     device.write_all(&packet_bytes).await?;
 

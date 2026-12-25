@@ -65,11 +65,9 @@ impl HttpInbound {
     ) -> SessionContext {
         let mut session = SessionContext::new(&self.tag, destination).with_inbound_name("http");
         // Go access message To is request.URL.
-        session
-            .attributes
-            .insert("xray.access_to".into(), request.url_string.clone());
+        session.access_to = Some(request.url_string.clone());
         session.source = Some(remote_addr);
-        session.sniffing_request = sniffing;
+        session.sniffing_request = sniffing.map(std::sync::Arc::new);
         if let Some(headers) = content_headers {
             session.sniffed_protocol = Some("http/1.1".into());
             session
@@ -157,7 +155,7 @@ impl HttpInbound {
                 crate::common::log::Severity::Info,
                 "proxy/http",
                 None,
-                format!(
+                &format_args!(
                     "request to Method [{}] Host [{}] with URL [{}]",
                     request.method, request.host, request.url_string
                 ),
@@ -308,8 +306,8 @@ impl HttpInbound {
                                 crate::common::errors::do_log_package(
                                     crate::common::log::Severity::Warning,
                                     "proxy/http",
-                                    Some(error),
-                                    format!("failed to read response from {host}"),
+                                    Some(&error),
+                                    &format_args!("failed to read response from {host}"),
                                 );
                                 let lines = plain::synthetic_response_lines(503);
                                 plain::write_lines(&mut writer, &lines)
@@ -514,7 +512,7 @@ impl InboundHandler for HttpInbound {
             crate::common::log::Severity::Info,
             "proxy/http",
             None,
-            format!(
+            &format_args!(
                 "request to Method [{}] Host [{}] with URL [{}]",
                 request.method, request.host, request.url_string
             ),

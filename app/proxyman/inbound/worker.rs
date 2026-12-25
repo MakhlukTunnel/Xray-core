@@ -808,7 +808,7 @@ impl InboundHandler for StreamInboundHandler {
             .await?;
         let mut res = self.inner.handle_connection(stream, remote_addr).await?;
         if res.session.sniffing_request.is_none() {
-            res.session.sniffing_request = self.sniffing_request.clone();
+            res.session.sniffing_request = self.sniffing_request.clone().map(std::sync::Arc::new);
         }
         Ok(res)
     }

@@ -1,4 +1,4 @@
-use super::protocol::{CloseFrame, Decoder, Message, Role, encode_frame};
+use super::protocol::{CloseFrame, Decoder, Message, Role, encode_frame_into};
 use crate::common::net::BoxStream;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -37,7 +37,8 @@ enum State {
 }
 
 struct OutFrame {
-    bytes: Vec<u8>,
+    opcode: u8,
+    payload: Vec<u8>,
     /// Completed once the frame is written and flushed. App-originated
     /// frames wait for it, matching the old sink `send().await`; pong and
     /// close replies are fire-and-forget so a blocked network write cannot
@@ -45,12 +46,21 @@ struct OutFrame {
     flushed: Option<oneshot::Sender<std::io::Result<()>>>,
 }
 
-type FrameSender = mpsc::UnboundedSender<OutFrame>;
+type FrameSender = mpsc::Sender<OutFrame>;
+/// Bounded writer queue: app frames wait for flush (at most a couple
+/// in flight), so only pong/close replies can accumulate; pongs are
+/// dropped when nearly full, reserving room for close/app frames.
+const FRAME_QUEUE: usize = 64;
 
-fn enqueue(sender: &FrameSender, role: Role, opcode: u8, payload: &[u8]) -> bool {
+fn enqueue(sender: &FrameSender, opcode: u8, payload: Vec<u8>) -> bool {
+    // Reserve slots for close/app frames: drop pongs under pressure.
+    if opcode == 10 && sender.capacity() <= 8 {
+        return false;
+    }
     sender
-        .send(OutFrame {
-            bytes: encode_frame(role, opcode, payload),
+        .try_send(OutFrame {
+            opcode,
+            payload,
             flushed: None,
         })
         .is_ok()
@@ -62,7 +72,6 @@ fn enqueue(sender: &FrameSender, role: Role, opcode: u8, payload: &[u8]) -> bool
 async fn send_app_frame(
     sender: &FrameSender,
     state: &Mutex<State>,
-    role: Role,
     opcode: u8,
     payload: &[u8],
 ) -> std::io::Result<()> {
@@ -76,8 +85,9 @@ async fn send_app_frame(
             ));
         }
         sender
-            .send(OutFrame {
-                bytes: encode_frame(role, opcode, payload),
+            .try_send(OutFrame {
+                opcode,
+                payload: payload.to_vec(),
                 flushed: Some(flushed),
             })
             .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))?;
@@ -95,16 +105,18 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
     let (mut r_client, w_server) = tokio::io::duplex(64 * 1024);
     let (r_server, mut w_client) = tokio::io::duplex(64 * 1024);
     let state = Arc::new(Mutex::new(State::Active));
-    let (frame_sender, mut frame_receiver) = mpsc::unbounded_channel::<OutFrame>();
+    let (frame_sender, mut frame_receiver) = mpsc::channel::<OutFrame>(FRAME_QUEUE);
 
     // Sole owner of the network write half: frames leave in enqueue order,
     // each flushed before the next, and queued frames are still drained
     // after both producers finish.
     tokio::spawn(async move {
         use tokio::io::AsyncWriteExt;
+        let mut encoded: Vec<u8> = Vec::new();
         while let Some(frame) = frame_receiver.recv().await {
+            encode_frame_into(role, frame.opcode, &frame.payload, &mut encoded);
             let result = async {
-                network_write.write_all(&frame.bytes).await?;
+                network_write.write_all(&encoded).await?;
                 network_write.flush().await
             }
             .await;
@@ -140,8 +152,9 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
                                 *state = State::ClosedByUs;
                                 let (flushed, wait) = oneshot::channel();
                                 let payload = CloseFrame { code: 1000, reason: String::new() }.payload();
-                                writer_sender.send(OutFrame {
-                                    bytes: encode_frame(role, 8, &payload),
+                                writer_sender.try_send(OutFrame {
+                                    opcode: 8,
+                                    payload,
                                     flushed: Some(flushed),
                                 }).ok().map(|_| wait)
                             } else {
@@ -155,7 +168,7 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
                         }
                         break;
                     }
-                    Ok(n) => if send_app_frame(&writer_sender, &writer_state, role, 2, &buf[..n]).await.is_err() { break; },
+                    Ok(n) => if send_app_frame(&writer_sender, &writer_state, 2, &buf[..n]).await.is_err() { break; },
                     Err(_) => break,
                 },
                 _ = async {
@@ -163,7 +176,7 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
                         Some(iv) => iv.tick().await,
                         None => std::future::pending().await,
                     }
-                } => if send_app_frame(&writer_sender, &writer_state, role, 9, &[]).await.is_err() { break; }
+                } => if send_app_frame(&writer_sender, &writer_state, 9, &[]).await.is_err() { break; }
             }
         }
     });
@@ -188,7 +201,7 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
                     // close (then no pong, as tungstenite behaved).
                     let state = state.lock().unwrap();
                     if *state == State::Active {
-                        enqueue(&frame_sender, role, 10, &data);
+                        enqueue(&frame_sender, 10, data);
                     }
                 }
                 Ok(Some(Message::Pong(_))) => {}
@@ -208,7 +221,7 @@ pub(crate) fn bridge_ws_stream(stream: BoxStream, role: Role, heartbeat_period: 
                                 .payload(),
                                 None => Vec::new(),
                             };
-                            enqueue(&frame_sender, role, 8, &reply);
+                            enqueue(&frame_sender, 8, reply);
                         }
                         State::ClosedByUs => *state = State::CloseAcknowledged,
                         State::ClosedByPeer | State::CloseAcknowledged => {}

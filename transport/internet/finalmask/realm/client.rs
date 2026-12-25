@@ -86,13 +86,13 @@ pub async fn new_port_mapper(config: &Config, raw: &UdpSocket) -> Option<Arc<Por
     .await
     {
         Ok(mapper) => {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "[realm] [port mapping] [{}] gateway {}, external {:?}",
                 mapper.internal_port(),
                 mapper.gateway_type(),
                 mapper.external_addr()
             ));
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "[realm] [port mapping] [{}] init success with {:?}",
                 mapper.internal_port(),
                 start.elapsed()
@@ -126,7 +126,7 @@ pub async fn new_conn_client(config: &Config, raw: Arc<UdpSocket>) -> Result<Rea
     let local_ip = raw.local_addr().map_err(io_err)?.ip();
     let start = std::time::Instant::now();
     let servers = resolve_stun_servers(local_ip, &config.stun_servers, family).await;
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "[realm] update stun servers {servers:?} with {:?}",
         start.elapsed()
     ));
@@ -136,7 +136,7 @@ pub async fn new_conn_client(config: &Config, raw: Arc<UdpSocket>) -> Result<Rea
 
     let start = std::time::Instant::now();
     let locals = discover(&raw, &servers, mapper.as_deref()).await;
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "[realm] update stun locals {locals:?} with {:?}",
         start.elapsed()
     ));
@@ -155,7 +155,7 @@ pub async fn new_conn_client(config: &Config, raw: Arc<UdpSocket>) -> Result<Rea
             },
         )
         .await?;
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "[realm] {} {} connect {:?} with {:?}",
         config.id,
         meta.nonce,
@@ -164,11 +164,11 @@ pub async fn new_conn_client(config: &Config, raw: Arc<UdpSocket>) -> Result<Rea
     ));
 
     let peers = parse_addr_ports(&resp.addresses).unwrap_or_default();
-    crate::common::errors::log_debug(format!("[realm] update peers {peers:?}"));
+    crate::common::errors::log_debug_fmt(format_args!("[realm] update peers {peers:?}"));
     let (filtered, mut seen) = candidate_punch_addrs(&locals, &peers, family);
-    crate::common::errors::log_debug(format!("[realm] filtered peers {filtered:?}"));
+    crate::common::errors::log_debug_fmt(format_args!("[realm] filtered peers {filtered:?}"));
     let expanded = expand_symmetric_nat_candidates(filtered, &mut seen);
-    crate::common::errors::log_debug(format!("[realm] expanded peers {expanded:?}"));
+    crate::common::errors::log_debug_fmt(format_args!("[realm] expanded peers {expanded:?}"));
     if expanded.is_empty() {
         return Err(Error::Message("empty peers".into()));
     }
@@ -177,7 +177,7 @@ pub async fn new_conn_client(config: &Config, raw: Arc<UdpSocket>) -> Result<Rea
     let peer = punch(&raw, &meta, &expanded)
         .await
         .map_err(|e| Error::Message(format!("punch fail > {e}")))?;
-    crate::common::errors::log_debug(format!(
+    crate::common::errors::log_debug_fmt(format_args!(
         "[realm] punch peer {peer} with {:?}",
         start.elapsed()
     ));

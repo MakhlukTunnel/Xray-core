@@ -1,6 +1,6 @@
 use super::fakedns::FakeDnsHolder;
 use super::nameserver::NameServer;
-use crate::common::errors::{Result, log_info};
+use crate::common::errors::{Result, log_info_fmt};
 use async_trait::async_trait;
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -25,7 +25,10 @@ impl NameServer for FakeDnsNameServer {
     }
     async fn query_ip(&self, domain: &str) -> Result<Vec<IpAddr>> {
         let ip = self.holder.get_fake_ip_for_domain(domain);
-        log_info(format!("{} got answer: {domain} -> [{ip}]", self.name()));
+        log_info_fmt(format_args!(
+            "{} got answer: {domain} -> [{ip}]",
+            self.name()
+        ));
         Ok(vec![IpAddr::V4(ip)])
     }
 }

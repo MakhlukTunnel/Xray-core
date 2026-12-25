@@ -1,5 +1,5 @@
 use crate::app::router::geo::GeoDatabase;
-use crate::common::errors::log_error;
+use crate::common::errors::log_error_fmt;
 use crate::common::net::{Address, Network};
 use crate::common::protocol::SessionContext;
 use regex::Regex;
@@ -64,11 +64,11 @@ impl DomainMatcher {
         if let DomainMatcher::Regex(re) = self {
             return re.is_match(d_raw);
         }
-        let d = d_raw.to_lowercase();
+        let d = lower_cow(d_raw);
         match self {
-            DomainMatcher::Exact(pattern) => d == *pattern,
+            DomainMatcher::Exact(pattern) => &*d == pattern.as_str(),
             DomainMatcher::Suffix(pattern) => {
-                d == *pattern
+                &*d == pattern.as_str()
                     || (d.len() > pattern.len()
                         && d.ends_with(pattern.as_str())
                         && d.as_bytes()[d.len() - pattern.len() - 1] == b'.')
@@ -78,7 +78,7 @@ impl DomainMatcher {
             }
             DomainMatcher::Regex(re) => re.is_match(&d),
             DomainMatcher::GeoSite(group, invert) => {
-                GLOBAL_GEO_DB.match_geosite(group, &d) ^ invert
+                GLOBAL_GEO_DB.match_geosite(group, &d) ^ *invert
             }
         }
     }
@@ -190,6 +190,70 @@ impl IpMatcher {
     }
 }
 
+/// Lowercase only when needed (domains are usually already lower).
+pub(crate) fn lower_cow(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.chars().any(|c| c.is_uppercase()) {
+        std::borrow::Cow::Owned(s.to_lowercase())
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
+}
+
+pub(crate) fn local_os_matches(local_os: &[String]) -> bool {
+    let os = current_goos();
+    local_os.is_empty() || local_os.iter().any(|n| n.eq_ignore_ascii_case(os))
+}
+
+pub(crate) fn process_info_matches(
+    process: &[String],
+    info: Option<&crate::common::net::find_process::ProcessInfo>,
+) -> bool {
+    if process.is_empty() {
+        return true;
+    }
+    let Some(info) = info else { return false };
+    let cur_pid = std::process::id();
+    process.iter().any(|p| {
+        let p: std::borrow::Cow<'_, str> = if p.contains('\\') {
+            std::borrow::Cow::Owned(p.replace('\\', "/"))
+        } else {
+            std::borrow::Cow::Borrowed(p)
+        };
+        if p == "self/" {
+            info.pid == cur_pid
+        } else if p == "xray/" {
+            info.pid == cur_pid || info.name.eq_ignore_ascii_case("xray")
+        } else if p.ends_with('/') {
+            info.path
+                .get(..p.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(&p))
+        } else if p.contains('/') {
+            info.path.eq_ignore_ascii_case(&p)
+        } else {
+            info.name.eq_ignore_ascii_case(p.trim_end_matches(".exe"))
+        }
+    })
+}
+
+pub(crate) fn process_matches(
+    process: &[String],
+    src: Option<std::net::SocketAddr>,
+    is_tcp: bool,
+) -> bool {
+    if process.is_empty() {
+        return true;
+    }
+    let Some(src) = src else { return false };
+    let info = match crate::common::net::ProcessFinder::find_process_by_socket(src, is_tcp) {
+        Ok(info) => info,
+        Err(error) => {
+            log_error_fmt(format_args!("Unables to find local process name: {error}"));
+            return false;
+        }
+    };
+    process_info_matches(process, info.as_ref())
+}
+
 fn current_goos() -> &'static str {
     if cfg!(target_os = "windows") {
         "windows"
@@ -265,54 +329,23 @@ impl Rule {
         })
     }
     pub fn matches_protocol(&self, proto: &str) -> bool {
-        let p_low = proto.to_ascii_lowercase();
-        self.protocols
-            .iter()
-            .any(|rp| p_low.starts_with(&rp.to_ascii_lowercase()))
+        self.protocols.iter().any(|rp| {
+            proto
+                .get(..rp.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(rp))
+        })
     }
     pub fn matches_local_os(&self) -> bool {
-        let os = current_goos();
-        self.local_os.is_empty() || self.local_os.iter().any(|n| n.eq_ignore_ascii_case(os))
+        local_os_matches(&self.local_os)
     }
     pub fn matches_process_info(
         &self,
         info: Option<&crate::common::net::find_process::ProcessInfo>,
     ) -> bool {
-        if self.process.is_empty() {
-            return true;
-        }
-        let Some(info) = info else { return false };
-        let cur_pid = std::process::id();
-        self.process.iter().any(|p| {
-            let p = p.replace('\\', "/");
-            if p == "self/" {
-                info.pid == cur_pid
-            } else if p == "xray/" {
-                info.pid == cur_pid || info.name.eq_ignore_ascii_case("xray")
-            } else if p.ends_with('/') {
-                info.path
-                    .to_ascii_lowercase()
-                    .starts_with(&p.to_ascii_lowercase())
-            } else if p.contains('/') {
-                info.path.eq_ignore_ascii_case(&p)
-            } else {
-                info.name.eq_ignore_ascii_case(p.trim_end_matches(".exe"))
-            }
-        })
+        process_info_matches(&self.process, info)
     }
     pub fn matches_process(&self, src: Option<std::net::SocketAddr>, is_tcp: bool) -> bool {
-        if self.process.is_empty() {
-            return true;
-        }
-        let Some(src) = src else { return false };
-        let info = match crate::common::net::ProcessFinder::find_process_by_socket(src, is_tcp) {
-            Ok(info) => info,
-            Err(error) => {
-                log_error(format!("Unables to find local process name: {error}"));
-                return false;
-            }
-        };
-        self.matches_process_info(info.as_ref())
+        process_matches(&self.process, src, is_tcp)
     }
     pub fn matches(&self, session: &SessionContext) -> bool {
         self.matches_with_ips(session, &[])
@@ -329,7 +362,7 @@ impl Rule {
     ) -> bool {
         if let Some(condition) = &self.compiled {
             return condition.matches(
-                &crate::features::routing::SessionRouteContext::new(session.clone()),
+                &crate::features::routing::SessionRouteContext::new(session),
                 resolved_ips,
             );
         }
@@ -467,7 +500,7 @@ impl Rule {
                 ) {
                     Ok(info) => info,
                     Err(error) => {
-                        log_error(format!("Unables to find local process name: {error}"));
+                        log_error_fmt(format_args!("Unables to find local process name: {error}"));
                         None
                     }
                 }

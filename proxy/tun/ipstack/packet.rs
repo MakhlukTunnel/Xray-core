@@ -96,7 +96,15 @@ impl NetworkPacket {
         }
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, IpStackError> {
-        let mut buf = Vec::new();
+        let capacity = match &self.ip {
+            IpHeader::Ipv4(ip) => ip.header_len(),
+            IpHeader::Ipv6(ip) => ip.header_len(),
+        } + match &self.transport {
+            TransportHeader::Tcp(h) => h.header_len(),
+            TransportHeader::Udp(_) => 8,
+            TransportHeader::Unknown => 0,
+        } + self.payload.as_ref().map_or(0, |p| p.len());
+        let mut buf = Vec::with_capacity(capacity);
         match self.ip {
             IpHeader::Ipv4(ref ip) => ip.write(&mut buf),
             IpHeader::Ipv6(ref ip) => ip.write(&mut buf),

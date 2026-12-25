@@ -4,21 +4,19 @@ use crate::features::routing::context::RoutingContext;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
-pub struct SessionRouteContext {
-    pub session: SessionContext,
-    pub attributes: HashMap<String, String>,
+/// Borrowing view: routing evaluates many rules per connection,
+/// so no SessionContext/attributes clone per rule.
+pub struct SessionRouteContext<'a> {
+    pub session: &'a SessionContext,
 }
 
-impl SessionRouteContext {
-    pub fn new(session: SessionContext) -> Self {
-        Self {
-            attributes: session.attributes.clone(),
-            session,
-        }
+impl<'a> SessionRouteContext<'a> {
+    pub fn new(session: &'a SessionContext) -> Self {
+        Self { session }
     }
 }
 
-impl RoutingContext for SessionRouteContext {
+impl RoutingContext for SessionRouteContext<'_> {
     fn get_inbound_tag(&self) -> &str {
         &self.session.inbound_tag
     }
@@ -89,9 +87,15 @@ impl RoutingContext for SessionRouteContext {
         self.session.user.as_ref().map(|u| u.email.as_str())
     }
     fn get_attributes(&self) -> &HashMap<String, String> {
-        &self.attributes
+        &self.session.attributes
     }
     fn get_skip_dns_resolve(&self) -> bool {
         self.session.skip_dns_resolve
+    }
+    fn get_source_ip(&self) -> Option<IpAddr> {
+        self.session.source.map(|s| s.ip())
+    }
+    fn get_local_ip(&self) -> Option<IpAddr> {
+        self.session.local.map(|s| s.ip())
     }
 }

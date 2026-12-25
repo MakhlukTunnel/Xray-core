@@ -173,7 +173,7 @@ impl XdnsServer {
         if opt {
             edns0 = edns0.clamp(512, 4096);
         }
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "{addr} edns0 {edns0} buf {} {}",
             buf.len(),
             super::dns::type_string(msg.questions[0].qtype)
@@ -308,7 +308,7 @@ impl XdnsServer {
                 left -= 2 + p.len() as i64;
                 if left < 0 {
                     if ps.is_empty() {
-                        crate::common::errors::log_error(format!("err size {}", p.len()));
+                        crate::common::errors::log_error_fmt(format_args!("err size {}", p.len()));
                     } else {
                         self.send_manager.stash(rec.client_id, p);
                     }
@@ -374,7 +374,7 @@ impl XdnsServer {
             return Err(Error::Message("io: read/write on closed pipe".into()));
         }
         if p.is_empty() || p.len() > 4096 {
-            crate::common::errors::log_error(format!("err size {}", p.len()));
+            crate::common::errors::log_error_fmt(format_args!("err size {}", p.len()));
             return Err(Error::Message("err size".into()));
         }
         self.send_manager.push(ClientId::from_addr(addr), p);

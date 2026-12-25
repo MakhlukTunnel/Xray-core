@@ -99,7 +99,7 @@ impl Dispatcher {
         if let Some(entry) = guard.as_ref().filter(|e| !e.closed.load(Ordering::SeqCst)) {
             return Ok(entry.clone());
         }
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "establishing new connection for {}",
             dest.go_string()
         ));
@@ -153,7 +153,7 @@ impl Dispatcher {
         Ok(entry)
     }
     pub async fn dispatch(&self, destination: Destination, payload: Buffer) -> Result<()> {
-        crate::common::errors::log_debug(format!(
+        crate::common::errors::log_debug_fmt(format_args!(
             "dispatch request to: {}",
             destination.go_string()
         ));

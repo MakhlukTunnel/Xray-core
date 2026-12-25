@@ -209,7 +209,7 @@ impl HandlerApi {
                 let (stream, _) = match accepted {
                     Ok(connection) => connection,
                     Err(error) => {
-                        crate::common::errors::log_warning(format!(
+                        crate::common::errors::log_warning_fmt(format_args!(
                             "Handler API accept failed: {error}"
                         ));
                         continue;
@@ -1378,7 +1378,7 @@ mod transport_tests {
             "socks",
             Destination::tcp(Address::Domain("test.invalid".into()), 80),
         );
-        let context = SessionRouteContext::new(session.clone());
+        let context = SessionRouteContext::new(&session);
         let api = instance
             .start_handler_api("127.0.0.1:0".parse().unwrap())
             .await

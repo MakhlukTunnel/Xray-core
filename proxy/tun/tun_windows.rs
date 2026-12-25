@@ -74,7 +74,7 @@ pub mod device {
                     Ok(buf.len())
                 }
                 Err(e) => {
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "wintun allocate_send_packet error: {}",
                         e
                     ));

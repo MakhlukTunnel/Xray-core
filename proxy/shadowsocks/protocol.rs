@@ -108,20 +108,14 @@ pub async fn write_target_address<W: AsyncWrite + Unpin>(
     Ok(())
 }
 
-fn increment_nonce(nonce: &mut [u8]) {
-    for byte in nonce {
+fn next_nonce(nonce: &mut [u8; 24], len: usize) -> [u8; 24] {
+    for byte in &mut nonce[..len] {
         *byte = byte.wrapping_add(1);
         if *byte != 0 {
             break;
         }
     }
-}
-fn next_nonce(nonce: &mut [u8]) -> Vec<u8> {
-    increment_nonce(nonce);
-    nonce.to_vec()
-}
-fn initial_nonce(account: &Account) -> Vec<u8> {
-    vec![0xff; account.cipher.nonce_len()]
+    *nonce
 }
 
 /// Stream prefix reader used to preserve bytes read while identifying a user.
@@ -182,12 +176,13 @@ pub fn make_udp_packet(
 ) -> Result<Vec<u8>> {
     let salt = random_salt(account);
     let key = account.subkey(&salt)?;
-    let mut plain = Vec::new();
-    write_target_address_bytes(&mut plain, &destination)?;
-    plain.extend_from_slice(&payload);
-    let encrypted = account.seal(&key, &vec![0; account.cipher.nonce_len()], &plain)?;
-    let mut packet = salt;
-    packet.extend_from_slice(&encrypted);
+    let cipher = account.cached_cipher(&key)?;
+    let mut packet = Vec::with_capacity(salt.len() + payload.len() + 32);
+    packet.extend_from_slice(&salt);
+    let start = packet.len();
+    write_target_address_bytes(&mut packet, &destination)?;
+    packet.extend_from_slice(&payload);
+    cipher.seal_tail(&[0u8; 24][..account.cipher.nonce_len()], &mut packet, start)?;
     Ok(packet)
 }
 pub fn parse_udp_packet(account: &Account, packet: &[u8]) -> Result<(Destination, Vec<u8>)> {
@@ -196,10 +191,14 @@ pub fn parse_udp_packet(account: &Account, packet: &[u8]) -> Result<(Destination
         return Err(Error::Protocol("short Shadowsocks UDP packet".into()));
     }
     let key = account.subkey(&packet[..n])?;
-    let plain = account.open(&key, &vec![0; account.cipher.nonce_len()], &packet[n..])?;
+    let cipher = account.cached_cipher(&key)?;
+    let mut plain = packet[n..].to_vec();
+    let plain_len = cipher.open_in_place(&[0u8; 24][..account.cipher.nonce_len()], &mut plain)?;
+    plain.truncate(plain_len);
     let (mut dest, used) = parse_target_address(&plain)?;
     dest.network = crate::common::net::Network::Udp;
-    Ok((dest, plain[used..].to_vec()))
+    plain.drain(..used);
+    Ok((dest, plain))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,15 +245,16 @@ impl ShadowsocksUdpPacket {
 pub struct AeadStream {
     inner: BoxStream,
     account: Account,
-    rx_key: Option<Vec<u8>>,
-    rx_nonce: Vec<u8>,
+    rx_cipher: Option<super::config::CachedCipher>,
+    rx_nonce: [u8; 24],
+    nonce_len: usize,
     rx_wire: Vec<u8>,
     rx_filled: usize,
     rx_stage: ReadStage,
     rx_plain: Vec<u8>,
     rx_offset: usize,
-    tx_key: Vec<u8>,
-    tx_nonce: Vec<u8>,
+    tx_cipher: super::config::CachedCipher,
+    tx_nonce: [u8; 24],
     tx_wire: Vec<u8>,
     tx_offset: usize,
     failed: bool,
@@ -274,20 +274,22 @@ impl AeadStream {
     pub fn new(inner: BoxStream, account: Account) -> Result<Self> {
         let salt = random_salt(&account);
         let tx_key = account.subkey(&salt)?;
-        let nonce = initial_nonce(&account);
+        let tx_cipher = account.cached_cipher(&tx_key)?;
+        let nonce_len = account.cipher.nonce_len();
         let salt_len = account.key_len();
         Ok(Self {
             inner,
             account,
-            rx_key: None,
-            rx_nonce: nonce.clone(),
+            rx_cipher: None,
+            rx_nonce: [0xff; 24],
+            nonce_len,
             rx_wire: vec![0; salt_len],
             rx_filled: 0,
             rx_stage: ReadStage::Salt,
             rx_plain: Vec::new(),
             rx_offset: 0,
-            tx_key,
-            tx_nonce: nonce,
+            tx_cipher,
+            tx_nonce: [0xff; 24],
             tx_wire: salt,
             tx_offset: 0,
             failed: false,
@@ -361,20 +363,23 @@ impl AeadStream {
             }
             let next = match self.rx_stage {
                 ReadStage::Salt => {
-                    self.rx_key = Some(self.account.subkey(&self.rx_wire).map_err(invalid_data)?);
+                    let key = self.account.subkey(&self.rx_wire).map_err(invalid_data)?;
+                    self.rx_cipher = Some(self.account.cached_cipher(&key).map_err(invalid_data)?);
                     self.rx_stage = ReadStage::Length;
                     2 + TAG
                 }
                 ReadStage::Length => {
-                    let length = self
-                        .account
-                        .open(
-                            self.rx_key.as_ref().unwrap(),
-                            &next_nonce(&mut self.rx_nonce),
-                            &self.rx_wire,
-                        )
-                        .map_err(invalid_data)?;
-                    let size = u16::from_be_bytes([length[0], length[1]]) as usize;
+                    let nonce_len = self.nonce_len;
+                    let nonce = next_nonce(&mut self.rx_nonce, nonce_len);
+                    let mut wire = std::mem::take(&mut self.rx_wire);
+                    let opened = self
+                        .rx_cipher
+                        .as_ref()
+                        .unwrap()
+                        .open_in_place(&nonce[..nonce_len], &mut wire);
+                    self.rx_wire = wire;
+                    opened.map_err(invalid_data)?;
+                    let size = u16::from_be_bytes([self.rx_wire[0], self.rx_wire[1]]) as usize;
                     // Xray's AuthenticationReader treats the empty chunk as EOF.
                     if size == 0 {
                         self.rx_stage = ReadStage::Done;
@@ -384,14 +389,20 @@ impl AeadStream {
                     size + TAG
                 }
                 ReadStage::Payload => {
-                    self.rx_plain = self
-                        .account
-                        .open(
-                            self.rx_key.as_ref().unwrap(),
-                            &next_nonce(&mut self.rx_nonce),
-                            &self.rx_wire,
-                        )
-                        .map_err(invalid_data)?;
+                    let nonce_len = self.nonce_len;
+                    let nonce = next_nonce(&mut self.rx_nonce, nonce_len);
+                    let mut wire = std::mem::take(&mut self.rx_wire);
+                    let opened = self
+                        .rx_cipher
+                        .as_ref()
+                        .unwrap()
+                        .open_in_place(&nonce[..nonce_len], &mut wire);
+                    self.rx_wire = wire;
+                    let plain_len = opened.map_err(invalid_data)?;
+                    self.rx_wire.truncate(plain_len);
+                    // Swap buffers: decrypted wire becomes rx_plain, the
+                    // old plain capacity is reused as the next rx_wire.
+                    std::mem::swap(&mut self.rx_plain, &mut self.rx_wire);
                     self.rx_offset = 0;
                     self.rx_stage = ReadStage::Length;
                     2 + TAG
@@ -442,18 +453,26 @@ impl AsyncWrite for AeadStream {
         std::task::ready!(self.poll_drain(cx))?;
         self.tx_active = true;
         let n = data.len().min(MAX_CHUNK);
-        let length_nonce = next_nonce(&mut self.tx_nonce);
-        let length = self
-            .account
-            .seal(&self.tx_key, &length_nonce, &(n as u16).to_be_bytes())
-            .map_err(invalid_data)?;
-        let body_nonce = next_nonce(&mut self.tx_nonce);
-        let body = self
-            .account
-            .seal(&self.tx_key, &body_nonce, &data[..n])
-            .map_err(invalid_data)?;
-        self.tx_wire.extend_from_slice(&length);
-        self.tx_wire.extend_from_slice(&body);
+        let nonce_len = self.nonce_len;
+        self.tx_wire.reserve(2 + TAG + n + TAG);
+        let length_start = self.tx_wire.len();
+        self.tx_wire.extend_from_slice(&(n as u16).to_be_bytes());
+        let length_nonce = next_nonce(&mut self.tx_nonce, nonce_len);
+        let mut wire = std::mem::take(&mut self.tx_wire);
+        let sealed = self
+            .tx_cipher
+            .seal_tail(&length_nonce[..nonce_len], &mut wire, length_start);
+        self.tx_wire = wire;
+        sealed.map_err(invalid_data)?;
+        let body_start = self.tx_wire.len();
+        self.tx_wire.extend_from_slice(&data[..n]);
+        let body_nonce = next_nonce(&mut self.tx_nonce, nonce_len);
+        let mut wire = std::mem::take(&mut self.tx_wire);
+        let sealed = self
+            .tx_cipher
+            .seal_tail(&body_nonce[..nonce_len], &mut wire, body_start);
+        self.tx_wire = wire;
+        sealed.map_err(invalid_data)?;
         // A concurrent read can already be waiting for the peer's response.
         // Wake it to drain this buffered record even when no next write occurs.
         if let Some(waker) = self.read_waker.take() {

@@ -309,7 +309,7 @@ pub fn build_strategy_settings(
         tolerance: f64,
     }
     let parsed: LeastLoadSettings = match settings {
-        Some(value) => serde_json::from_value(value.clone()).map_err(|e| {
+        Some(value) => serde::Deserialize::deserialize(value).map_err(|e: serde_json::Error| {
             Error::Message(format!(
                 "infra/conf: failed to parse to strategy config: {e}"
             ))

@@ -19,7 +19,7 @@ pub fn filter_comments(data: &[u8]) -> Vec<u8> {
         Star,
     }
     let mut state = State::Content;
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(data.len());
     for &byte in data {
         state = match state {
             State::Content => match byte {
@@ -90,4 +90,14 @@ pub fn filter_comments(data: &[u8]) -> Vec<u8> {
         };
     }
     out
+}
+
+/// Borrowed when the input cannot contain comments/escapes that
+/// the filter would rewrite (no `#`, `/` or `\\` anywhere).
+pub fn filter_comments_cow(data: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if data.iter().any(|b| matches!(b, b'#' | b'/' | b'\\')) {
+        std::borrow::Cow::Owned(filter_comments(data))
+    } else {
+        std::borrow::Cow::Borrowed(data)
+    }
 }

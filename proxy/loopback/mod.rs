@@ -50,7 +50,7 @@ impl LoopbackOutbound {
     fn loop_session(&self, session: &SessionContext) -> SessionContext {
         let mut loop_session = session.clone();
         loop_session.inbound_tag = self.inbound_tag.clone();
-        loop_session.sniffing_request = self.sniffing.clone();
+        loop_session.sniffing_request = self.sniffing.clone().map(std::sync::Arc::new);
         loop_session.sniffed_protocol = None;
         loop_session.sniffed_domain = None;
         loop_session.route_target = None;
@@ -69,7 +69,7 @@ impl crate::features::outbound::OutboundHandler for LoopbackOutbound {
         *self.dispatcher.write().unwrap() = Some(dispatcher);
     }
     async fn connect(&self, session: &SessionContext) -> Result<crate::common::net::BoxStream> {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "opening connection to {}",
             session.destination.go_string()
         ));
@@ -79,8 +79,8 @@ impl crate::features::outbound::OutboundHandler for LoopbackOutbound {
             // A byte duplex would coalesce/split datagrams between
             // the two dispatch copies; bridge packet by packet so
             // sniffing and the outbound still see one chunk each.
-            let (client, client_in, mut client_out) = crate::common::net::PacketStream::channel(64);
-            let (server, server_in, mut server_out) = crate::common::net::PacketStream::channel(64);
+            let (client, client_in, mut client_out) = crate::common::net::PacketStream::channel(16);
+            let (server, server_in, mut server_out) = crate::common::net::PacketStream::channel(16);
             tokio::spawn(async move {
                 while let Some(packet) = client_out.recv().await {
                     if server_in.send(Ok(packet)).await.is_err() {
@@ -97,7 +97,7 @@ impl crate::features::outbound::OutboundHandler for LoopbackOutbound {
             });
             tokio::spawn(async move {
                 if let Err(error) = dispatcher.dispatch(Box::pin(server), loop_session).await {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "failed to process loopback connection > {error}"
                     ));
                 }
@@ -107,7 +107,7 @@ impl crate::features::outbound::OutboundHandler for LoopbackOutbound {
         let (client, server) = tokio::io::duplex(64 * 1024);
         tokio::spawn(async move {
             if let Err(error) = dispatcher.dispatch(Box::pin(server), loop_session).await {
-                crate::common::errors::log_error(format!(
+                crate::common::errors::log_error_fmt(format_args!(
                     "failed to process loopback connection > {error}"
                 ));
             }
@@ -118,7 +118,7 @@ impl crate::features::outbound::OutboundHandler for LoopbackOutbound {
         &self,
         session: &SessionContext,
     ) -> Result<crate::common::net::BoxPacketConn> {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "opening connection to {}",
             session.destination.go_string()
         ));

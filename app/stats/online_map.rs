@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -8,9 +9,28 @@ struct IpEntry {
     last_seen: i64,
 }
 
+/// Parsed IP keys avoid a String allocation per online user;
+/// unparseable labels keep their raw form.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum IpKey {
+    /// Bracketed form kept distinct, matching Go's string keys
+    /// (`[::1]` and `::1` are different online entries).
+    Ip(IpAddr, bool),
+    Raw(Box<str>),
+}
+
+fn ip_key(ip: &str) -> IpKey {
+    let bracketed = ip.starts_with('[') && ip.ends_with(']');
+    let trimmed = if bracketed { &ip[1..ip.len() - 1] } else { ip };
+    match trimmed.parse::<IpAddr>() {
+        Ok(parsed) => IpKey::Ip(parsed, bracketed),
+        Err(_) => IpKey::Raw(ip.into()),
+    }
+}
+
 #[derive(Default)]
 pub struct OnlineMap {
-    entries: Mutex<HashMap<String, IpEntry>>,
+    entries: Mutex<HashMap<IpKey, IpEntry>>,
     count: AtomicUsize,
 }
 
@@ -29,39 +49,54 @@ impl OnlineMap {
                     - i64::from(error.duration().subsec_nanos() != 0)
             }
         };
+        let key = ip_key(ip);
         let mut entries = self.entries.lock().unwrap();
-        if let Some(entry) = entries.get_mut(ip) {
+        if let Some(entry) = entries.get_mut(&key) {
             entry.ref_count = entry.ref_count.wrapping_add(1);
             entry.last_seen = now;
         } else {
             entries.insert(
-                ip.to_owned(),
+                key,
                 IpEntry {
                     ref_count: 1,
                     last_seen: now,
                 },
             );
-            self.count.fetch_add(1, Ordering::SeqCst);
+            self.count.fetch_add(1, Ordering::Relaxed);
         }
     }
     pub fn remove_ip(&self, ip: &str) {
+        let key = ip_key(ip);
         let mut entries = self.entries.lock().unwrap();
-        if let Some(entry) = entries.get_mut(ip) {
+        if let Some(entry) = entries.get_mut(&key) {
             entry.ref_count = entry.ref_count.wrapping_sub(1);
             if entry.ref_count <= 0 {
-                entries.remove(ip);
-                self.count.fetch_sub(1, Ordering::SeqCst);
+                entries.remove(&key);
+                self.count.fetch_sub(1, Ordering::Relaxed);
             }
         }
     }
     pub fn count(&self) -> usize {
-        self.count.load(Ordering::SeqCst)
+        self.count.load(Ordering::Relaxed)
     }
     /// Callback holds the map lock; it must not mutate this map.
     pub fn for_each(&self, visitor: &mut dyn FnMut(&str, i64) -> bool) {
         let entries = self.entries.lock().unwrap();
         for (ip, entry) in entries.iter() {
-            if !visitor(ip, entry.last_seen) {
+            // Rendered only for listing (queryStats), not per add.
+            let rendered;
+            let label: &str = match ip {
+                IpKey::Ip(IpAddr::V6(v6), true) => {
+                    rendered = format!("[{v6}]");
+                    &rendered
+                }
+                IpKey::Ip(ip, _) => {
+                    rendered = ip.to_string();
+                    &rendered
+                }
+                IpKey::Raw(raw) => raw,
+            };
+            if !visitor(label, entry.last_seen) {
                 break;
             }
         }

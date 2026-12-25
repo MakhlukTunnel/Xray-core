@@ -225,7 +225,7 @@ fn wrap_packets<S>(inner: S, header: RequestHeader, server: bool) -> BoxStream
 where
     S: AsyncRead + AsyncWrite + Send + Sync + Unpin + 'static,
 {
-    let (app, inbound, mut outbound) = crate::common::net::PacketStream::channel(64);
+    let (app, inbound, mut outbound) = crate::common::net::PacketStream::channel(16);
     tokio::spawn(async move {
         let (mut wire_read, mut wire_write) = split(inner);
         let setup: std::io::Result<_> = (|| {

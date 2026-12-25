@@ -30,7 +30,7 @@ use crate::transport::internet::masque::{
 };
 
 const AUTHENTICATE_HEADER: &str = "Basic realm=\"masque\", charset=\"UTF-8\"";
-const TUNNEL_QUEUE_SIZE: usize = 512;
+const TUNNEL_QUEUE_SIZE: usize = 128;
 
 struct ServerTunnel {
     conn: Arc<ServerConn>,
@@ -44,11 +44,17 @@ struct ServerTunnel {
 use std::collections::HashSet;
 
 impl ServerTunnel {
-    fn send(&self, packet: Vec<u8>) -> bool {
+    async fn send(&self, packet: Vec<u8>) -> bool {
         if self.done.load(Ordering::SeqCst) {
             return false;
         }
-        self.queue.try_send(packet).is_ok()
+        // TCP backpressures instead of dropping (the stack's
+        // retransmit only runs on incoming packets); UDP drops.
+        if crate::proxy::tun::ipstack::is_tcp_packet(&packet) {
+            self.queue.send(packet).await.is_ok()
+        } else {
+            self.queue.try_send(packet).is_ok()
+        }
     }
     fn track(&self, id: usize) -> bool {
         let mut conns = self.conns.lock().unwrap();
@@ -89,7 +95,7 @@ pub struct Server {
     local: Vec<IpAddr>,
     state: RwLock<ServerState>,
     stack: Mutex<Option<Arc<IpStack>>>,
-    inject: Mutex<Option<mpsc::UnboundedSender<Vec<u8>>>>,
+    inject: Mutex<Option<mpsc::Sender<Vec<u8>>>>,
     listener: Mutex<Option<Arc<Listener>>>,
     dispatcher: RwLock<Option<Arc<DefaultDispatcher>>>,
     self_arc: Mutex<Option<Arc<Server>>>,
@@ -257,7 +263,7 @@ impl Server {
             let server = server.clone();
             tokio::spawn(async move {
                 if let Err(e) = server.process(conn).await {
-                    crate::common::errors::log_debug(format!("MASQUE inbound: {e}"));
+                    crate::common::errors::log_debug_fmt(format_args!("MASQUE inbound: {e}"));
                 }
             });
         });
@@ -267,7 +273,7 @@ impl Server {
         Ok(bound)
     }
 
-    fn spawn_stack_tasks(self: &Arc<Self>, mut packets: mpsc::UnboundedReceiver<Vec<u8>>) {
+    fn spawn_stack_tasks(self: &Arc<Self>, mut packets: mpsc::Receiver<Vec<u8>>) {
         // Stack -> tunnels (Go readFromStack).
         {
             let server = self.clone();
@@ -277,7 +283,7 @@ impl Server {
                         continue;
                     };
                     if let Some(tunnel) = server.lookup(dst) {
-                        tunnel.send(packet);
+                        tunnel.send(packet).await;
                     }
                 }
             });
@@ -329,15 +335,19 @@ impl Server {
         }
         .go_string();
         let Some(tunnel) = self.lookup(local.ip()) else {
-            crate::common::errors::log_info(format!("MASQUE: no tunnel for {source} to {dest}"));
+            crate::common::errors::log_info_fmt(format_args!(
+                "MASQUE: no tunnel for {source} to {dest}"
+            ));
             return;
         };
         let flow_id = &stream as *const _ as usize;
         if !tunnel.track(flow_id) {
-            crate::common::errors::log_info(format!("MASQUE: no tunnel for {source} to {dest}"));
+            crate::common::errors::log_info_fmt(format_args!(
+                "MASQUE: no tunnel for {source} to {dest}"
+            ));
             return;
         }
-        crate::common::errors::log_info(format!("processing from {source} to {dest}"));
+        crate::common::errors::log_info_fmt(format_args!("processing from {source} to {dest}"));
         let dispatcher = self.dispatcher.read().unwrap().clone();
         if let Some(dispatcher) = dispatcher {
             let mut session = SessionContext::new(
@@ -355,7 +365,7 @@ impl Server {
                 email: tunnel.user.email.clone(),
                 level: tunnel.user.level,
             });
-            session.sniffing_request = self.sniffing.clone();
+            session.sniffing_request = self.sniffing.clone().map(std::sync::Arc::new);
             let result = match stream {
                 IpStackStream::Tcp(stream) => dispatcher.dispatch(Box::pin(stream), session).await,
                 IpStackStream::Udp(stream) => {
@@ -456,7 +466,7 @@ impl Server {
         ip_conn.assign_addresses(Some(prefixes)).await?;
         ip_conn.advertise_route(full_routes(&tunnel.addrs)).await?;
         tokio::spawn(serve_address_requests(ip_conn, tunnel.addrs.clone()));
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "MASQUE: tunnel from {} assigned [{}]",
             tunnel
                 .conn
@@ -487,7 +497,7 @@ impl Server {
                 match tunnel.conn.write_packet_icmp(&mut packet).await {
                     Ok(Some(icmp)) => {
                         if let Some(inject) = &inject {
-                            let _ = inject.send(icmp);
+                            let _ = inject.try_send(icmp);
                         }
                     }
                     Ok(None) => {}
@@ -523,15 +533,23 @@ impl Server {
             }
             if let Some(other) = self.lookup(dst) {
                 if !Arc::ptr_eq(&other, tunnel) {
-                    other.send(packet.to_vec());
+                    other.send(packet.to_vec()).await;
                 }
                 continue;
             }
             if self.in_pool(dst) && !self.local.contains(&dst) {
                 continue;
             }
-            if inject.send(packet.to_vec()).is_err() {
-                return Ok(());
+            if crate::proxy::tun::ipstack::is_tcp_packet(packet) {
+                if inject.send(packet.to_vec()).await.is_err() {
+                    return Ok(());
+                }
+            } else {
+                match inject.try_send(packet.to_vec()) {
+                    Ok(()) => {}
+                    Err(mpsc::error::TrySendError::Full(_)) => {}
+                    Err(_) => return Ok(()),
+                }
             }
         }
     }

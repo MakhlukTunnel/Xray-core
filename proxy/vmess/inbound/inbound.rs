@@ -114,7 +114,7 @@ impl InboundHandler for Server {
                 req.user_id
             )));
         }
-        crate::common::errors::log_info(format!("received request for {}", {
+        crate::common::errors::log_info_fmt(format_args!("received request for {}", {
             let mut destination = req.destination.clone();
             destination.network = if req.command == RequestCommand::Udp {
                 Network::Udp

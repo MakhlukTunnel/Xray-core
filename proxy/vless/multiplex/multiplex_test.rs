@@ -99,7 +99,9 @@ fn writer_batches_stream_chunks_and_udp_packets_like_go() {
     let mut offers = VecDeque::from([Offer::stream(vec![b'a'; 8 * 1024 * 5])]);
     let wire = session.encode_batch(&mut offers).unwrap();
     assert_eq!(
-        offers.front().map(|offer| offer.payload.len()),
+        offers
+            .front()
+            .map(|offer| offer.payload.len() - offer.offset),
         Some(8 * 1024)
     );
     let mut rest = wire.as_slice();

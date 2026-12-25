@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use async_trait::async_trait;
+use bytes::{Bytes, BytesMut};
 use rand::RngExt;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 
@@ -19,7 +20,7 @@ use crate::features::outbound::OutboundHandler;
 use crate::transport::internet::hysteria::conn::InterConn;
 use crate::transport::internet::hysteria::dialer::{Client as TransportClient, DialSettings, dial};
 
-use super::frag::{Defragger, UDPMessage, frag_udp_message, parse_udp_message_with_last};
+use super::frag::{Defragger, parse_udp_message_with_last, serialize_udp_parts, udp_header_size};
 use super::protocol::{read_tcp_response, write_tcp_request};
 
 /// Datagram sink/source the UDP writer/reader run over (Go
@@ -27,8 +28,16 @@ use super::protocol::{read_tcp_response, write_tcp_request};
 #[async_trait]
 pub trait DatagramConn: Send + Sync {
     fn send_datagram(&self, msg: &[u8]) -> Result<()>;
+    /// Owned variant: production stamps the session ID into the
+    /// headroom and hands the buffer to QUIC with no extra copy.
+    fn send_datagram_owned(&self, msg: BytesMut) -> Result<()> {
+        self.send_datagram(&msg)
+    }
     fn max_datagram_size(&self) -> Option<usize>;
     async fn recv_datagram(&self) -> Result<Vec<u8>>;
+    async fn recv_datagram_bytes(&self) -> Result<Bytes> {
+        Ok(Bytes::from(self.recv_datagram().await?))
+    }
 }
 
 #[async_trait]
@@ -36,11 +45,17 @@ impl DatagramConn for InterConn {
     fn send_datagram(&self, msg: &[u8]) -> Result<()> {
         self.write_datagram(msg)
     }
+    fn send_datagram_owned(&self, msg: BytesMut) -> Result<()> {
+        self.write_datagram_owned(msg)
+    }
     fn max_datagram_size(&self) -> Option<usize> {
         InterConn::max_datagram_size(self)
     }
     async fn recv_datagram(&self) -> Result<Vec<u8>> {
         Ok(self.read_datagram().await?.to_vec())
+    }
+    async fn recv_datagram_bytes(&self) -> Result<Bytes> {
+        self.read_datagram().await
     }
 }
 
@@ -48,69 +63,75 @@ impl DatagramConn for InterConn {
 /// serializes the address cache.
 pub struct UDPWriter {
     conn: Arc<dyn DatagramConn>,
-    default_addr: String,
+    default_addr: Arc<str>,
     last_dest: Mutex<Option<Destination>>,
-    last_addr: Mutex<String>,
-    buf: Mutex<Vec<u8>>,
+    last_addr: Mutex<Arc<str>>,
 }
 
 impl UDPWriter {
     pub fn new(conn: Arc<dyn DatagramConn>, default_addr: String) -> Self {
         Self {
             conn,
-            default_addr,
+            default_addr: default_addr.into(),
             last_dest: Mutex::new(None),
-            last_addr: Mutex::new(String::new()),
-            buf: Mutex::new(vec![0u8; 64 * 1024]),
+            last_addr: Mutex::new(Arc::from("")),
         }
     }
-    fn send_message(&self, msg: &UDPMessage) -> Result<()> {
-        let mut buf = self.buf.lock().unwrap();
-        match msg.serialize_into(&mut buf) {
-            // Go silently drops when Serialize returns -1.
-            None => Ok(()),
-            Some(n) => {
-                let data = buf[..n].to_vec();
-                drop(buf);
-                self.conn.send_datagram(&data)
-            }
+    fn send_parts(
+        &self,
+        packet_id: u16,
+        frag_id: u8,
+        frag_count: u8,
+        address: &str,
+        data: &[u8],
+    ) -> Result<()> {
+        // Go silently drops when Serialize returns -1 (message
+        // larger than the writer buffer).
+        if udp_header_size(address) + data.len() > 64 * 1024 {
+            return Ok(());
         }
+        self.conn.send_datagram_owned(serialize_udp_parts(
+            packet_id, frag_id, frag_count, address, data,
+        ))
     }
     /// Go `WriteMultiBuffer` for one buffer: `dest` is the
     /// per-packet UDP destination when present.
     pub fn write_packet(&self, data: &[u8], dest: Option<&Destination>) -> Result<()> {
-        let addr = match dest {
+        let addr: Arc<str> = match dest {
             Some(dest) => {
                 let mut last_dest = self.last_dest.lock().unwrap();
                 let mut last_addr = self.last_addr.lock().unwrap();
                 if last_dest.as_ref() != Some(dest) {
                     *last_dest = Some(dest.clone());
-                    *last_addr = dest.net_addr();
+                    *last_addr = dest.net_addr().into();
                 }
                 last_addr.clone()
             }
             None => self.default_addr.clone(),
         };
-        let mut msg = UDPMessage {
-            session_id: 0,
-            packet_id: 0,
-            frag_id: 0,
-            frag_count: 1,
-            address: addr,
-            data: data.to_vec(),
-        };
+        let size = udp_header_size(&addr) + data.len();
         if let Some(max) = self.conn.max_datagram_size()
-            && msg.size() > max
+            && size > max
         {
-            // Go reacts to DatagramTooLargeError by
-            // fragmenting with a random packet ID.
-            msg.packet_id = rand::rng().random_range(1..=0xFFFF);
-            for frag in frag_udp_message(&msg, max) {
-                self.send_message(&frag)?;
+            // Go reacts to DatagramTooLargeError by fragmenting
+            // with a random packet ID; fragments serialize
+            // straight from the payload slices.
+            let max_payload = max as isize - udp_header_size(&addr) as isize;
+            if max_payload <= 0 {
+                return Ok(());
+            }
+            let max_payload = max_payload as usize;
+            let frag_count = data.len().div_ceil(max_payload);
+            if frag_count > 255 {
+                return Ok(()); // FragCount is uint8 on the wire
+            }
+            let packet_id = rand::rng().random_range(1..=0xFFFF);
+            for (i, chunk) in data.chunks(max_payload).enumerate() {
+                self.send_parts(packet_id, i as u8, frag_count as u8, &addr, chunk)?;
             }
             return Ok(());
         }
-        self.send_message(&msg)
+        self.send_parts(0, 0, 1, &addr, data)
     }
 }
 
@@ -118,7 +139,7 @@ impl UDPWriter {
 pub struct UDPReader {
     conn: Arc<dyn DatagramConn>,
     defragger: Mutex<Defragger>,
-    last_addr: Mutex<String>,
+    last_addr: Mutex<Arc<str>>,
     last_dest: Mutex<Option<Destination>>,
     first: Mutex<Option<(Vec<u8>, Destination)>>,
 }
@@ -128,7 +149,7 @@ impl UDPReader {
         Self {
             conn,
             defragger: Mutex::new(Defragger::new()),
-            last_addr: Mutex::new(String::new()),
+            last_addr: Mutex::new(Arc::from("")),
             last_dest: Mutex::new(None),
             first: Mutex::new(None),
         }
@@ -144,9 +165,9 @@ impl UDPReader {
             return Ok(first);
         }
         loop {
-            let datagram = self.conn.recv_datagram().await?;
+            let datagram = self.conn.recv_datagram_bytes().await?;
             let last_addr = self.last_addr.lock().unwrap().clone();
-            let Ok(msg) = parse_udp_message_with_last(&datagram, &last_addr) else {
+            let Ok(msg) = parse_udp_message_with_last(&datagram, Some(&last_addr)) else {
                 continue;
             };
             let Some(msg) = self.defragger.lock().unwrap().feed(msg) else {
@@ -420,7 +441,7 @@ impl OutboundHandler for HysteriaClient {
             None => None,
         };
         let client = self.client().await?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {} via TCP:{}",
             session.destination.go_string(),
             self.server.net_addr()
@@ -444,7 +465,7 @@ impl OutboundHandler for HysteriaClient {
             None => None,
         };
         let client = self.client().await?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {} via UDP:{}",
             session.destination.go_string(),
             self.server.net_addr()

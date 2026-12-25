@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 pub struct Packet {
     pub payload: Vec<u8>,
     pub seq: u64,
+    pub offset: usize,
 }
 impl Ord for Packet {
     fn cmp(&self, other: &Self) -> Ordering {
@@ -86,7 +87,11 @@ impl UploadQueue {
             (None, None)
         };
         let pushed = Pushed {
-            packet: Packet { payload, seq },
+            packet: Packet {
+                payload,
+                seq,
+                offset: 0,
+            },
             stream,
             received,
         };
@@ -138,10 +143,11 @@ impl UploadQueue {
         }
         while let Some(mut packet) = state.heap.pop() {
             if packet.seq == state.next_seq {
-                let n = buf.len().min(packet.payload.len());
-                buf[..n].copy_from_slice(&packet.payload[..n]);
-                if n < packet.payload.len() {
-                    packet.payload.drain(..n);
+                let available = packet.payload.len() - packet.offset;
+                let n = buf.len().min(available);
+                buf[..n].copy_from_slice(&packet.payload[packet.offset..packet.offset + n]);
+                packet.offset += n;
+                if packet.offset < packet.payload.len() {
                     state.heap.push(packet);
                 } else {
                     state.next_seq = packet.seq.wrapping_add(1);
@@ -168,6 +174,7 @@ impl UploadQueue {
             None
         } else {
             buf.truncate(n);
+            buf.shrink_to_fit();
             Some(buf)
         }
     }
@@ -181,20 +188,29 @@ impl UploadQueue {
         self.shared.stop.is_cancelled()
     }
     pub(super) fn reader(&self) -> Reader {
-        let stream = crate::common::stream_ext::unfold(self.clone(), |queue| async move {
-            loop {
-                let mut data = vec![0; 65535];
-                match queue.read(&mut data).await {
-                    Ok(0) => tokio::task::yield_now().await,
-                    Ok(n) => {
-                        data.truncate(n);
-                        return Some((Ok::<_, std::io::Error>(bytes::Bytes::from(data)), queue));
+        // Reuse one read buffer across chunks; each yielded Bytes is
+        // exact-sized instead of a fresh zeroed 64 KiB allocation.
+        let stream = crate::common::stream_ext::unfold(
+            (self.clone(), vec![0u8; 65535]),
+            |(queue, mut data)| async move {
+                loop {
+                    match queue.read(&mut data).await {
+                        Ok(0) => tokio::task::yield_now().await,
+                        Ok(n) => {
+                            let chunk = bytes::Bytes::copy_from_slice(&data[..n]);
+                            return Some((Ok::<_, std::io::Error>(chunk), (queue, data)));
+                        }
+                        Err(Error::Eof) => return None,
+                        Err(err) => {
+                            return Some((
+                                Err(std::io::Error::other(err.to_string())),
+                                (queue, data),
+                            ));
+                        }
                     }
-                    Err(Error::Eof) => return None,
-                    Err(err) => return Some((Err(std::io::Error::other(err.to_string())), queue)),
                 }
-            }
-        });
+            },
+        );
         Box::pin(tokio_util::io::StreamReader::new(Box::pin(stream)))
     }
 }

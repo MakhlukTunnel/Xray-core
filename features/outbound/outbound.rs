@@ -155,14 +155,14 @@ impl SendThrough {
                 crate::transport::internet::system_dialer::parse_random_ip(*ip, prefix),
             ),
             Self::Origin => session.local.map(|addr| {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "use inbound local ip as sendthrough: {}",
                     addr.ip()
                 ));
                 addr.ip()
             }),
             Self::SrcIp => session.source.map(|addr| {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "use inbound source ip as sendthrough: {}",
                     addr.ip()
                 ));

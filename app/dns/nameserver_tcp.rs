@@ -1,6 +1,6 @@
 use super::nameserver::{NameServer, QueryBatch};
 use super::nameserver_doh::DohRoutingCtx;
-use crate::common::errors::{Error, Result, log_error_inner, log_info};
+use crate::common::errors::{Error, Result, log_error_inner, log_info_fmt};
 use crate::common::net::{BoxStream, Destination};
 use crate::common::protocol::SessionContext;
 use async_trait::async_trait;
@@ -33,7 +33,7 @@ impl TcpNameServer {
         }
     }
     pub fn new_local_with_ecs(server_addr: SocketAddr, client_ip: Option<IpAddr>) -> Self {
-        log_info(format!(
+        log_info_fmt(format_args!(
             "DNS: created Local TCP client initialized for tcp+local://{server_addr}"
         ));
         let mut s = Self::new(server_addr);
@@ -46,7 +46,7 @@ impl TcpNameServer {
         routing: Arc<OnceLock<DohRoutingCtx>>,
         client_ip: Option<IpAddr>,
     ) -> Self {
-        log_info(format!(
+        log_info_fmt(format_args!(
             "DNS: created TCP client initialized for tcp://{server_addr}"
         ));
         Self {
@@ -177,7 +177,7 @@ impl NameServer for TcpNameServer {
         batch: &QueryBatch,
     ) -> Result<super::dnscommon::IPRecord> {
         batch.log_once("querying", || {
-            log_info(format!(
+            log_info_fmt(format_args!(
                 "{} querying DNS for: {}",
                 self.name(),
                 super::dnscommon::fqdn(domain)

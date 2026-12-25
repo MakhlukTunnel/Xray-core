@@ -118,7 +118,7 @@ pub fn start_intranet(
                         server_worker,
                     ) => {
                         if let Err(error) = result {
-                            crate::common::errors::log_debug(format!("reverse carrier ended: {error}"));
+                            crate::common::errors::log_debug_fmt(format_args!("reverse carrier ended: {error}"));
                         }
                     }
                 }

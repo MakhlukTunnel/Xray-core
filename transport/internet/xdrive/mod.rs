@@ -1941,7 +1941,7 @@ pub async fn dial(config: &Config) -> Result<BoxStream> {
         .put(&announce_name(&session), &[])
         .await
         .map_err(|e| Error::Message(format!("failed to announce session {session}: {e}")))?;
-    crate::common::errors::log_info(format!("xdrive: opened session {session}"));
+    crate::common::errors::log_info_fmt(format_args!("xdrive: opened session {session}"));
     let params = Params::from_config(config);
     Ok(wal_stream(
         storage,
@@ -2015,7 +2015,9 @@ pub fn serve(
                     }
                     handled.insert(id.to_string(), Instant::now());
                     accepted = true;
-                    crate::common::errors::log_info(format!("xdrive: accepted session {id}"));
+                    crate::common::errors::log_info_fmt(format_args!(
+                        "xdrive: accepted session {id}"
+                    ));
                     let stream = wal_stream(
                         storage.clone(),
                         format!("{STREAMS_DIR}/{id}/s2c"),
@@ -2086,7 +2088,7 @@ impl crate::features::inbound::InboundHandler for XDriveInbound {
                 tokio::spawn(async move {
                     let remote = std::net::SocketAddr::from(([127, 0, 0, 1], 0));
                     if let Err(e) = inner.serve_connection(stream, remote, dispatcher).await {
-                        crate::common::errors::log_debug(format!(
+                        crate::common::errors::log_debug_fmt(format_args!(
                             "xdrive inbound connection closed: {e}"
                         ));
                     }

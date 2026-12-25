@@ -1,6 +1,6 @@
 pub use super::strategy_leastload::LeastLoadStrategy;
 use crate::app::observatory::Observatory;
-use crate::common::errors::log_info;
+use crate::common::errors::log_info_fmt;
 use crate::features::outbound::HandlerSelector;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock, Weak};
@@ -8,6 +8,11 @@ use std::sync::{Arc, RwLock, Weak};
 pub trait BalancingStrategy: Send + Sync {
     fn name(&self) -> &str;
     fn pick_outbound(&self, tags: &[String]) -> Option<String>;
+    /// Borrowed-candidate variant: no Vec<String> clone per pick.
+    fn pick_outbound_refs(&self, tags: &[&String]) -> Option<String> {
+        let owned: Vec<String> = tags.iter().map(|t| (*t).clone()).collect();
+        self.pick_outbound(&owned)
+    }
     fn principle_target(&self, _tags: &[String]) -> Option<Vec<String>> {
         None
     }
@@ -49,17 +54,20 @@ impl Default for RandomStrategy {
 /// Filter known-dead candidates using the observatory, as Go's random
 /// and round-robin strategies do. Candidates without a status are
 /// considered alive.
-pub(crate) fn filter_alive(observatory: &Option<Arc<Observatory>>, tags: &[String]) -> Vec<String> {
+pub(crate) fn filter_alive<'a>(
+    observatory: &Option<Arc<Observatory>>,
+    tags: &[&'a String],
+) -> Vec<&'a String> {
     let Some(obs) = observatory else {
         return tags.to_vec();
     };
     tags.iter()
+        .copied()
         .filter(|tag| {
             obs.get_status(tag)
                 .map(|status| status.alive)
                 .unwrap_or(true)
         })
-        .cloned()
         .collect()
 }
 
@@ -71,6 +79,9 @@ impl BalancingStrategy for RandomStrategy {
         Some(tags.to_vec())
     }
     fn pick_outbound(&self, tags: &[String]) -> Option<String> {
+        self.pick_outbound_refs(&tags.iter().collect::<Vec<_>>())
+    }
+    fn pick_outbound_refs(&self, tags: &[&String]) -> Option<String> {
         let alive_tags = filter_alive(&self.observatory, tags);
         if alive_tags.is_empty() {
             return None;
@@ -120,6 +131,9 @@ impl BalancingStrategy for RoundRobinStrategy {
         Some(tags.to_vec())
     }
     fn pick_outbound(&self, tags: &[String]) -> Option<String> {
+        self.pick_outbound_refs(&tags.iter().collect::<Vec<_>>())
+    }
+    fn pick_outbound_refs(&self, tags: &[&String]) -> Option<String> {
         let alive_tags = filter_alive(&self.observatory, tags);
         if alive_tags.is_empty() {
             return None;
@@ -229,13 +243,12 @@ impl Balancer {
         {
             return selector.select(&self.selectors);
         }
-        self.filter(&self.candidates)
+        self.filter(&self.candidates).into_iter().cloned().collect()
     }
-    fn filter(&self, candidates: &[String]) -> Vec<String> {
+    fn filter<'a>(&self, candidates: &'a [String]) -> Vec<&'a String> {
         let mut selected: Vec<_> = candidates
             .iter()
             .filter(|tag| self.selectors.iter().any(|prefix| tag.starts_with(prefix)))
-            .cloned()
             .collect();
         selected.sort();
         selected.dedup();
@@ -250,22 +263,38 @@ impl Balancer {
                 )
             })
     }
-    fn pick_selected(&self, candidates: &[String]) -> Option<String> {
+    fn pick_selected(&self, candidates: &[&String]) -> Option<String> {
         let target = self.get_override();
         if !target.is_empty() {
             return Some(target);
         }
-        self.strategy.pick_outbound(candidates).or_else(|| {
+        self.strategy.pick_outbound_refs(candidates).or_else(|| {
             self.fallback_tag
                 .clone()
                 .filter(|tag| !tag.is_empty())
                 .inspect(|tag| {
-                    log_info(format!("fallback to [{tag}], due to empty tag returned"));
+                    log_info_fmt(format_args!(
+                        "fallback to [{tag}], due to empty tag returned"
+                    ));
                 })
         })
     }
     pub fn pick(&self) -> Option<String> {
-        self.pick_selected(&self.select())
+        // Selector path owns its candidate list; the static path
+        // picks straight from borrowed candidates.
+        let selector = self
+            .outbound_selector
+            .read()
+            .unwrap()
+            .as_ref()
+            .and_then(Weak::upgrade);
+        match selector {
+            Some(selector) => {
+                let selected = selector.select(&self.selectors);
+                self.pick_selected(&selected.iter().collect::<Vec<_>>())
+            }
+            None => self.pick_selected(&self.filter(&self.candidates)),
+        }
     }
     pub fn pick_outbound(&self, candidates: &[String]) -> Option<String> {
         self.pick_selected(&self.filter(candidates))

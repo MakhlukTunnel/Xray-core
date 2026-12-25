@@ -9,7 +9,8 @@ use crate::app::dns::nameserver_quic::QuicNameServer;
 use crate::app::dns::nameserver_tcp::TcpNameServer;
 use crate::app::dns::nameserver_udp::UdpNameServer;
 use crate::common::errors::{
-    Error, Result, error_is, log_debug, log_error, log_info, log_info_inner, log_warning,
+    Error, Result, error_is, log_debug_fmt, log_error_fmt, log_info_fmt, log_info_inner,
+    log_warning_fmt,
 };
 use crate::common::geodata::{
     domain_registry::{DOMAIN_REG, DynamicDomainMatcher},
@@ -463,7 +464,7 @@ impl DnsClient {
         };
         if let Some(ns) = ns {
             if let Some(client_ip) = server.client_ip {
-                log_info(format!(
+                log_info_fmt(format_args!(
                     "DNS: client {} uses clientIP {client_ip}",
                     server.address.trim()
                 ));
@@ -524,11 +525,17 @@ impl DnsClient {
         Self::filter_ips_with_strategy(self.query_strategy, ips, option)
     }
     fn matched_clients(&self, domain: &str) -> Vec<usize> {
+        self.matched_clients_from_hits(self.domain_hits(domain))
+    }
+    fn domain_hits(&self, domain: &str) -> Vec<u32> {
         let Some(matcher) = &self.domain_matcher else {
             return Vec::new();
         };
         let mut hits = matcher.matches(&lowercase(domain));
         hits.sort_unstable();
+        hits
+    }
+    fn matched_clients_from_hits(&self, hits: Vec<u32>) -> Vec<usize> {
         let mut clients: Vec<_> = hits
             .into_iter()
             .map(|hit| self.matcher_clients[hit as usize])
@@ -539,15 +546,16 @@ impl DnsClient {
     fn sorted_entries(&self, domain: &str, log_decision: bool) -> Vec<&Arc<ServerEntry>> {
         let mut domain_rules: Vec<String> = Vec::new();
         let mut client_names: Vec<String> = Vec::new();
-        if log_decision && let Some(matcher) = &self.domain_matcher {
-            let mut hits = matcher.matches(&lowercase(domain));
-            hits.sort_unstable();
+        // Matcher runs once; hits feed both the decision log and
+        // the client selection.
+        let hits = self.domain_hits(domain);
+        if log_decision && self.domain_matcher.is_some() {
             let rules: Vec<&DomainRule> = self
                 .entries
                 .iter()
                 .flat_map(|entry| entry.domain_rules.iter())
                 .collect();
-            for hit in hits {
+            for &hit in &hits {
                 if let (Some(rule), Some(&index)) = (
                     rules.get(hit as usize),
                     self.matcher_clients.get(hit as usize),
@@ -558,7 +566,7 @@ impl DnsClient {
         }
         let mut entries = Vec::new();
         let mut used = vec![false; self.entries.len()];
-        for index in self.matched_clients(domain) {
+        for index in self.matched_clients_from_hits(hits) {
             let entry = &self.entries[index];
             used[index] = true;
             entries.push(entry);
@@ -598,13 +606,13 @@ impl DnsClient {
                 entries.push(first);
                 if log_decision {
                     client_names.push(first.ns.name().to_owned());
-                    log_warning(format!(
+                    log_warning_fmt(format_args!(
                         "domain {domain} will use the first DNS: {}",
                         go_slice(&client_names)
                     ));
                 }
             } else if log_decision {
-                log_error(format!(
+                log_error_fmt(format_args!(
                     "no DNS clients available for domain {domain} and no default clients configured"
                 ));
             }
@@ -637,7 +645,7 @@ impl DnsClient {
                 if !prefer || !matched.is_empty() {
                     ips = matched;
                     if log {
-                        log_debug(format!(
+                        log_debug_fmt(format_args!(
                             "domain {domain} {} {} matched at server {}",
                             if prefer { "priorIPs" } else { "expectedIPs" },
                             go_slice(&ips),
@@ -653,7 +661,7 @@ impl DnsClient {
                 if !prefer || !unmatched.is_empty() {
                     ips = unmatched;
                     if log {
-                        log_debug(format!(
+                        log_debug_fmt(format_args!(
                             "domain {domain} {} {} matched at server {}",
                             if prefer {
                                 "unpriorIPs"
@@ -805,7 +813,7 @@ impl DnsClient {
         // populate its cache after an earlier group has returned a winner.
         for (index, entry) in clients.iter().copied().enumerate() {
             if entry.is_fakedns && !option.fake_enable {
-                log_debug(format!(
+                log_debug_fmt(format_args!(
                     "skip DNS resolution for domain {clean} at server {}",
                     entry.ns.name()
                 ));
@@ -882,7 +890,7 @@ impl DnsClient {
                 return if filtered.is_empty() {
                     Err(Error::DnsEmptyResponse)
                 } else {
-                    log_info(format!(
+                    log_info_fmt(format_args!(
                         "returning {} IP(s) for domain {clean} -> {}",
                         filtered.len(),
                         go_slice(&filtered)
@@ -891,7 +899,7 @@ impl DnsClient {
                 };
             }
             Ok(Some(Response::Domain(name))) => {
-                log_info(format!("domain replaced: {clean} -> {name}"));
+                log_info_fmt(format_args!("domain replaced: {clean} -> {name}"));
                 replacement = name;
                 replacement.as_str()
             }
@@ -907,14 +915,17 @@ impl DnsClient {
         if let Some(script) = &self.script {
             return script.query(clean, option).await;
         }
-        let clients = self.sorted_entries(clean, true);
+        let clients = self.sorted_entries(
+            clean,
+            crate::common::log::severity_enabled(crate::common::log::Severity::Debug),
+        );
         if self.enable_parallel_query && !self.entries.is_empty() {
             return self.parallel_query(clean, option, clients).await;
         }
         let mut errors = Vec::new();
         for entry in clients {
             if entry.is_fakedns && !option.fake_enable {
-                log_debug(format!(
+                log_debug_fmt(format_args!(
                     "skip DNS resolution for domain {clean} at server {}",
                     entry.ns.name()
                 ));
@@ -1006,13 +1017,13 @@ fn go_slice<T: std::fmt::Display>(items: &[T]) -> String {
 /// Go logDecision in sortClients.
 fn log_sort_decision(domain: &str, domain_rules: &[String], client_names: &[String]) {
     if !domain_rules.is_empty() {
-        log_debug(format!(
+        log_debug_fmt(format_args!(
             "domain {domain} matches following rules: {}",
             go_slice(domain_rules)
         ));
     }
     if !client_names.is_empty() {
-        log_debug(format!(
+        log_debug_fmt(format_args!(
             "domain {domain} will use DNS in order: {}",
             go_slice(client_names)
         ));

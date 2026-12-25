@@ -1,8 +1,8 @@
 pub use super::Error;
-use super::errors::log_warning;
+use super::errors::log_warning_fmt;
 
 pub fn print_non_removal_deprecated_feature_warning(source_feature: &str, target_feature: &str) {
-    log_warning(format!(
+    log_warning_fmt(format_args!(
         "The feature {} is deprecated, not recommended for using and might be removed. Please migrate to {} as soon as possible.",
         source_feature, target_feature
     ));
@@ -17,7 +17,7 @@ pub fn print_deprecated_feature_warning(feature: &str, migrate_feature: &str) {
             migrate_feature
         )
     };
-    log_warning(format!(
+    log_warning_fmt(format_args!(
         "This feature {} is deprecated{}. Please update your config(s) according to release note and documentation before removal.",
         feature, mid
     ));

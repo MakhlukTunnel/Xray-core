@@ -13,7 +13,7 @@ pub struct HttpUpgradeHub {
 impl HttpUpgradeHub {
     pub async fn listen(addr: SocketAddr, config: HttpUpgradeConfig) -> Result<Self> {
         let tcp_hub = TcpHub::listen_quiet(addr).await?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "listening tcp(for HttpUpgrade) on {}:{}",
             addr.ip(),
             addr.port()

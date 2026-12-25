@@ -20,13 +20,13 @@ impl TcpDialer {
         dest: &Destination,
         raw: bool,
     ) -> Result<(BoxStream, SocketAddr, Option<SocketAddr>)> {
-        crate::common::errors::log_info(format!("dialing TCP to {}", dest.go_string()));
+        crate::common::errors::log_info_fmt(format_args!("dialing TCP to {}", dest.go_string()));
         // Go transport/internet system dialer debug line.
         crate::common::errors::do_log_package(
             crate::common::log::Severity::Debug,
             "transport/internet",
             None,
-            format!("dialing to {}", dest.go_string()),
+            &format_args!("dialing to {}", dest.go_string()),
         );
         let connect = |addr: SocketAddr| async move {
             // Go: transport/internet/tcp: failed to dial to dest >

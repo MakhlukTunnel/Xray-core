@@ -1,7 +1,7 @@
 use super::seqnum::SeqNum;
 use crate::proxy::tun::ipstack::headers::{IpNumber, Ipv4Header, Ipv6Header, TcpHeader};
 use crate::proxy::tun::ipstack::{
-    PacketReceiver, PacketSender, TTL,
+    PacketReceiver, PacketSender, SESSION_QUEUE, TTL,
     error::IpStackError,
     packet::{
         IpHeader, NetworkPacket, NetworkTuple, TransportHeader,
@@ -124,12 +124,13 @@ pub struct IpStackTcpStream {
     write_notify: std::sync::Arc<std::sync::Mutex<Option<Waker>>>,
     destroy_messenger: Option<::tokio::sync::oneshot::Sender<()>>,
     timeout: Pin<Box<tokio::time::Sleep>>,
-    data_tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
-    data_rx: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+    data_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
+    data_rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
     read_notify: std::sync::Arc<std::sync::Mutex<Option<Waker>>>,
     task_handle: Option<tokio::task::JoinHandle<std::io::Result<()>>>,
     exit_notifier: Option<tokio::sync::mpsc::Sender<()>>,
     temp_read_buffer: Vec<u8>,
+    temp_offset: usize,
     config: Arc<TcpConfig>,
     established_tx: Option<tokio::sync::oneshot::Sender<std::io::Result<()>>>,
 }
@@ -176,8 +177,10 @@ impl IpStackTcpStream {
         }
 
         let (stream_sender, stream_receiver) =
-            tokio::sync::mpsc::unbounded_channel::<NetworkPacket>();
-        let (data_tx, data_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+            tokio::sync::mpsc::channel::<NetworkPacket>(SESSION_QUEUE);
+        // Bounded by the receive window in bytes (TCB queue room);
+        // chunk cap only guards many-tiny-chunk overhead.
+        let (data_tx, data_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
         let deadline = tokio::time::Instant::now() + config.timeout;
 
         let mut stream = IpStackTcpStream {
@@ -197,6 +200,7 @@ impl IpStackTcpStream {
             task_handle: None,
             exit_notifier: None,
             temp_read_buffer: Vec::new(),
+            temp_offset: 0,
             config,
             established_tx: None,
         };
@@ -242,8 +246,10 @@ impl IpStackTcpStream {
         );
         tcb.change_state(TcpState::SynSent);
         let (stream_sender, stream_receiver) =
-            tokio::sync::mpsc::unbounded_channel::<NetworkPacket>();
-        let (data_tx, data_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+            tokio::sync::mpsc::channel::<NetworkPacket>(SESSION_QUEUE);
+        // Bounded by the receive window in bytes (TCB queue room);
+        // chunk cap only guards many-tiny-chunk overhead.
+        let (data_tx, data_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
         let (established_tx, established_rx) = tokio::sync::oneshot::channel();
         let deadline = tokio::time::Instant::now() + config.timeout;
         let mut stream = IpStackTcpStream {
@@ -263,6 +269,7 @@ impl IpStackTcpStream {
             task_handle: None,
             exit_notifier: None,
             temp_read_buffer: Vec::new(),
+            temp_offset: 0,
             config,
             established_tx: Some(established_tx),
         };
@@ -329,10 +336,17 @@ impl AsyncRead for IpStackTcpStream {
         cx: &mut Context<'_>,
         buf: &mut tokio::io::ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
-        if !self.temp_read_buffer.is_empty() {
-            let len = std::cmp::min(buf.remaining(), self.temp_read_buffer.len());
-            buf.put_slice(&self.temp_read_buffer[..len]);
-            self.temp_read_buffer.drain(..len);
+        if self.temp_offset < self.temp_read_buffer.len() {
+            let len = std::cmp::min(
+                buf.remaining(),
+                self.temp_read_buffer.len() - self.temp_offset,
+            );
+            buf.put_slice(&self.temp_read_buffer[self.temp_offset..self.temp_offset + len]);
+            self.temp_offset += len;
+            if self.temp_offset >= self.temp_read_buffer.len() {
+                self.temp_read_buffer.clear();
+                self.temp_offset = 0;
+            }
             self.notify_consumed(len);
             return Poll::Ready(Ok(()));
         }
@@ -381,6 +395,8 @@ impl AsyncRead for IpStackTcpStream {
                     data.len()
                 } else {
                     buf.put_slice(&data[..capacity]);
+                    self.temp_read_buffer.clear();
+                    self.temp_offset = 0;
                     self.temp_read_buffer.extend_from_slice(&data[capacity..]);
                     capacity
                 };
@@ -437,8 +453,17 @@ impl AsyncWrite for IpStackTcpStream {
         }
 
         let sender = &self.up_packet_sender;
-        let payload_len =
-            write_packet_to_device(sender, nt, &tcb, None, ACK | PSH, None, Some(buf.to_vec()))?;
+        // Slice to MTU before copying; create_raw_packet caps to MSS.
+        let slice = &buf[..buf.len().min(tcb.get_mtu() as usize)];
+        let payload_len = write_packet_to_device(
+            sender,
+            nt,
+            &tcb,
+            None,
+            ACK | PSH,
+            None,
+            Some(slice.to_vec()),
+        )?;
         tcb.add_inflight_packet(buf[..payload_len].to_vec())?;
 
         let (state, seq, ack) = (tcb.get_state(), tcb.get_seq(), tcb.get_ack());
@@ -616,7 +641,7 @@ async fn tcp_main_logic_loop(
     network_tuple: NetworkTuple,
     write_notify: std::sync::Arc<std::sync::Mutex<Option<Waker>>>,
     read_notify: std::sync::Arc<std::sync::Mutex<Option<Waker>>>,
-    data_tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+    data_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
     mut exit_monitor: tokio::sync::mpsc::Receiver<()>,
     mut established_tx: Option<tokio::sync::oneshot::Sender<std::io::Result<()>>>,
 ) -> std::io::Result<()> {
@@ -790,6 +815,34 @@ async fn tcp_main_logic_loop(
                         SYN,
                         Some(isn),
                         None,
+                    );
+                }
+                continue;
+            }
+            _ = tokio::time::sleep(Duration::from_millis(250)) => {
+                // Periodic recovery: retransmit timed-out inflight
+                // packets and re-extract buffered data even when no
+                // packet arrives (bounded-queue drops must not stall
+                // the connection forever).
+                let mut tcb = tcb.lock().unwrap();
+                if tcb.get_state() == TcpState::Established {
+                    for packet in tcb.collect_timed_out_inflight_packets() {
+                        let _ = write_packet_to_device(
+                            &up_packet_sender,
+                            network_tuple,
+                            &tcb,
+                            None,
+                            ACK | PSH,
+                            Some(packet.seq),
+                            Some(packet.payload),
+                        );
+                    }
+                    let _ = extract_data_n_write_upstream(
+                        &up_packet_sender,
+                        &mut tcb,
+                        network_tuple,
+                        &data_tx,
+                        &read_notify,
                     );
                 }
                 continue;
@@ -1277,7 +1330,7 @@ fn extract_data_n_write_upstream(
     up_packet_sender: &PacketSender,
     tcb: &mut Tcb,
     network_tuple: NetworkTuple,
-    data_tx: &tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+    data_tx: &tokio::sync::mpsc::Sender<Vec<u8>>,
     read_notify: &std::sync::Arc<std::sync::Mutex<Option<Waker>>>,
 ) -> std::io::Result<()> {
     let (state, seq, ack) = (tcb.get_state(), tcb.get_seq(), tcb.get_ack());
@@ -1290,7 +1343,10 @@ fn extract_data_n_write_upstream(
     }
 
     let room = tcb.remaining_queue_room();
+    // Leave data in the TCB (ack not advanced) when the bounded
+    // data channel is full; retransmit/next packet re-extracts.
     if room > 0
+        && data_tx.capacity() > 0
         && let Some(data) = tcb.consume_unordered_packets(room.min(16384))
     {
         let len = data.len();
@@ -1301,7 +1357,7 @@ fn extract_data_n_write_upstream(
         };
         tracing::trace!("{network_tuple} {state:?}: {l_info} {hint} receiving data, len = {len}");
         data_tx
-            .send(data)
+            .try_send(data)
             .map_err(|e| std::io::Error::new(BrokenPipe, e))?;
         tcb.on_data_queued(len);
         read_notify
@@ -1346,10 +1402,14 @@ pub(crate) fn write_packet_to_device(
         options,
     )?;
     let len = packet.payload.as_ref().map(|p| p.len()).unwrap_or(0);
-    up_packet_sender
-        .send(packet)
-        .map_err(|e| Error::new(UnexpectedEof, e))?;
-    Ok(len)
+    match up_packet_sender.try_send(packet) {
+        Ok(()) => Ok(len),
+        // Up queue full: drop; TCP retransmit/ACK timers recover.
+        Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => Ok(len),
+        Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+            Err(Error::new(UnexpectedEof, "up packet channel closed"))
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

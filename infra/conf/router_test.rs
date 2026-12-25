@@ -96,10 +96,9 @@ fn geosite_compiled_conditions_filter_attribute_keys_and_keep_empty_results_fals
             "ALLOWED.EXAMPLE",
             "allowed.example.",
         ] {
-            let context = SessionRouteContext::new(SessionContext::new(
-                "in",
-                Destination::tcp(Address::Domain(domain.into()), 80),
-            ));
+            let owned =
+                SessionContext::new("in", Destination::tcp(Address::Domain(domain.into()), 80));
+            let context = SessionRouteContext::new(&owned);
             assert_eq!(
                 condition.matches(&context, &[]),
                 matched.contains(&domain.to_lowercase().as_str()),

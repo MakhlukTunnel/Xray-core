@@ -671,7 +671,7 @@ impl MaskPacketConn for CustomUdpConn {
             CustomUdpState::Server(c) => c.size(),
         };
         if header_size + payload.len() > UDP_SIZE {
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "[mask] drop packet to {addr} with size {}",
                 payload.len()
             ));
@@ -695,7 +695,7 @@ impl MaskPacketConn for CustomUdpConn {
             },
             Err(e) => {
                 if e.to_string() == "header size mismatch" {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "[mask] drop packet to {addr} with size {} > header size mismatch",
                         payload.len()
                     ));
@@ -724,7 +724,7 @@ impl MaskPacketConn for CustomUdpConn {
                     return Ok((n, addr));
                 }
                 Err(_) => {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "[mask] drop packet from {addr} with size {n} > header mismatch"
                     ));
                     continue;
@@ -898,7 +898,7 @@ impl MaskPacketConn for HeaderManagerConn {
             let mut headers = self.headers.lock().unwrap();
             let sum: usize = headers.iter().map(|h| h.size()).sum();
             if sum + payload.len() > UDP_SIZE {
-                crate::common::errors::log_error(format!(
+                crate::common::errors::log_error_fmt(format_args!(
                     "[mask] drop packet to {addr} with size {}",
                     payload.len()
                 ));
@@ -925,7 +925,7 @@ impl MaskPacketConn for HeaderManagerConn {
             buf[start..end].to_vec()
         };
         if wire.len() > UDP_SIZE {
-            crate::common::errors::log_error(format!(
+            crate::common::errors::log_error_fmt(format_args!(
                 "[mask] drop packet to {addr} with size {}",
                 payload.len()
             ));
@@ -942,7 +942,7 @@ impl MaskPacketConn for HeaderManagerConn {
                 let mut headers = self.headers.lock().unwrap();
                 let sum: usize = headers.iter().map(|h| h.size()).sum();
                 if n < sum {
-                    crate::common::errors::log_error(format!(
+                    crate::common::errors::log_error_fmt(format_args!(
                         "[mask] drop packet from {addr} with size {n}"
                     ));
                     None

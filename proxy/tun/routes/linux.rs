@@ -23,7 +23,7 @@ pub fn add_route(via: &OutboundInterface, dest: &IpNet) -> std::io::Result<()> {
         crate::common::log::Severity::Warning,
         "proxy/tun",
         None,
-        format!("executing: ip route add {} dev {}", dest, via.name),
+        &format_args!("executing: ip route add {} dev {}", dest, via.name),
     );
     if !cmd.status.success() {
         return Err(std::io::Error::other(format!(

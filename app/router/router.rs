@@ -424,7 +424,7 @@ impl RouterFeature for Router {
     fn pick_outbound_detailed(&self, session: &SessionContext) -> Option<(String, Option<String>)> {
         if let Some(script) = &self.script {
             let snapshot = super::lua::RouteSnapshot::from_context(
-                &crate::features::routing::SessionRouteContext::new(session.clone()),
+                &crate::features::routing::SessionRouteContext::new(session),
             );
             return match script.pick_route_blocking(snapshot) {
                 Ok((tag, rule)) => Some((tag, (!rule.is_empty()).then_some(rule))),
@@ -527,6 +527,13 @@ impl Router {
         let src_addr = (!src_ips.is_empty() && src_port > 0)
             .then(|| std::net::SocketAddr::new(src_ips[0], src_port));
         let is_tcp = net == crate::common::net::Network::Tcp;
+        // Per-evaluation caches: target IPs (may resolve DNS) and
+        // process lookup are computed at most once across rules.
+        let target_ips_cache: std::cell::RefCell<Option<Vec<IpAddr>>> =
+            std::cell::RefCell::new(None);
+        let proc_cache: std::cell::RefCell<
+            Option<Option<crate::common::net::find_process::ProcessInfo>>,
+        > = std::cell::RefCell::new(None);
         let eval_pass = |ips: &[IpAddr]| -> Option<Result<String>> {
             for rule in &state.rules {
                 if let Some(condition) = &rule.compiled {
@@ -542,8 +549,17 @@ impl Router {
                 if !rule.matches_local_os() {
                     continue;
                 }
-                if !rule.process.is_empty() && !rule.matches_process(src_addr, is_tcp) {
-                    continue;
+                if !rule.process.is_empty() {
+                    let mut cache = proc_cache.borrow_mut();
+                    let info = cache.get_or_insert_with(|| {
+                        src_addr.and_then(|src| {
+                            crate::common::net::ProcessFinder::find_process_by_socket(src, is_tcp)
+                                .unwrap_or_default()
+                        })
+                    });
+                    if !rule.matches_process_info(info.as_ref()) {
+                        continue;
+                    }
                 }
                 if !rule.inbound_tags.is_empty() && !rule.inbound_tags.iter().any(|t| t == in_tag) {
                     continue;
@@ -588,13 +604,12 @@ impl Router {
                 {
                     continue;
                 }
-                if !rule.ip_matchers.is_empty()
-                    && !ctx
-                        .get_target_ips()
-                        .iter()
-                        .any(|ip| rule.matches_destination_ip(ip))
-                {
-                    continue;
+                if !rule.ip_matchers.is_empty() {
+                    let mut cache = target_ips_cache.borrow_mut();
+                    let target_ips = cache.get_or_insert_with(|| ctx.get_target_ips());
+                    if !target_ips.iter().any(|ip| rule.matches_destination_ip(ip)) {
+                        continue;
+                    }
                 }
                 if rule.balancer_tag.is_some() {
                     return Some(Self::resolve_rule_target(&state, rule).ok_or_else(|| {
@@ -617,6 +632,8 @@ impl Router {
             routed
                 .resolve
                 .store(true, std::sync::atomic::Ordering::Relaxed);
+            // Resolution state changed: cached target IPs are stale.
+            *target_ips_cache.borrow_mut() = None;
             if let Some(picked) = eval_pass(&[]) {
                 return picked.map(|tag| (tag, routed));
             }

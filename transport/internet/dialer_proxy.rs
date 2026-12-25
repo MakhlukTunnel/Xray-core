@@ -33,7 +33,7 @@ impl DialerProxy {
         session: &SessionContext,
         destination: &Destination,
     ) -> Result<(Arc<dyn OutboundHandler>, SessionContext)> {
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "redirecting request {} to {}",
             destination.go_string(),
             self.tag

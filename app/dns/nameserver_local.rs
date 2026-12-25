@@ -1,6 +1,6 @@
 use super::nameserver::NameServer;
 use crate::common::{
-    errors::{Result, log_info},
+    errors::{Result, log_info, log_info_fmt},
     log::{DnsLog, record},
 };
 use crate::features::dns::{DnsClient, IPOption, LocalDnsClient};
@@ -55,15 +55,17 @@ impl NameServer for LocalNameServer {
             .await?;
         if !answer.0.is_empty() {
             let ips: Vec<String> = answer.0.iter().map(ToString::to_string).collect();
-            log_info(format!(
+            log_info_fmt(format_args!(
                 "Localhost got answer: {domain} -> [{}]",
                 ips.join(" ")
             ));
         }
-        let mut log = DnsLog::new(self.name(), domain);
-        log.result = answer.0.clone();
-        log.elapsed = start.elapsed();
-        record(&log);
+        if crate::common::log::dns_log_enabled() {
+            let mut log = DnsLog::new(self.name(), domain);
+            log.result = answer.0.clone();
+            log.elapsed = start.elapsed();
+            record(&log);
+        }
         Ok(answer)
     }
 }

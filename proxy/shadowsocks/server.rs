@@ -312,7 +312,7 @@ impl InboundHandler for Server {
             user.account.clone(),
         )?;
         let destination = read_target_address(&mut stream).await?;
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunnelling request to {}",
             destination.go_string()
         ));
@@ -417,7 +417,7 @@ async fn serve_udp_source(
                     }
                 };
                 user = Some(authenticated.clone());
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "tunnelling request to {}",
                     {
                         let mut destination = destination.clone();
@@ -444,7 +444,7 @@ async fn serve_udp_source(
                             // Callback context is fixed when this ray is created.
                             request_destination = destination.clone();
                         }
-                        Err(error) => { crate::common::errors::log_debug(format!("Shadowsocks UDP dispatch failed: {error}")); continue; }
+                        Err(error) => { crate::common::errors::log_debug_fmt(format_args!("Shadowsocks UDP dispatch failed: {error}")); continue; }
                     }
                 }
                 if let Some(connection) = &ray.0 {
@@ -454,7 +454,7 @@ async fn serve_udp_source(
                         connection.send_to(&payload, &destination).await
                     };
                     if let Err(error) = sent {
-                        crate::common::errors::log_debug(format!("Shadowsocks UDP write failed: {error}"));
+                        crate::common::errors::log_debug_fmt(format_args!("Shadowsocks UDP write failed: {error}"));
                         ray.clear();
                     }
                 }
@@ -560,7 +560,7 @@ impl Server {
             .find(|u| u.0 == email)
             .map(|u| u.1)
             .unwrap_or(0);
-        crate::common::errors::log_info(format!(
+        crate::common::errors::log_info_fmt(format_args!(
             "tunneling request to {}",
             header.destination.go_string()
         ));
@@ -721,7 +721,7 @@ async fn serve_udp_source_2022(
                             ray = Some(connection);
                         }
                         Err(error) => {
-                            crate::common::errors::log_debug(format!("Shadowsocks 2022 UDP dispatch failed: {error}"));
+                            crate::common::errors::log_debug_fmt(format_args!("Shadowsocks 2022 UDP dispatch failed: {error}"));
                             continue;
                         }
                     }

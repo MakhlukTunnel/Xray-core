@@ -208,7 +208,7 @@ fn log_merge(filename: &str, action: &str, tag: Option<&str>) {
         crate::common::log::Severity::Info,
         "infra/conf",
         None,
-        format!(
+        &format_args!(
             "[{filename}] {action} with tag: {}",
             tag.unwrap_or_default()
         ),

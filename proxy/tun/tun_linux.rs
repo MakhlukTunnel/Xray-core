@@ -77,7 +77,7 @@ mod system_dns {
             }
             self.active = true;
             self.dirty = false;
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "[tun] system DNS set to {address} on {iface}"
             ));
             Ok(())

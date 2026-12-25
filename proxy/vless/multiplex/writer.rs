@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 pub(super) struct Offer {
     pub(super) destination: Option<Destination>,
     pub(super) payload: Vec<u8>,
+    pub(super) offset: usize,
 }
 
 impl Offer {
@@ -18,6 +19,7 @@ impl Offer {
         Self {
             destination: None,
             payload,
+            offset: 0,
         }
     }
 
@@ -25,6 +27,7 @@ impl Offer {
         Self {
             destination: Some(destination),
             payload,
+            offset: 0,
         }
     }
 }
@@ -93,9 +96,9 @@ impl SessionWriter {
         let stream = self.force_stream || self.target.network != Network::Udp;
         if stream {
             // Go releases empty stream buffers instead of framing them.
-            offers.retain(|offer| !offer.payload.is_empty());
+            offers.retain(|offer| offer.offset < offer.payload.len());
         }
-        let mut wire = Vec::new();
+        let mut wire = Vec::with_capacity(8 * 1024 + 64);
         for _ in 0..4 {
             if !self.first && offers.is_empty() {
                 break;
@@ -120,20 +123,31 @@ impl SessionWriter {
                 metadata.write_to(&mut wire, packet)?;
                 return Ok(wire);
             }
-            let chunk: Vec<u8> = if stream {
-                let mut chunk = Vec::with_capacity(8 * 1024);
-                while chunk.len() < 8 * 1024 {
-                    let Some(offer) = offers.front_mut() else {
+            metadata.option = OPTION_DATA;
+            self.first = false;
+            if stream {
+                // Encode directly from offer slices into wire: no
+                // intermediate chunk Vec, no drain memmove.
+                let mut chunk_len = 0usize;
+                for offer in offers.iter() {
+                    if chunk_len >= 8 * 1024 {
                         break;
-                    };
-                    let take = (8 * 1024 - chunk.len()).min(offer.payload.len());
-                    chunk.extend_from_slice(&offer.payload[..take]);
-                    offer.payload.drain(..take);
-                    if offer.payload.is_empty() {
+                    }
+                    chunk_len += (8 * 1024 - chunk_len).min(offer.payload.len() - offer.offset);
+                }
+                metadata.write_to(&mut wire, packet)?;
+                wire.extend_from_slice(&(chunk_len as u16).to_be_bytes());
+                let mut remaining = chunk_len;
+                while remaining > 0 {
+                    let offer = offers.front_mut().expect("chunk_len from offers");
+                    let take = remaining.min(offer.payload.len() - offer.offset);
+                    wire.extend_from_slice(&offer.payload[offer.offset..offer.offset + take]);
+                    offer.offset += take;
+                    remaining -= take;
+                    if offer.offset >= offer.payload.len() {
                         offers.pop_front();
                     }
                 }
-                chunk
             } else {
                 let offer = offers.pop_front().expect("checked non-empty");
                 if !self.first {
@@ -141,12 +155,9 @@ impl SessionWriter {
                     // frame already announced the session target.
                     metadata.target = offer.destination;
                 }
-                offer.payload
-            };
-            metadata.option = OPTION_DATA;
-            self.first = false;
-            metadata.write_to(&mut wire, packet)?;
-            write_payload(&mut wire, &chunk)?;
+                metadata.write_to(&mut wire, packet)?;
+                write_payload(&mut wire, &offer.payload[offer.offset..])?;
+            }
         }
         Ok(wire)
     }

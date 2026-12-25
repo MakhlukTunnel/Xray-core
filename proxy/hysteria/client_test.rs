@@ -126,7 +126,7 @@ async fn test_udp_writer_address() {
         writer.write_packet(b"hello", dest.as_ref()).unwrap();
         let sent = conn.sent.lock().unwrap().last().cloned().unwrap();
         let parsed = parse_udp_message(&sent).unwrap();
-        assert_eq!(parsed.address, want);
+        assert_eq!(&*parsed.address, want);
         assert_eq!(parsed.data, b"hello");
     }
 }

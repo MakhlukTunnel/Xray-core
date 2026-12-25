@@ -400,7 +400,10 @@ impl Instance {
         for dev in &self.tun_devices {
             tasks.push(dev.start_in(self).await?);
         }
-        crate::common::errors::log_warning(format!("Xray {} started", crate::core::version()));
+        crate::common::errors::log_warning_fmt(format_args!(
+            "Xray {} started",
+            crate::core::version()
+        ));
         Ok(tasks)
     }
     /// Connection inventory for embedders (Android FFI);

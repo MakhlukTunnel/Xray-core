@@ -59,7 +59,7 @@ fn add_site(
 ) -> Result<()> {
     load(site, &mut |kind, value| match parse_domain(kind, value) {
         Ok(m) => group.add(m, index),
-        Err(error) => crate::common::errors::log_error(format!(
+        Err(error) => crate::common::errors::log_error_fmt(format_args!(
             "ignore invalid geosite entry in {}:{} at index {index}, {error}",
             site.file, site.code
         )),
@@ -119,12 +119,16 @@ impl DomainMatcherFactory {
     ) -> Result<Arc<MphValueMatcher>> {
         if let Some(m) = key.as_ref().and_then(|k| self.shared.load(k)) {
             if let Some(k) = &key {
-                crate::common::errors::log_debug(format!("geodata geosite matcher cache HIT {k}"));
+                crate::common::errors::log_debug_fmt(format_args!(
+                    "geodata geosite matcher cache HIT {k}"
+                ));
             }
             return Ok(m);
         }
         if let Some(k) = &key {
-            crate::common::errors::log_debug(format!("geodata geosite matcher cache MISS {k}"));
+            crate::common::errors::log_debug_fmt(format_args!(
+                "geodata geosite matcher cache MISS {k}"
+            ));
         }
         let mut group = MphValueMatcher::default();
         fill(&mut group)?;

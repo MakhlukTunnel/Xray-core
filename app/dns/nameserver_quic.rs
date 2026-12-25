@@ -6,7 +6,7 @@ use super::{
 use crate::{
     common::{
         buf::buffer::DEFAULT_BUFFER_SIZE,
-        errors::{Error, Result, log_error_inner, log_info},
+        errors::{Error, Result, log_error_inner, log_info_fmt},
     },
     transport::internet::tls::TrustRoots,
 };
@@ -39,7 +39,7 @@ impl QuicNameServer {
         } else {
             format!("quic://{url}")
         };
-        log_info(format!(
+        log_info_fmt(format_args!(
             "DNS: created Local DNS-over-QUIC client for {name}"
         ));
         Self::with_transport(url, QuicTransport::new(name, None))
@@ -73,7 +73,7 @@ impl QuicNameServer {
         }
         let server = QuicTransport::new(format!("quic+local://{rest}"), client_ip);
         server.destination.as_ref().map_err(Clone::clone)?;
-        log_info(format!(
+        log_info_fmt(format_args!(
             "DNS: created Local DNS-over-QUIC client for quic+local://{rest}"
         ));
         Ok(Some(Arc::new(server)))
@@ -362,7 +362,7 @@ impl NameServer for QuicTransport {
         batch: &QueryBatch,
     ) -> Result<IPRecord> {
         batch.log_once("querying", || {
-            log_info(format!(
+            log_info_fmt(format_args!(
                 "{} querying: {}",
                 self.name,
                 super::dnscommon::fqdn(domain)

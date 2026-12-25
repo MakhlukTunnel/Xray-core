@@ -56,7 +56,13 @@ pub struct SessionContext {
     pub attributes: std::collections::HashMap<String, String>,
     pub outbound_tag: Option<String>,
     pub user: Option<User>,
-    pub sniffing_request: Option<crate::common::session::SniffingRequest>,
+    pub sniffing_request: Option<std::sync::Arc<crate::common::session::SniffingRequest>>,
+    /// Internal routing outcome (was attributes HashMap entries):
+    /// 1 forced detour, 2 rule hit, 0 default route.
+    pub pick_route: u8,
+    pub rule_tag: Option<String>,
+    /// Access-log destination override (HTTP request URL).
+    pub access_to: Option<String>,
     pub route_target: Option<Destination>,
     pub original_destination: Option<Destination>,
     pub forced_outbound_tag: Option<String>,
@@ -84,6 +90,9 @@ impl SessionContext {
             outbound_tag: None,
             user: None,
             sniffing_request: None,
+            pick_route: 0,
+            rule_tag: None,
+            access_to: None,
             route_target: None,
             forced_outbound_tag: None,
             sniffed_protocol: None,
@@ -95,7 +104,7 @@ impl SessionContext {
         }
     }
     pub fn with_sniffing(mut self, req: crate::common::session::SniffingRequest) -> Self {
-        self.sniffing_request = Some(req);
+        self.sniffing_request = Some(std::sync::Arc::new(req));
         self
     }
     pub fn with_inbound_name(mut self, name: impl Into<String>) -> Self {

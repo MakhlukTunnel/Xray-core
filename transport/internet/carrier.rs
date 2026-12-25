@@ -315,7 +315,7 @@ impl ClientTransport {
                 | ClientUpgrade::HttpUpgrade { .. }
                 | ClientUpgrade::Grpc(_)
         ) {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "creating connection to {}",
                 self.server.go_string()
             ));
@@ -338,7 +338,7 @@ impl ClientTransport {
             return Ok((self.xhttp_manager.get().unwrap().dial().await?, None));
         }
         if let ClientUpgrade::Kcp(config) = &self.upgrade {
-            crate::common::errors::log_info(format!(
+            crate::common::errors::log_info_fmt(format_args!(
                 "dialing mKCP to udp:{}",
                 self.server.net_addr()
             ));

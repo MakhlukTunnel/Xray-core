@@ -294,7 +294,9 @@ pub fn is_complete_record(data: &[u8]) -> bool {
 }
 
 pub fn log_xtls_unknown_command(command: i32, buffer_len: usize) {
-    crate::common::errors::log_debug(format!("XtlsRead unknown command {command}{buffer_len}"));
+    crate::common::errors::log_debug_fmt(format_args!(
+        "XtlsRead unknown command {command}{buffer_len}"
+    ));
 }
 
 pub fn xtls_padding(
@@ -339,7 +341,7 @@ pub fn xtls_padding(
     if pad > 0 {
         out.resize(out.len() + pad as usize, 0);
     }
-    crate::common::errors::log_debug(format!("XtlsPadding {content_len} {pad} {command}"));
+    crate::common::errors::log_debug_fmt(format_args!("XtlsPadding {content_len} {pad} {command}"));
     out
 }
 
@@ -382,7 +384,7 @@ pub fn xtls_unpadding(data: &[u8], state: &mut TrafficState, is_uplink: bool) ->
                 2 => *rem_pad = b << 8,
                 1 => {
                     *rem_pad |= b;
-                    crate::common::errors::log_debug(format!(
+                    crate::common::errors::log_debug_fmt(format_args!(
                         "Xtls Unpadding new block, content {} padding {} command {}",
                         *rem_content, *rem_pad, *cur_cmd
                     ));
@@ -429,7 +431,7 @@ pub fn xtls_filter_tls(data: &[u8], s: &mut TrafficState) {
                     s.cipher = u16::from_be_bytes([data[off], data[off + 1]]);
                 }
             } else {
-                crate::common::errors::log_debug(format!(
+                crate::common::errors::log_debug_fmt(format_args!(
                     "XtlsFilterTls short server hello, tls 1.2 or older? {} {}",
                     data.len(),
                     s.remaining_server_hello
@@ -439,7 +441,7 @@ pub fn xtls_filter_tls(data: &[u8], s: &mut TrafficState) {
             && data[5] == TLS_HANDSHAKE_TYPE_CLIENT_HELLO
         {
             s.is_tls = true;
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XtlsFilterTls found tls client hello! {}",
                 data.len()
             ));
@@ -461,21 +463,21 @@ pub fn xtls_filter_tls(data: &[u8], s: &mut TrafficState) {
                 }
                 None => format!("Old cipher: {:x}", s.cipher),
             };
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XtlsFilterTls found tls 1.3! {} {v}",
                 data.len()
             ));
             s.number_of_packet_to_filter = 0;
             return;
         } else if s.remaining_server_hello <= 0 {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XtlsFilterTls found tls 1.2! {}",
                 data.len()
             ));
             s.number_of_packet_to_filter = 0;
             return;
         } else {
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "XtlsFilterTls inconclusive server hello {} {}",
                 data.len(),
                 s.remaining_server_hello
@@ -483,7 +485,10 @@ pub fn xtls_filter_tls(data: &[u8], s: &mut TrafficState) {
         }
     }
     if s.number_of_packet_to_filter <= 0 {
-        crate::common::errors::log_debug(format!("XtlsFilterTls stop filtering{}", data.len()));
+        crate::common::errors::log_debug_fmt(format_args!(
+            "XtlsFilterTls stop filtering{}",
+            data.len()
+        ));
     }
 }
 

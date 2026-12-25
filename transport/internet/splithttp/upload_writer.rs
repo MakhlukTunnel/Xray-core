@@ -45,7 +45,7 @@ pub(super) fn split_packets(batch: MultiBuffer, max: usize) -> Vec<Vec<u8>> {
             first.advance(max);
             continue;
         }
-        let mut packet = Vec::new();
+        let mut packet = Vec::with_capacity(max.min(first.len() + 8192));
         while buffers
             .front()
             .is_some_and(|buffer| packet.len() + buffer.len() <= max)

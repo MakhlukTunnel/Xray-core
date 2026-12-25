@@ -49,7 +49,7 @@ pub struct AndroidTunDevice {
 impl AndroidTunDevice {
     pub fn from_env() -> Result<Self> {
         let fd = read_android_tun_fd_from_env()?;
-        crate::common::errors::log_info(format!("read Android Tun Fd {fd}"));
+        crate::common::errors::log_info_fmt(format_args!("read Android Tun Fd {fd}"));
         Self::from_raw_fd(fd)
     }
 

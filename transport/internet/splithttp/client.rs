@@ -462,7 +462,7 @@ impl DialerClient for DefaultDialerClient {
         let waiting = async move {
             let response = rx.await.map_err(std::io::Error::other)??;
             if response.status() != 200 && !upload_only {
-                crate::common::errors::log_info(format!(
+                crate::common::errors::log_info_fmt(format_args!(
                     "unexpected status {}",
                     response.status().as_u16()
                 ));
@@ -611,6 +611,7 @@ impl DefaultDialerClient {
         wrote: Option<CancellationToken>,
     ) -> Result<()> {
         let cfg = self.transport_config.normalized()?;
+        let payload = bytes::Bytes::from(payload);
         let request = request::build(
             &cfg,
             url,

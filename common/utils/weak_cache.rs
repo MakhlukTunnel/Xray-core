@@ -23,6 +23,7 @@ use std::{
 /// thread is used for cleanup.
 pub struct WeakCacheMap<K, V> {
     inner: Mutex<HashMap<K, Weak<V>>>,
+    stores: std::sync::atomic::AtomicUsize,
 }
 
 impl<K, V> WeakCacheMap<K, V>
@@ -32,6 +33,7 @@ where
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(HashMap::new()),
+            stores: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -57,7 +59,17 @@ where
     /// Stores a weak reference to `value` under `key`, replacing any
     /// previous entry. The cache does not keep `value` alive.
     pub fn store(&self, key: K, value: &Arc<V>) {
-        self.lock().insert(key, Arc::downgrade(value));
+        let mut map = self.lock();
+        map.insert(key, Arc::downgrade(value));
+        // Periodic prune so dead entries cannot accumulate when
+        // keys are never loaded again (Go removes at collection).
+        let stores = self
+            .stores
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
+        if stores.is_multiple_of(256) && map.len() > 1024 {
+            map.retain(|_, weak| weak.strong_count() > 0);
+        }
     }
 
     /// Calls `f` for each live entry until it returns `false`, mirroring

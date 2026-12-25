@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
@@ -529,14 +529,18 @@ impl InterConn {
     }
     /// Go InterConn.Write: overwrite first 4 bytes with session ID.
     pub fn write_datagram(&self, msg: &[u8]) -> Result<()> {
+        self.write_datagram_owned(BytesMut::from(msg))
+    }
+    /// Stamp the session ID into the headroom and hand the buffer
+    /// to QUIC as-is: one allocation end to end.
+    pub fn write_datagram_owned(&self, mut msg: BytesMut) -> Result<()> {
         if msg.len() < 4 {
             return Err(Error::Message("message too short".into()));
         }
-        let mut buf = msg.to_vec();
-        buf[0..4].copy_from_slice(&self.id.to_be_bytes());
+        msg[0..4].copy_from_slice(&self.id.to_be_bytes());
         self.manager
             .conn
-            .send_datagram(Bytes::from(buf))
+            .send_datagram(msg.freeze())
             .map_err(|e| Error::Message(e.to_string()))
     }
     pub fn max_datagram_size(&self) -> Option<usize> {
