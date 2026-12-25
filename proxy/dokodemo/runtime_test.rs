@@ -141,9 +141,18 @@ async fn live_case(
     go: bool,
 ) {
     let ip: std::net::IpAddr = ip.parse().unwrap();
-    let udp = UdpSocket::bind(SocketAddr::new(ip, 0)).await.unwrap();
-    let target = udp.local_addr().unwrap();
-    let tcp = TcpListener::bind(target).await.unwrap();
+    // The UDP and TCP echo servers share one port. Another parallel test
+    // can grab that TCP port between the two binds, so retry with a fresh
+    // ephemeral port instead of failing on AddrInUse.
+    let (udp, tcp, target) = loop {
+        let udp = UdpSocket::bind(SocketAddr::new(ip, 0)).await.unwrap();
+        let target = udp.local_addr().unwrap();
+        match TcpListener::bind(target).await {
+            Ok(tcp) => break (udp, tcp, target),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => continue,
+            Err(e) => panic!("bind dokodemo echo TCP {target}: {e}"),
+        }
+    };
     let udp_echo = tokio::spawn(async move {
         let mut b = vec![0; 65535];
         loop {

@@ -396,7 +396,7 @@ async fn serve(
         .iter()
         .filter_map(|(name, value)| value.to_str().ok().map(|value| (name.as_str(), value)))
         .collect();
-    let remote = crate::common::protocol::http::resolve_client_addr(
+    let remote = crate::common::protocol::http::parse_x_forwarded_for(
         &header_refs,
         trusted_x_forwarded_for,
         remote,

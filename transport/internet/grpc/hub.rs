@@ -136,7 +136,7 @@ pub fn server_requests_resolved(
             // X-Forwarded-For marker (none via the public API,
             // which logs and ignores the header).
             let mut metadata: Vec<(String, String)> = Vec::new();
-            for name in crate::common::protocol::http::CLIENT_IP_HEADERS {
+            for name in ["x-forwarded-for"] {
                 for value in request.headers().get_all(name).iter() {
                     if let Ok(value) = value.to_str() {
                         metadata.push((name.to_string(), value.to_string()));

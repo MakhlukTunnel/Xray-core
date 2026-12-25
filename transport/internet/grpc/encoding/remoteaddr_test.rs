@@ -75,7 +75,8 @@ fn remote_addr_from_context_matrix() {
         remote_addr_from_context(&direct, &trusted(&[])).to_string(),
         "203.0.113.9:12345"
     );
-    // CF-Connecting-IP wins over X-Real-IP and X-Forwarded-For.
+    // Only X-Forwarded-For is consulted; other client-IP
+    // headers never override it.
     assert_eq!(
         remote_addr_from_context(
             &peer(vec![
@@ -86,7 +87,7 @@ fn remote_addr_from_context_matrix() {
             &trusted(&[])
         )
         .to_string(),
-        "7.7.7.7:0"
+        "5.5.5.5:0"
     );
     // Empty first value is treated as absent, even when trusted.
     assert_eq!(

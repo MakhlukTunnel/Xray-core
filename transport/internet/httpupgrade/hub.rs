@@ -65,9 +65,10 @@ pub(super) async fn accept_stream(
 }
 
 /// Like `accept_stream`, also resolving the real client address
-/// from CF-Connecting-IP / X-Real-IP / X-Forwarded-For when the
-/// peer is loopback or a `trustedXForwardedFor` marker header
-/// is present (see `common::protocol::http::resolve_client_addr`).
+/// from X-Forwarded-For when the peer is loopback or a
+/// `trustedXForwardedFor` marker header is present (see
+/// `common::protocol::http::parse_x_forwarded_for`). A global
+/// listen gets the accurate address from PROXY protocol.
 pub(super) async fn accept_stream_with_remote(
     stream: crate::common::net::BoxStream,
     host: Option<&str>,
@@ -202,7 +203,7 @@ async fn accept_inner(
                     .map(|value| (h.name, value.trim()))
             })
             .collect();
-        let remote_addr = crate::common::protocol::http::resolve_client_addr(
+        let remote_addr = crate::common::protocol::http::parse_x_forwarded_for(
             &header_refs,
             trusted_x_forwarded_for,
             remote_addr,

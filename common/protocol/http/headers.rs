@@ -3,18 +3,6 @@ use crate::common::net::{Address, Destination};
 use std::collections::HashMap;
 use std::str::FromStr;
 
-pub fn parse_x_forwarded_for(headers: &HashMap<String, String>) -> Vec<Address> {
-    for (k, v) in headers {
-        if k.eq_ignore_ascii_case("x-forwarded-for") {
-            return v
-                .split(',')
-                .filter_map(|s| Address::from_str(s.trim()).ok())
-                .collect();
-        }
-    }
-    Vec::new()
-}
-
 pub fn remove_hop_by_hop_headers(headers: &mut HashMap<String, String>) {
     let hop_by_hop = [
         "proxy-connection",
@@ -43,50 +31,43 @@ pub fn parse_host(raw_host: &str, default_port: u16) -> Result<Destination> {
     Ok(Destination::tcp(addr, default_port))
 }
 
-/// Client-IP headers in accuracy order: Cloudflare sets
-/// `CF-Connecting-IP` to the single real client (and strips any
-/// client-supplied copy), nginx-style proxies set `X-Real-IP`,
-/// and `X-Forwarded-For` is a chain whose first hop is the
-/// original client but is trivially prepended to by the client
-/// itself when the first proxy appends instead of overwriting.
-pub const CLIENT_IP_HEADERS: [&str; 3] = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"];
-
 /// Resolve the real client address behind an HTTP reverse proxy
-/// or CDN for the ws/httpupgrade/xhttp/grpc inbound transports.
+/// from `X-Forwarded-For` alone, shared by the
+/// ws/httpupgrade/xhttp/grpc/httpcustom inbound transports.
+/// Other client-IP headers are deliberately not consulted:
+/// a global/public listen gets the accurate address from the
+/// PROXY protocol header at the listener layer
+/// (`acceptProxyProtocol`, e.g. HAProxy `send-proxy`), and a
+/// localhost listen behind nginx/CDN gets it from the
+/// `X-Forwarded-For` that proxy sets.
 ///
-/// Trust model — forwarded headers are only believed when the
-/// immediate peer cannot be the end client spoofing them:
+/// Trust model — the header is only believed when the
+/// immediate peer cannot be the end client spoofing it:
 ///
 /// * `trusted` (`sockopt.trustedXForwardedFor`) configured: Go
 ///   semantics, a configured marker header must be present in
-///   the request (the marker may be `CF-Connecting-IP` itself
-///   behind Cloudflare). This is the CDN case: the peer is the
-///   CDN edge, so also firewall the origin or listen on
-///   localhost, otherwise a direct client can send the marker.
+///   the request. This is the CDN case: the peer is the CDN
+///   edge, so also firewall the origin or listen on localhost,
+///   otherwise a direct client can send the marker.
 /// * `trusted` empty: only a loopback peer is believed, i.e.
 ///   the inbound listens on localhost behind a same-host proxy
 ///   (nginx/Caddy/cloudflared). A direct remote client sending
-///   these headers is ignored and logged.
+///   the header is ignored and logged.
 ///
 /// The resolved address keeps port 0 like Go
 /// `ApplyTrustedXForwardedFor`: the proxy's ephemeral port is
 /// not the client's. An unparsable first hop keeps `remote`
 /// (never skip to a later hop, which the client controls).
-pub fn resolve_client_addr(
+pub fn parse_x_forwarded_for(
     headers: &[(&str, &str)],
     trusted: &[String],
     remote: std::net::SocketAddr,
 ) -> std::net::SocketAddr {
-    let first_value = |name: &str| {
-        headers
-            .iter()
-            .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| *value)
-            .filter(|value| !value.trim().is_empty())
-    };
-    let Some((name, value)) = CLIENT_IP_HEADERS
+    let Some(value) = headers
         .iter()
-        .find_map(|name| first_value(name).map(|value| (*name, value)))
+        .find(|(key, _)| key.eq_ignore_ascii_case("x-forwarded-for"))
+        .map(|(_, value)| *value)
+        .filter(|value| !value.trim().is_empty())
     else {
         return remote;
     };
@@ -102,13 +83,13 @@ pub fn resolve_client_addr(
     if !believed {
         if trusted.is_empty() {
             crate::common::errors::log_warning(format!(
-                "received \"{name}\" from {remote} but the peer is not \
+                "received \"x-forwarded-for\" from {remote} but the peer is not \
                  loopback and \"sockopt.trustedXForwardedFor\" is not \
                  configured; ignoring it and using the real remote address"
             ));
         } else {
             crate::common::errors::log_error(format!(
-                "ignored potentially forged \"{name}\" from {remote}: {value}"
+                "ignored potentially forged \"x-forwarded-for\" from {remote}: {value}"
             ));
         }
         return remote;
@@ -156,8 +137,8 @@ fn normalize_ip(ip: std::net::IpAddr) -> std::net::IpAddr {
 }
 
 #[cfg(test)]
-mod resolve_client_addr_tests {
-    use super::resolve_client_addr;
+mod parse_x_forwarded_for_tests {
+    use super::parse_x_forwarded_for;
     use std::net::SocketAddr;
 
     fn addr(s: &str) -> SocketAddr {
@@ -165,28 +146,23 @@ mod resolve_client_addr_tests {
     }
 
     #[test]
-    fn loopback_peer_trusted_without_config_priority_cf_real_xff() {
+    fn loopback_peer_trusted_without_config_xff_only() {
         let remote = addr("127.0.0.1:51000");
         let headers = [
             ("x-forwarded-for", "198.51.100.1, 10.0.0.1"),
             ("x-real-ip", "198.51.100.2"),
             ("cf-connecting-ip", "198.51.100.3"),
         ];
+        // Only X-Forwarded-For is consulted; cf-connecting-ip
+        // and x-real-ip never override it.
         assert_eq!(
-            resolve_client_addr(&headers, &[], remote),
-            addr("198.51.100.3:0")
-        );
-        assert_eq!(
-            resolve_client_addr(&headers[..2], &[], remote),
-            addr("198.51.100.2:0")
-        );
-        assert_eq!(
-            resolve_client_addr(&headers[..1], &[], remote),
+            parse_x_forwarded_for(&headers, &[], remote),
             addr("198.51.100.1:0")
         );
+        assert_eq!(parse_x_forwarded_for(&headers[1..], &[], remote), remote);
         // IPv6 loopback peer, bracketed IPv6 client with port.
         assert_eq!(
-            resolve_client_addr(
+            parse_x_forwarded_for(
                 &[("x-forwarded-for", "[2001:db8::8]:443, 10.0.0.1")],
                 &[],
                 addr("[::1]:51000")
@@ -195,11 +171,11 @@ mod resolve_client_addr_tests {
         );
         // IPv4:port hop and IPv4-mapped IPv6 normalize.
         assert_eq!(
-            resolve_client_addr(&[("x-real-ip", "198.51.100.4:12345")], &[], remote),
+            parse_x_forwarded_for(&[("x-forwarded-for", "198.51.100.4:12345")], &[], remote),
             addr("198.51.100.4:0")
         );
         assert_eq!(
-            resolve_client_addr(&[("cf-connecting-ip", "::ffff:198.51.100.5")], &[], remote),
+            parse_x_forwarded_for(&[("x-forwarded-for", "::ffff:198.51.100.5")], &[], remote),
             addr("198.51.100.5:0")
         );
     }
@@ -212,12 +188,12 @@ mod resolve_client_addr_tests {
             vec![("x-real-ip", "198.51.100.2")],
             vec![("x-forwarded-for", "198.51.100.1")],
         ] {
-            assert_eq!(resolve_client_addr(&headers, &[], remote), remote);
+            assert_eq!(parse_x_forwarded_for(&headers, &[], remote), remote);
         }
         // Private (container/LAN) peer is not loopback: also ignored.
         let lan = addr("172.17.0.1:51000");
         assert_eq!(
-            resolve_client_addr(&[("x-real-ip", "198.51.100.2")], &[], lan),
+            parse_x_forwarded_for(&[("x-forwarded-for", "198.51.100.2")], &[], lan),
             lan
         );
     }
@@ -225,22 +201,35 @@ mod resolve_client_addr_tests {
     #[test]
     fn configured_marker_required_and_sufficient_for_cdn_peer() {
         let cdn = addr("203.0.113.9:51000");
+        // A marker header only gates trust; the address still
+        // comes from X-Forwarded-For alone.
         let trusted = vec!["CF-Connecting-IP".to_string()];
         assert_eq!(
-            resolve_client_addr(&[("cf-connecting-ip", "198.51.100.3")], &trusted, cdn),
-            addr("198.51.100.3:0")
+            parse_x_forwarded_for(
+                &[
+                    ("cf-connecting-ip", "198.51.100.3"),
+                    ("x-forwarded-for", "198.51.100.1"),
+                ],
+                &trusted,
+                cdn
+            ),
+            addr("198.51.100.1:0")
+        );
+        assert_eq!(
+            parse_x_forwarded_for(&[("cf-connecting-ip", "198.51.100.3")], &trusted, cdn),
+            cdn
         );
         // Marker configured but absent: even a loopback peer is
         // not believed (request did not come through the CDN).
         let loopback = addr("127.0.0.1:51000");
         assert_eq!(
-            resolve_client_addr(&[("x-forwarded-for", "198.51.100.1")], &trusted, loopback),
+            parse_x_forwarded_for(&[("x-forwarded-for", "198.51.100.1")], &trusted, loopback),
             loopback
         );
         // Separate marker header, Go semantics.
         let trusted = vec!["X-Trusted-CDN".to_string()];
         assert_eq!(
-            resolve_client_addr(
+            parse_x_forwarded_for(
                 &[
                     ("x-forwarded-for", "198.51.100.1, 203.0.113.9"),
                     ("x-trusted-cdn", "1"),
@@ -257,11 +246,11 @@ mod resolve_client_addr_tests {
         let remote = addr("127.0.0.1:51000");
         for headers in [
             vec![("x-forwarded-for", "domain.example, 198.51.100.1")],
-            vec![("cf-connecting-ip", "not-an-ip")],
-            vec![("x-real-ip", "")],
+            vec![("x-forwarded-for", "not-an-ip")],
+            vec![("x-forwarded-for", "")],
             vec![],
         ] {
-            assert_eq!(resolve_client_addr(&headers, &[], remote), remote);
+            assert_eq!(parse_x_forwarded_for(&headers, &[], remote), remote);
         }
     }
 }

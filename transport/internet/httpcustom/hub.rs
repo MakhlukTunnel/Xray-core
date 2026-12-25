@@ -463,13 +463,13 @@ impl Handshake {
             }
             parsed.method = Some(request.method.to_owned());
             parsed.path = Some(request.path.to_owned());
-            // Accurate client IP: cf-connecting-ip >
-            // x-real-ip > x-forwarded-for, believed only from
-            // a loopback peer or with a trustedXForwardedFor
-            // marker (shared trust model). PROXY protocol
-            // above already won if present.
+            // Accurate client IP from X-Forwarded-For alone,
+            // believed only from a loopback peer or with a
+            // trustedXForwardedFor marker (shared
+            // parse_x_forwarded_for). A global listen gets it
+            // from PROXY protocol, which already won above.
             if proxy_addr.is_none() {
-                parsed.addr = crate::common::protocol::http::headers::resolve_client_addr(
+                parsed.addr = crate::common::protocol::http::headers::parse_x_forwarded_for(
                     &request.headers,
                     trusted,
                     peer,
@@ -1613,11 +1613,11 @@ mod tests {
     }
 
     #[test]
-    fn client_ip_headers_trust_model() {
+    fn x_forwarded_for_trust_model() {
         let req = b"GET / HTTP/1.1\r\nHost: a\r\nCF-Connecting-IP: 198.51.100.3\r\nX-Forwarded-For: 198.51.100.1\r\n\r\n";
-        // Loopback peer: cf-connecting-ip wins.
+        // Loopback peer: X-Forwarded-For alone, cf-connecting-ip ignored.
         let parsed = Handshake::parse_request(req, peer(), &[]).unwrap();
-        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.3");
+        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.1");
         // Remote peer without marker: ignored (spoofable).
         let remote: SocketAddr = "203.0.113.9:443".parse().unwrap();
         let parsed = Handshake::parse_request(req, remote, &[]).unwrap();
@@ -1625,6 +1625,6 @@ mod tests {
         // Remote peer with trusted marker present: believed.
         let parsed =
             Handshake::parse_request(req, remote, &["CF-Connecting-IP".to_string()]).unwrap();
-        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.3");
+        assert_eq!(parsed.addr.ip().to_string(), "198.51.100.1");
     }
 }

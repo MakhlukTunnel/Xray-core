@@ -54,7 +54,7 @@ fn any_tcp_addr() -> SocketAddr {
 
 /// Go `remoteAddrFromContext`, extended with the shared
 /// client-IP resolution: the peer address, overridden (port 0)
-/// by CF-Connecting-IP / X-Real-IP / X-Forwarded-For when a
+/// by X-Forwarded-For alone when a
 /// configured trusted marker is present, or — with no marker
 /// list configured — when the peer is loopback (localhost
 /// listen behind a proxy/CDN tunnel). Without a peer the
@@ -66,7 +66,7 @@ pub fn remote_addr_from_context(ctx: &GrpcPeerContext, trusted: &[String]) -> So
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    crate::common::protocol::http::resolve_client_addr(&headers, trusted, remote_addr)
+    crate::common::protocol::http::parse_x_forwarded_for(&headers, trusted, remote_addr)
 }
 
 /// Go `parseTrustedXForwardedFor` shape: the resolved client

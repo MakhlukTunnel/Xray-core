@@ -48,7 +48,7 @@ yang aman:
 | 🔐 **Security modern** | REALITY + ML-DSA-65, ECH client/server, fingerprint uTLS (JA3 identik), enkripsi VLESS ML-KEM-768 |
 | 🧩 **Semua di core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
 | 🚀 **Ekstensi** | SSH, SlowDNS, HTTP Custom semua protokol stream, OneRing TLS |
-| 🎯 **IP client akurat** | `cf-connecting-ip` › `x-real-ip` › `x-forwarded-for`, hanya peer tepercaya |
+| 🎯 **IP client akurat** | PROXY protocol di listen global, `x-forwarded-for` di belakang proxy localhost |
 | 📚 **313 pasangan contoh** | [Matrix config](examples/config-matrix/) lengkap protokol × transport × security (626 JSON) |
 
 ## Fitur
@@ -90,12 +90,14 @@ sendiri.
 
 ### IP client akurat di belakang CDN / reverse proxy
 
-Di WS, HTTPUpgrade, XHTTP, gRPC, dan HTTP Custom, alamat client
-asli diambil dari `cf-connecting-ip`, `x-real-ip`, atau
-`x-forwarded-for` — dipercaya **hanya** dari peer loopback atau
-marker eksplisit `sockopt.trustedXForwardedFor`, jadi client
-langsung tidak bisa memalsukannya. PROXY protocol tetap menang
-bila ada.
+Simple: **listen global/publik** mendapat alamat client akurat
+dari header **PROXY protocol** di layer listener
+(`acceptProxyProtocol`, misalnya HAProxy `send-proxy`) untuk semua
+protokol stream. **Listen localhost** di belakang nginx/CDN
+mengambilnya di WS, HTTPUpgrade, XHTTP, gRPC, dan HTTP Custom dari
+`x-forwarded-for` saja — dipercaya **hanya** dari peer loopback
+atau marker eksplisit `sockopt.trustedXForwardedFor`, jadi client
+langsung tidak bisa memalsukannya.
 
 ### SlowDNS — carrier tunnel DNS, key optional
 

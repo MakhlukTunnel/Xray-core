@@ -217,7 +217,7 @@ pub(super) async fn handshake(
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    let remote_addr = crate::common::protocol::http::resolve_client_addr(
+    let remote_addr = crate::common::protocol::http::parse_x_forwarded_for(
         &header_refs,
         trusted_x_forwarded_for,
         remote_addr,

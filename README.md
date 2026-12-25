@@ -47,7 +47,7 @@ wire protocols — and reimplements them in safe Rust:
 | 🔐 **Modern security** | REALITY + ML-DSA-65, ECH client/server, uTLS fingerprints (JA3-identical), VLESS ML-KEM-768 encryption |
 | 🧩 **Everything in core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
 | 🚀 **Extensions** | SSH, SlowDNS, HTTP Custom for every stream protocol, OneRing TLS |
-| 🎯 **Accurate client IP** | `cf-connecting-ip` › `x-real-ip` › `x-forwarded-for`, trusted-peer only |
+| 🎯 **Accurate client IP** | PROXY protocol on global listen, `x-forwarded-for` behind localhost proxy |
 | 📚 **313 example pairs** | Complete protocol × transport × security [config matrix](examples/config-matrix/) (626 JSON) |
 
 ## Features
@@ -88,11 +88,14 @@ HTTP, SSH — inbound and outbound, with its own `config.proto`.
 
 ### Accurate client IP behind CDN / reverse proxy
 
-On WS, HTTPUpgrade, XHTTP, gRPC, and HTTP Custom, the real client
-address is recovered from `cf-connecting-ip`, `x-real-ip`, or
-`x-forwarded-for` — trusted **only** from a loopback peer or an
-explicit `sockopt.trustedXForwardedFor` marker, so direct clients
-cannot spoof it. PROXY protocol still wins where present.
+Simple by design: a **global/public listen** gets the accurate
+client address from the **PROXY protocol** header at the listener
+layer (`acceptProxyProtocol`, e.g. HAProxy `send-proxy`) for every
+stream protocol. A **localhost listen** behind nginx/CDN recovers
+it on WS, HTTPUpgrade, XHTTP, gRPC, and HTTP Custom from
+`x-forwarded-for` alone — trusted **only** from a loopback peer or
+an explicit `sockopt.trustedXForwardedFor` marker, so direct
+clients cannot spoof it.
 
 ### SlowDNS — DNS tunnel carrier, key optional
 

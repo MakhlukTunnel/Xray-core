@@ -118,9 +118,10 @@ impl WebSocketStream {
     /// Like `server_handshake_with_metadata`, with the
     /// `sockopt.trustedXForwardedFor` marker list: the returned
     /// remote address is the real client IP from
-    /// CF-Connecting-IP / X-Real-IP / X-Forwarded-For when the
-    /// peer is loopback (localhost listen behind a proxy) or a
-    /// configured CDN marker header is present.
+    /// X-Forwarded-For alone when the peer is loopback
+    /// (localhost listen behind a proxy) or a configured CDN
+    /// marker header is present. A global listen gets the
+    /// accurate address from PROXY protocol instead.
     pub async fn server_handshake_with_trusted(
         stream: BoxStream,
         remote_addr: std::net::SocketAddr,
