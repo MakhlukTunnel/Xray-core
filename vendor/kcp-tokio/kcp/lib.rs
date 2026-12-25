@@ -80,7 +80,7 @@ pub mod stream;
 #[cfg(feature = "tokio")]
 pub use listener::KcpListener;
 #[cfg(feature = "tokio")]
-pub use stream::KcpStream;
+pub use stream::{KcpStream, MtuHandle};
 
 // ── Internal convenience re-exports ─────────────────────────────────────
 

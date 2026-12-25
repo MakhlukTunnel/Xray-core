@@ -140,7 +140,7 @@ async fn run(
         .map(|s| s.as_bytes().to_vec())
         .collect();
     let queues = Arc::new(Mutex::new(HashMap::new()));
-    let clients = Arc::new(ClientRegistry::new(queues.clone()));
+    let clients = Arc::new(ClientRegistry::new(queues.clone(), settings.udp_limit));
     let notify = Arc::new(Notify::new());
     let (output, output_rx) = mpsc::channel(8192);
     let (input, input_rx) = mpsc::channel(8192);
@@ -149,11 +149,16 @@ async fn run(
         output,
         settings.outbound_queue_bytes,
     ));
+    // Start every session at the 512-byte-budget MTU (TXT: 215).
+    // Provider resolvers mix EDNS 512/1232 and some paths drop
+    // larger responses; the MTU grows per session only after a
+    // larger response is proven to arrive (see state::SizeState).
+    let initial_budget = settings.udp_limit.min(512);
     let capacities: HashMap<_, _> = [
         16, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48,
     ]
     .into_iter()
-    .map(|q| (q, dns::compute_capacity(q, settings.udp_limit)))
+    .map(|q| (q, dns::compute_capacity(q, initial_budget)))
     .collect();
     let base = KcpConfig::new()
         .mtu((capacities[&16] - 2) as u32)
@@ -203,6 +208,7 @@ async fn run(
         socket.clone(),
         records_rx,
         queues,
+        clients.clone(),
         notify,
         settings.udp_limit,
     ));
@@ -223,6 +229,7 @@ async fn run(
                 stream=kcp.accept()=>stream.map_err(io::Error::other)?,
             };
             let clients=session_clients.clone();
+            clients.set_mtu_handle(&id, stream.mtu_handle());
             let (generation,resolver_ip)=clients.activate(id).await;
             let token=session_cancel.clone();
             let settings=session_settings.clone();
@@ -270,6 +277,7 @@ async fn run(
                     let id=ClientId(decoded.client_id);
                     if !clients.observe(id,resolver_ip,record.response.query.qtype(),settings.max_sessions.saturating_mul(2)).await {continue}
                     record.client_id=Some(id);
+                    clients.check_una(&id,&decoded.packets);
                     for packet in decoded.packets { if input.try_send(InboundPacket{client_id:id,packet}).is_err(){break} }
                 }
                 if let Err(mpsc::error::TrySendError::Closed(_))=records.try_send(record) {break Err(io::Error::new(io::ErrorKind::BrokenPipe,"SlowDNS response queue closed"))}

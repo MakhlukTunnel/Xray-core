@@ -176,6 +176,14 @@ impl KcpEngine {
         self.conv = conv;
     }
 
+    /// Change the MTU for subsequently queued segments. Already queued
+    /// segments keep their size; stream-mode merging fills up to the new
+    /// MSS. Used by SlowDNS to grow from a conservative 512-byte-budget
+    /// MTU only after larger responses are proven to arrive.
+    pub fn set_mtu(&mut self, mtu: u32) {
+        self.config.mtu = mtu.max(constants::IKCP_OVERHEAD + 1);
+    }
+
     /// Drain buffered output packets. The caller is responsible for sending
     /// each `Bytes` over the transport.
     pub fn drain_output(&mut self) -> Vec<Bytes> {

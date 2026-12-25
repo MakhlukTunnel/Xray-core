@@ -31,6 +31,20 @@ fn send_high_water(config: &KcpConfig) -> usize {
     (config.snd_wnd as usize * 4).max(64)
 }
 
+/// Clonable handle to change a live stream's MTU (subsequently queued
+/// segments only). SlowDNS grows the server MTU after larger DNS
+/// responses are proven to reach the client.
+#[derive(Clone)]
+pub struct MtuHandle {
+    handle: EngineHandle,
+}
+
+impl MtuHandle {
+    pub fn set_mtu(&self, mtu: u32) {
+        self.handle.set_mtu(mtu);
+    }
+}
+
 /// High-level async KCP stream providing TCP-like interface over UDP
 pub struct KcpStream<T: Transport = UdpTransport> {
     handle: EngineHandle,
@@ -99,6 +113,12 @@ impl<T: Transport> KcpStream<T> {
         config: KcpConfig,
     ) -> Result<Self> {
         Self::new_with_transport(transport, addr, config, true).await
+    }
+
+    pub fn mtu_handle(&self) -> MtuHandle {
+        MtuHandle {
+            handle: self.handle.clone(),
+        }
     }
 
     /// Create a new KCP stream with a specific conversation ID (for server side)

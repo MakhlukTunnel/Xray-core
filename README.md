@@ -104,7 +104,10 @@ Carries stream protocols over UDP DNS + KCP + Noise + smux.
 No key configured means Noise **NN** (encrypted, no server
 authentication); setting keys returns to authenticated **NK**.
 Adaptive EDNS accepts small or missing EDNS and caps each response
-to what the resolver advertised. Throughput tuning:
+to what the resolver advertised; downstream size probing starts at
+the 512-byte budget and grows the KCP MTU only after larger
+responses are proven to arrive, so mixed-EDNS provider resolvers
+(e.g. XL TXT) do not stall. Throughput tuning:
 `parallelPolls` (client, default 8) keeps several DNS polls
 outstanding, `kcpWindow` sizes the KCP window on either side.
 

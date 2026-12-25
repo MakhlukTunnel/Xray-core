@@ -21,6 +21,7 @@ pub(crate) enum EngineCmd {
     Flush { reply: oneshot::Sender<Result<()>> },
     Stats { reply: oneshot::Sender<KcpStats> },
     IsAlive { reply: oneshot::Sender<bool> },
+    SetMtu(u32),
     Close,
 }
 
@@ -58,6 +59,11 @@ impl EngineHandle {
         self.request(|reply| EngineCmd::IsAlive { reply })
             .await
             .unwrap_or(false)
+    }
+
+    /// Fire-and-forget MTU change for subsequently queued segments.
+    pub fn set_mtu(&self, mtu: u32) {
+        let _ = self.cmd_tx.try_send(EngineCmd::SetMtu(mtu));
     }
 
     pub fn close(&self) {
@@ -186,6 +192,9 @@ pub(crate) async fn run_engine_actor<T: Transport>(
                     }
                     Some(EngineCmd::IsAlive { reply }) => {
                         let _ = reply.send(!engine.is_dead());
+                    }
+                    Some(EngineCmd::SetMtu(mtu)) => {
+                        engine.set_mtu(mtu);
                     }
                     Some(EngineCmd::Close) | None => {
                         // Begin graceful shutdown: absorb any still-buffered
