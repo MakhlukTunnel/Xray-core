@@ -189,6 +189,13 @@ protocol × transport × security combination.
 
 </details>
 
+## Support
+
+If this project helps you, consider supporting its development:
+
+- [Saweria](https://saweria.co/MakhlukTunnel)
+- [Ko-fi](https://ko-fi.com/makhluktunnel)
+
 ## Credits
 
 - [XTLS/Xray-core](https://github.com/XTLS/Xray-core) — upstream

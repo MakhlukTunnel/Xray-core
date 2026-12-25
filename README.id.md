@@ -192,6 +192,14 @@ kombinasi valid protokol × transport × security.
 
 </details>
 
+## Dukungan
+
+Kalau proyek ini bermanfaat buatmu, pertimbangkan mendukung
+pengembangannya:
+
+- [Saweria](https://saweria.co/MakhlukTunnel)
+- [Ko-fi](https://ko-fi.com/makhluktunnel)
+
 ## Kredit
 
 - [XTLS/Xray-core](https://github.com/XTLS/Xray-core) — desain
