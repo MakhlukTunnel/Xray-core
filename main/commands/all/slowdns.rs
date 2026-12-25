@@ -1,9 +1,9 @@
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::{Error, Result};
 use crate::main::commands::base::command::Command;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use x25519_dalek::{PublicKey, StaticSecret};
 
 fn hex_string(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()

@@ -2,7 +2,7 @@
 use super::http::Body;
 use crate::common::http_body::{BodyExt, StreamBody};
 use bytes::Bytes;
-use futures::Stream;
+use futures_core::Stream;
 use hyper::body::Frame;
 use std::{
     io,

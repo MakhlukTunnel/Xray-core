@@ -60,8 +60,8 @@ async fn independent_go_inbound_sockopt_live_tcp_udp_ipv4_ipv6() {
                         let (stream, _) = listener.accept().await.unwrap();
                         let socket = socket2::SockRef::from(&stream);
                         json!({"mark":socket.mark().unwrap(),"reuse":socket.reuse_port().unwrap(),
-                            "keepalive":socket.keepalive().unwrap(),"idle":socket.keepalive_time().unwrap().as_secs(),
-                            "interval":socket.keepalive_interval().unwrap().as_secs(),"count":socket.keepalive_retries().unwrap(),
+                            "keepalive":socket.keepalive().unwrap(),"idle":socket.tcp_keepalive_time().unwrap().as_secs(),
+                            "interval":socket.tcp_keepalive_interval().unwrap().as_secs(),"count":socket.tcp_keepalive_retries().unwrap(),
                             "congestion":String::from_utf8(socket.tcp_congestion().unwrap()).unwrap().trim_end_matches('\0')})
                     }
                 }

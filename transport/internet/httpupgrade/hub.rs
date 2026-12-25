@@ -163,7 +163,7 @@ async fn accept_inner(
         // Primary Xray responds to Sec-WebSocket-Key for ordinary upgrades.
         if request.method != Some("PATCH") && !first("sec-websocket-key").is_empty() {
             use crate::common::base64::Engine;
-            use sha1::{Digest, Sha1};
+            use crate::common::crypto::hash::Sha1;
             let mut digest = Sha1::new();
             digest.update(first("sec-websocket-key"));
             digest.update(b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11");

@@ -110,7 +110,7 @@ async fn independent_go_dokodemo_config_fakeudp_and_live_relay() {
             if let Ok(socket)=socket {
                 let s=socket2::SockRef::from(&socket);
                 assert_eq!(s.mark().unwrap() as u64,go["mark"]);
-                assert_eq!(s.ip_transparent().unwrap(),go["transparent"]);
+                assert_eq!(s.ip_transparent_v4().unwrap(),go["transparent"]);
                 assert_eq!(s.reuse_address().unwrap(),go["reuseaddr"]);
                 assert_eq!(s.reuse_port().unwrap(),go["reuseport"]);
                 assert_eq!(socket.local_addr().unwrap().ip().to_string(),go["ip"]);

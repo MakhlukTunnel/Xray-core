@@ -1,5 +1,7 @@
 use super::config::{LimitFallbackConfig, RealityConfig};
 use crate::common::base64::Engine;
+use crate::common::crypto::hash::hkdf_sha256;
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use crate::transport::internet::tls::TlsServer;
@@ -8,12 +10,9 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
     aead::{Aead, KeyInit, Payload},
 };
-use hkdf::Hkdf;
-use sha2::Sha256;
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use x25519_dalek::{PublicKey, StaticSecret};
 
 pub fn decode_reality_key32(raw: &str) -> Result<[u8; 32]> {
     let t = raw.trim();
@@ -40,10 +39,14 @@ pub struct RealityAuthSession {
 }
 
 pub fn derive_auth_key(shared_secret: &[u8; 32], random_salt_20: &[u8]) -> [u8; 32] {
-    let hk = Hkdf::<Sha256>::new(Some(random_salt_20), shared_secret);
     let mut auth_key = [0u8; 32];
-    hk.expand(b"REALITY", &mut auth_key)
-        .expect("32 bytes is valid length for HKDF-SHA256");
+    hkdf_sha256(
+        Some(random_salt_20),
+        shared_secret,
+        b"REALITY",
+        &mut auth_key,
+    )
+    .expect("32 bytes is valid length for HKDF-SHA256");
     auth_key
 }
 

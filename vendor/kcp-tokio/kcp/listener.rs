@@ -7,10 +7,9 @@ use crate::stream::KcpStream;
 use crate::transport::{Addr, Transport, UdpTransport};
 
 use bytes::Bytes;
-use dashmap::DashMap;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock as StdRwLock};
 use tokio::sync::{mpsc, RwLock};
 use tokio::time::{Duration, Instant};
 use tracing::{debug, error, info, trace, warn};
@@ -67,7 +66,7 @@ pub struct KcpListener<T: Transport = UdpTransport> {
     // Connection management (single lock for pending/accepting/active)
     conn_state: Arc<RwLock<ConnectionState<T::Addr>>>,
     // Active streams for packet routing (lock-free concurrent map, accessed on every packet)
-    active_streams: Arc<DashMap<T::Addr, StreamHandle>>,
+    active_streams: Arc<StdRwLock<HashMap<T::Addr, StreamHandle>>>,
 
     connection_queue: mpsc::Receiver<IncomingConnection<T::Addr>>,
     connection_sender: mpsc::Sender<IncomingConnection<T::Addr>>,
@@ -102,7 +101,7 @@ impl<T: Transport> KcpListener<T> {
     /// carriers (for example DNS QTYPEs) onto one KCP listener. The provider is
     /// called exactly when a pending peer is accepted, before its KCP engine is
     /// created. It should be synchronous and inexpensive; shared registries such
-    /// as `DashMap` are suitable. Listener-level limits and cleanup timing remain
+    /// as a shared map are suitable. Listener-level limits and cleanup timing remain
     /// controlled by `listener_config`, while the returned config controls the
     /// individual session (MTU, windows, nodelay, stream mode, and retries).
     pub async fn with_transport_and_config_provider<F>(
@@ -126,7 +125,7 @@ impl<T: Transport> KcpListener<T> {
             session_config_provider,
             local_addr: local_addr.clone(),
             conn_state: Arc::new(RwLock::new(ConnectionState::new())),
-            active_streams: Arc::new(DashMap::new()),
+            active_streams: Arc::new(StdRwLock::new(HashMap::new())),
             connection_queue,
             connection_sender,
             listen_task: None,
@@ -228,8 +227,13 @@ impl<T: Transport> KcpListener<T> {
                                 trace!("Received {} bytes from {}", size, peer_addr);
 
                                 // First check if this is from an active stream (lock-free lookup)
-                                if let Some(handle) = active_streams.get(&peer_addr) {
-                                    let _ = handle.input_tx.try_send(data);
+                                let input_tx = active_streams
+                                    .read()
+                                    .unwrap()
+                                    .get(&peer_addr)
+                                    .map(|handle| handle.input_tx.clone());
+                                if let Some(input_tx) = input_tx {
+                                    let _ = input_tx.try_send(data);
                                     continue;
                                 }
 
@@ -406,31 +410,36 @@ impl<T: Transport> KcpListener<T> {
             "Connection accepted and registered for packet routing"
         );
 
-        // Use final move for DashMap insert + return (avoids one clone)
-        self.active_streams.insert(peer_addr.clone(), handle);
+        // Final move for map insert + return (avoids one clone)
+        self.active_streams
+            .write()
+            .unwrap()
+            .insert(peer_addr.clone(), handle);
         Ok((stream, peer_addr))
     }
 
     /// Remove streams whose input channel has closed (actor exited -> receiver dropped).
     async fn cleanup_dead_streams(
-        active_streams: &Arc<DashMap<T::Addr, StreamHandle>>,
+        active_streams: &Arc<StdRwLock<HashMap<T::Addr, StreamHandle>>>,
         conn_state: &Arc<RwLock<ConnectionState<T::Addr>>>,
     ) {
         let dead_addrs: Vec<T::Addr> = active_streams
+            .read()
+            .unwrap()
             .iter()
-            .filter(|entry| entry.value().input_tx.is_closed())
-            .map(|entry| entry.key().clone())
+            .filter(|(_, handle)| handle.input_tx.is_closed())
+            .map(|(addr, _)| addr.clone())
             .collect();
 
         if !dead_addrs.is_empty() {
             let mut state = conn_state.write().await;
             for addr in &dead_addrs {
-                active_streams.remove(addr);
+                active_streams.write().unwrap().remove(addr);
                 state.active.remove(addr);
             }
             debug!(
                 removed = dead_addrs.len(),
-                remaining = active_streams.len(),
+                remaining = active_streams.read().unwrap().len(),
                 "Cleaned up dead streams"
             );
         }

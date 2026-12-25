@@ -21,7 +21,7 @@
 //! `x-forwarded-for` under the shared trust model.
 
 use crate::common::base64::{Engine as _, engine::general_purpose::STANDARD};
-use sha1::{Digest, Sha1};
+use crate::common::crypto::hash::Sha1;
 use std::{
     io,
     net::SocketAddr,

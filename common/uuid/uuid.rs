@@ -1,6 +1,6 @@
+use crate::common::crypto::hash::Sha1;
 use crate::common::errors::{Error, Result};
 use rand::RngExt;
-use sha1::{Digest, Sha1};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

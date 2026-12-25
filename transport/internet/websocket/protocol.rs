@@ -11,7 +11,7 @@
 //! minimal encoding.
 
 use crate::common::base64::Engine;
-use sha1::{Digest, Sha1};
+use crate::common::crypto::hash::Sha1;
 use std::io;
 use tokio::io::{AsyncRead, AsyncReadExt};
 

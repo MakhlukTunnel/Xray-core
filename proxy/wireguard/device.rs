@@ -5,8 +5,9 @@
 //! keyed by receiver index, allowed-IPs longest-prefix routing,
 //! endpoint roaming, replay window, rekey/keepalive timers.
 
+use crate::common::crypto::hash::{Blake2s256, blake2s_keyed};
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::{Error, Result};
-use blake2::{Blake2s256, Digest};
 use chacha20poly1305::{
     ChaCha20Poly1305, Nonce, XChaCha20Poly1305, XNonce,
     aead::{Aead, KeyInit, Payload},
@@ -16,7 +17,6 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
-use x25519_dalek::{PublicKey, StaticSecret};
 
 use super::config::{DeviceConfig, PeerConfig};
 use crate::transport::internet::finalmask::BoxMaskPacketConn;
@@ -42,7 +42,7 @@ fn hash(parts: &[&[u8]]) -> [u8; 32] {
     for part in parts {
         hasher.update(part);
     }
-    hasher.finalize().into()
+    hasher.finalize()
 }
 
 fn hmac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
@@ -122,89 +122,6 @@ fn dh(secret: &StaticSecret, public: &[u8; 32]) -> Option<[u8; 32]> {
 // BLAKE2s keyed MAC truncated to 16 bytes (mac1/mac2/cookie).
 fn blake2s_mac(key: &[u8], data: &[u8], out_len: usize) -> Vec<u8> {
     blake2s_keyed(key, data, out_len)
-}
-
-fn blake2s_keyed(key: &[u8], data: &[u8], out_len: usize) -> Vec<u8> {
-    // BLAKE2s parameter block: digest_length, key_length, fanout=1, depth=1.
-    const IV: [u32; 8] = [
-        0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB,
-        0x5BE0CD19,
-    ];
-    const SIGMA: [[usize; 16]; 10] = [
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-        [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3],
-        [11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4],
-        [7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8],
-        [9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13],
-        [2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9],
-        [12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11],
-        [13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10],
-        [6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5],
-        [10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0],
-    ];
-    fn compress(h: &mut [u32; 8], block: &[u8; 64], t: u64, last: bool) {
-        let mut m = [0u32; 16];
-        for i in 0..16 {
-            m[i] = u32::from_le_bytes(block[i * 4..i * 4 + 4].try_into().unwrap());
-        }
-        let mut v = [0u32; 16];
-        v[..8].copy_from_slice(h);
-        v[8..].copy_from_slice(&IV);
-        v[12] ^= t as u32;
-        v[13] ^= (t >> 32) as u32;
-        if last {
-            v[14] = !v[14];
-        }
-        fn g(v: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize, x: u32, y: u32) {
-            v[a] = v[a].wrapping_add(v[b]).wrapping_add(x);
-            v[d] = (v[d] ^ v[a]).rotate_right(16);
-            v[c] = v[c].wrapping_add(v[d]);
-            v[b] = (v[b] ^ v[c]).rotate_right(12);
-            v[a] = v[a].wrapping_add(v[b]).wrapping_add(y);
-            v[d] = (v[d] ^ v[a]).rotate_right(8);
-            v[c] = v[c].wrapping_add(v[d]);
-            v[b] = (v[b] ^ v[c]).rotate_right(7);
-        }
-        for round in &SIGMA {
-            g(&mut v, 0, 4, 8, 12, m[round[0]], m[round[1]]);
-            g(&mut v, 1, 5, 9, 13, m[round[2]], m[round[3]]);
-            g(&mut v, 2, 6, 10, 14, m[round[4]], m[round[5]]);
-            g(&mut v, 3, 7, 11, 15, m[round[6]], m[round[7]]);
-            g(&mut v, 0, 5, 10, 15, m[round[8]], m[round[9]]);
-            g(&mut v, 1, 6, 11, 12, m[round[10]], m[round[11]]);
-            g(&mut v, 2, 7, 8, 13, m[round[12]], m[round[13]]);
-            g(&mut v, 3, 4, 9, 14, m[round[14]], m[round[15]]);
-        }
-        for i in 0..8 {
-            h[i] ^= v[i] ^ v[i + 8];
-        }
-    }
-    let mut h = IV;
-    h[0] ^= 0x0101_0000 ^ ((key.len() as u32) << 8) ^ out_len as u32;
-    let mut input = Vec::new();
-    if !key.is_empty() {
-        let mut key_block = [0u8; 64];
-        key_block[..key.len()].copy_from_slice(key);
-        input.extend_from_slice(&key_block);
-    }
-    input.extend_from_slice(data);
-    let total = input.len() as u64;
-    let mut offset = 0usize;
-    while input.len() - offset > 64 {
-        let block: [u8; 64] = input[offset..offset + 64].try_into().unwrap();
-        compress(&mut h, &block, (offset + 64) as u64, false);
-        offset += 64;
-    }
-    let mut last_block = [0u8; 64];
-    let remaining = &input[offset..];
-    last_block[..remaining.len()].copy_from_slice(remaining);
-    compress(&mut h, &last_block, total, true);
-    let mut out = Vec::with_capacity(32);
-    for word in h {
-        out.extend_from_slice(&word.to_le_bytes());
-    }
-    out.truncate(out_len);
-    out
 }
 
 fn mac1_key(public: &[u8; 32]) -> [u8; 32] {

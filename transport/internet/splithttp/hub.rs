@@ -6,12 +6,12 @@ use super::{
     upload_queue::UploadQueue,
 };
 use crate::common::base64::Engine;
+use crate::common::hyper_rt::{TokioExecutor, TokioIo, TokioTimer};
 use crate::common::{
     errors::{Error, Result},
     net::BoxStream,
 };
 use hyper::{Request, Response, StatusCode};
-use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use std::{
     collections::HashMap,
     net::SocketAddr,

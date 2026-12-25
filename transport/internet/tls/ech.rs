@@ -247,29 +247,11 @@ fn kem_kdf(kem: u16) -> u16 {
 }
 
 fn hkdf_extract(kdf: u16, salt: &[u8], ikm: &[u8]) -> Vec<u8> {
-    let salt = if salt.is_empty() { None } else { Some(salt) };
-    match kdf {
-        1 => hkdf::Hkdf::<sha2::Sha256>::extract(salt, ikm).0.to_vec(),
-        2 => hkdf::Hkdf::<sha2::Sha384>::extract(salt, ikm).0.to_vec(),
-        _ => hkdf::Hkdf::<sha2::Sha512>::extract(salt, ikm).0.to_vec(),
-    }
+    crate::common::crypto::hash::hpke_hkdf_extract(kdf, salt, ikm)
 }
 
 fn hkdf_expand(kdf: u16, prk: &[u8], info: &[u8], len: usize) -> Vec<u8> {
-    let mut out = vec![0u8; len];
-    let result = match kdf {
-        1 => hkdf::Hkdf::<sha2::Sha256>::from_prk(prk)
-            .map_err(|_| ())
-            .and_then(|hkdf| hkdf.expand(info, &mut out).map_err(|_| ())),
-        2 => hkdf::Hkdf::<sha2::Sha384>::from_prk(prk)
-            .map_err(|_| ())
-            .and_then(|hkdf| hkdf.expand(info, &mut out).map_err(|_| ())),
-        _ => hkdf::Hkdf::<sha2::Sha512>::from_prk(prk)
-            .map_err(|_| ())
-            .and_then(|hkdf| hkdf.expand(info, &mut out).map_err(|_| ())),
-    };
-    result.expect("HPKE HKDF expand within limits");
-    out
+    crate::common::crypto::hash::hpke_hkdf_expand(kdf, prk, info, len)
 }
 
 fn suite_id(kem: u16, kdf: u16, aead: u16) -> Vec<u8> {
@@ -337,8 +319,14 @@ fn kem_public(kem: u16, scalar: &[u8]) -> Option<Vec<u8>> {
     use p256::elliptic_curve::sec1::ToSec1Point;
     match kem {
         0x0020 => {
-            let secret = x25519_dalek::StaticSecret::from(<[u8; 32]>::try_from(scalar).ok()?);
-            Some(x25519_dalek::PublicKey::from(&secret).to_bytes().to_vec())
+            let secret = crate::common::crypto::x25519::StaticSecret::from(
+                <[u8; 32]>::try_from(scalar).ok()?,
+            );
+            Some(
+                crate::common::crypto::x25519::PublicKey::from(&secret)
+                    .to_bytes()
+                    .to_vec(),
+            )
         }
         0x0010 => {
             let secret = p256::SecretKey::from_slice(scalar).ok()?;
@@ -360,8 +348,11 @@ fn kem_public(kem: u16, scalar: &[u8]) -> Option<Vec<u8>> {
 fn kem_dh(kem: u16, scalar: &[u8], public: &[u8]) -> Option<Vec<u8>> {
     match kem {
         0x0020 => {
-            let secret = x25519_dalek::StaticSecret::from(<[u8; 32]>::try_from(scalar).ok()?);
-            let peer = x25519_dalek::PublicKey::from(<[u8; 32]>::try_from(public).ok()?);
+            let secret = crate::common::crypto::x25519::StaticSecret::from(
+                <[u8; 32]>::try_from(scalar).ok()?,
+            );
+            let peer =
+                crate::common::crypto::x25519::PublicKey::from(<[u8; 32]>::try_from(public).ok()?);
             let shared = secret.diffie_hellman(&peer);
             if shared.as_bytes().iter().all(|b| *b == 0) {
                 return None;

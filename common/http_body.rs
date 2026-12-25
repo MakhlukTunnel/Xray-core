@@ -4,7 +4,7 @@
 //! map_err, into_data_stream).
 
 use bytes::{Buf, Bytes, BytesMut};
-use futures::Stream;
+use futures_core::Stream;
 use hyper::body::{Body, Frame, SizeHint};
 use std::convert::Infallible;
 use std::future::Future;

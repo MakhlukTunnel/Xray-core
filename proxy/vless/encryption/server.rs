@@ -3,6 +3,7 @@ use super::common::{
     parse_padding,
 };
 use super::xor::{CtrStream, XorState, new_ctr};
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::crypto::{blake3, rand_between};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
@@ -12,7 +13,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use x25519_dalek::{PublicKey, StaticSecret};
 
 enum NfsSKey {
     X25519(StaticSecret),

@@ -181,7 +181,7 @@ impl UploadQueue {
         self.shared.stop.is_cancelled()
     }
     pub(super) fn reader(&self) -> Reader {
-        let stream = futures::stream::unfold(self.clone(), |queue| async move {
+        let stream = crate::common::stream_ext::unfold(self.clone(), |queue| async move {
             loop {
                 let mut data = vec![0; 65535];
                 match queue.read(&mut data).await {

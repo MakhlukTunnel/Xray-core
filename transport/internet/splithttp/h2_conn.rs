@@ -63,7 +63,7 @@ impl Client {
         }
         let mut sender = self.sender.clone();
         matches!(
-            sender.poll_ready(&mut Context::from_waker(futures::task::noop_waker_ref())),
+            sender.poll_ready(&mut Context::from_waker(std::task::Waker::noop())),
             Poll::Ready(Ok(()))
         )
     }
@@ -109,11 +109,10 @@ impl Client {
                         if let Ok(mut data) = frame.into_data() {
                             while !data.is_empty() {
                                 upload.reserve_capacity(data.len());
-                                let capacity =
-                                    futures::future::poll_fn(|cx| upload.poll_capacity(cx))
-                                        .await
-                                        .ok_or_else(|| io::Error::other("H2 upload closed"))?
-                                        .map_err(io::Error::other)?;
+                                let capacity = std::future::poll_fn(|cx| upload.poll_capacity(cx))
+                                    .await
+                                    .ok_or_else(|| io::Error::other("H2 upload closed"))?
+                                    .map_err(io::Error::other)?;
                                 if capacity == 0 {
                                     continue;
                                 }

@@ -593,7 +593,7 @@ async fn concurrent_read_before_buffered_write_wakes_both_halves() {
             let reader = tokio::spawn(async move {
                 let mut data = vec![0; 8192];
                 let mut receive = Box::pin(read.read_exact(&mut data));
-                assert!(futures::poll!(&mut receive).is_pending());
+                assert!(crate::poll_now!(receive.as_mut()).is_pending());
                 started.send(()).unwrap();
                 receive.await.unwrap();
                 assert_eq!(data, vec![7; 8192]);

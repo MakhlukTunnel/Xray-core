@@ -1,9 +1,9 @@
 use crate::common::base64::Engine;
 use crate::common::base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::Result;
 use crate::main::commands::base::command::Command;
 use rand::Rng;
-use x25519_dalek::{PublicKey, StaticSecret};
 
 pub fn gen_curve25519(input_key: Option<&[u8]>) -> Result<([u8; 32], [u8; 32], [u8; 32])> {
     let mut priv_bytes = [0u8; 32];

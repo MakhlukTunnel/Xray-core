@@ -9,8 +9,8 @@ use super::config_pb::ResolverProto;
 use super::resolver::Resolver;
 use crate::common::errors::{Error, Result};
 use crate::common::http_body::{BodyExt, Full};
+use crate::common::hyper_rt::TokioIo;
 use bytes::{Buf, Bytes};
-use hyper_util::rt::TokioIo;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -153,7 +153,7 @@ async fn connect(cfg: &DohConfig, addr: &Arc<Mutex<Option<SocketAddr>>>) -> Resu
     let is_h2 = tls_stream.get_ref().1.alpn_protocol() == Some(b"h2".as_slice());
     if is_h2 {
         let (sender, connection) = hyper::client::conn::http2::handshake(
-            hyper_util::rt::TokioExecutor::new(),
+            crate::common::hyper_rt::TokioExecutor::new(),
             TokioIo::new(tls_stream),
         )
         .await

@@ -89,7 +89,7 @@ pub async fn new_tcp_stream(
         crate::common::errors::log_debug(format!("tcp socket bound to interface: {socket:?}"));
     }
     socket.set_keepalive(true)?;
-    socket.set_nodelay(true)?;
+    socket.set_tcp_nodelay(true)?;
     socket.set_nonblocking(true)?;
     timeout(
         Duration::from_secs(10),

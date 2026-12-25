@@ -108,7 +108,7 @@ impl Client {
                             authority: target.to_owned(),
                             deadline,
                         };
-                        futures::future::poll_fn(|cx| client.sender.poll_ready(cx))
+                        std::future::poll_fn(|cx| client.sender.poll_ready(cx))
                             .await
                             .map_err(|_| ())?;
                         return Ok(client);
@@ -140,7 +140,7 @@ impl Client {
             if message.len() > 4 * 1024 * 1024 {
                 return Err(status(8, "request exceeds 4 MiB"));
             }
-            futures::future::poll_fn(|cx| self.sender.poll_ready(cx))
+            std::future::poll_fn(|cx| self.sender.poll_ready(cx))
                 .await
                 .map_err(|e| stream_error(e, 14, deadline))?;
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -164,7 +164,7 @@ impl Client {
             let mut data = Bytes::from(data);
             while !data.is_empty() {
                 send.reserve_capacity(data.len());
-                let capacity = futures::future::poll_fn(|cx| send.poll_capacity(cx))
+                let capacity = std::future::poll_fn(|cx| send.poll_capacity(cx))
                     .await
                     .ok_or_else(|| status(14, "request stream closed"))?
                     .map_err(|e| stream_error(e, 14, deadline))?;

@@ -4,9 +4,11 @@ pub mod blake3;
 pub mod chacha20;
 pub mod chunk;
 pub mod crypto;
+pub mod hash;
 pub mod internal;
 pub mod io;
 pub mod md5;
+pub mod x25519;
 
 #[cfg(test)]
 pub mod aes_test;

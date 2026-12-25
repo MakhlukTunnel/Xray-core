@@ -1,10 +1,10 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::crypto::x25519::{PublicKey, StaticSecret};
     use crate::proxy::vless::encryption::{ClientInstance, ServerInstance};
     use ml_kem::{DecapsulationKey768, KeyExport, Seed};
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use x25519_dalek::{PublicKey, StaticSecret};
 
     fn x25519_pair() -> (Vec<u8>, Vec<u8>) {
         let secret = StaticSecret::from(rand::random::<[u8; 32]>());

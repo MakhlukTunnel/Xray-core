@@ -16,7 +16,7 @@ pub fn fake_udp_linux(addr: SocketAddr, mark: u32) -> Result<tokio::net::UdpSock
         if mark != 0 {
             socket.set_mark(mark)?;
         }
-        socket.set_ip_transparent(true)?;
+        socket.set_ip_transparent_v4(true)?;
         // The Go helper ignores errors from reuse options.
         let _ = socket.set_reuse_address(true);
         let _ = socket.set_reuse_port(true);

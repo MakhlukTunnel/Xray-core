@@ -66,7 +66,7 @@ pub async fn client_stream(
     tokio::spawn(async move {
         let _ = connection.await;
     });
-    futures::future::poll_fn(|cx| sender.poll_ready(cx))
+    std::future::poll_fn(|cx| sender.poll_ready(cx))
         .await
         .map_err(|e| Error::Protocol(format!("gRPC connection not ready: {e}")))?;
 

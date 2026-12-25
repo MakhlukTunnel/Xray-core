@@ -134,7 +134,7 @@ async fn limited_peer(
                                     let mut body=request.into_body();let mut response=respond.send_response(http::Response::new(()),false).unwrap();
                                     while let Some(data)=body.data().await {
                                         let Ok(mut data)=data else {return};body.flow_control().release_capacity(data.len()).unwrap();
-                                        while !data.is_empty() {response.reserve_capacity(data.len());let Some(Ok(cap))=futures::future::poll_fn(|cx|response.poll_capacity(cx)).await else {return};if cap>0 {let chunk=data.split_to(cap.min(data.len()));if response.send_data(chunk,false).is_err() {return;}}}
+                                        while !data.is_empty() {response.reserve_capacity(data.len());let Some(Ok(cap))=std::future::poll_fn(|cx|response.poll_capacity(cx)).await else {return};if cap>0 {let chunk=data.split_to(cap.min(data.len()));if response.send_data(chunk,false).is_err() {return;}}}
                                     }
                                     let _=response.send_data(bytes::Bytes::new(),true);
                                 });

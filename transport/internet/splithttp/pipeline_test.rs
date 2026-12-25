@@ -140,7 +140,7 @@ pub(super) async fn pipeline_server(
                     );
                     while !data.is_empty() {
                         response.reserve_capacity(data.len());
-                        let capacity = futures::future::poll_fn(|cx| response.poll_capacity(cx))
+                        let capacity = std::future::poll_fn(|cx| response.poll_capacity(cx))
                             .await
                             .unwrap()
                             .unwrap();

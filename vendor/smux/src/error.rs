@@ -1,5 +1,4 @@
 use std::io;
-use thiserror::Error;
 
 /// Convenient type alias for `Result<T, SmuxError>`.
 pub type Result<T> = std::result::Result<T, SmuxError>;
@@ -8,46 +7,72 @@ pub type Result<T> = std::result::Result<T, SmuxError>;
 ///
 /// `SmuxError` represents all possible error conditions that can occur
 /// when using the smux library, from I/O errors to protocol violations.
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum SmuxError {
-    #[error("I/O error: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
 
-    #[error("Invalid protocol version: {0}")]
     InvalidProtocol(u8),
 
-    #[error("Frame too large: {size} bytes (max: {max})")]
     FrameTooLarge { size: usize, max: usize },
 
-    #[error("Session closed")]
     SessionClosed,
 
-    #[error("Stream not found: {0}")]
     StreamNotFound(u32),
 
-    #[error("Stream already exists: {0}")]
     StreamAlreadyExists(u32),
 
-    #[error("Invalid stream ID: {0}")]
     InvalidStreamId(u32),
 
-    #[error("Configuration error: {0}")]
     Config(String),
 
-    #[error("Invalid frame format")]
     InvalidFrame,
 
-    #[error("Connection timeout")]
     Timeout,
 
-    #[error("Buffer overflow")]
     BufferOverflow,
 
-    #[error("Protocol violation: {0}")]
     ProtocolViolation(String),
 
-    #[error("Insufficient data for frame parsing")]
     InsufficientData,
+}
+
+impl std::fmt::Display for SmuxError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "I/O error: {e}"),
+            Self::InvalidProtocol(v) => write!(f, "Invalid protocol version: {v}"),
+            Self::FrameTooLarge { size, max } => {
+                write!(f, "Frame too large: {size} bytes (max: {max})")
+            }
+            Self::SessionClosed => write!(f, "Session closed"),
+            Self::StreamNotFound(id) => write!(f, "Stream not found: {id}"),
+            Self::StreamAlreadyExists(id) => write!(f, "Stream already exists: {id}"),
+            Self::InvalidStreamId(id) => write!(f, "Invalid stream ID: {id}"),
+            Self::Config(message) => write!(f, "Configuration error: {message}"),
+            Self::InvalidFrame => write!(f, "Invalid frame format"),
+            Self::Timeout => write!(f, "Connection timeout"),
+            Self::BufferOverflow => write!(f, "Buffer overflow"),
+            Self::ProtocolViolation(message) => {
+                write!(f, "Protocol violation: {message}")
+            }
+            Self::InsufficientData => write!(f, "Insufficient data for frame parsing"),
+        }
+    }
+}
+
+impl std::error::Error for SmuxError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for SmuxError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e)
+    }
 }
 
 impl SmuxError {

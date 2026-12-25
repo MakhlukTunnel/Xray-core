@@ -1,11 +1,11 @@
 #[cfg(test)]
 mod tests {
+    use crate::common::crypto::x25519::{PublicKey, StaticSecret};
     use crate::proxy::wireguard::config::{DeviceConfig, PeerConfig};
     use crate::proxy::wireguard::device::Device;
     use std::sync::Arc;
     use tokio::net::UdpSocket;
     use tokio::sync::mpsc;
-    use x25519_dalek::{PublicKey, StaticSecret};
 
     fn ipv4_udp_packet(src: [u8; 4], dst: [u8; 4], payload: &[u8]) -> Vec<u8> {
         let total = 20 + 8 + payload.len();

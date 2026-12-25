@@ -153,14 +153,14 @@ async fn observe(address: &str, scenario: &str, capacity: usize) -> serde_json::
             settle(&hub).await;
             {
                 let mut cancelled = std::pin::pin!(hub.recv());
-                assert!(futures::poll!(cancelled.as_mut()).is_pending());
+                assert!(crate::poll_now!(cancelled.as_mut()).is_pending());
             }
             sender.send_to(b"cancelled-waiter", local).await.unwrap();
             settle(&hub).await;
             {
                 let cache = hub.cache.clone();
                 let mut cancelled = std::pin::pin!(hub.recv());
-                assert!(futures::poll!(cancelled.as_mut()).is_pending());
+                assert!(crate::poll_now!(cancelled.as_mut()).is_pending());
                 sender
                     .send_to(b"cancelled-committed-handoff", local)
                     .await
@@ -174,7 +174,7 @@ async fn observe(address: &str, scenario: &str, capacity: usize) -> serde_json::
                 .unwrap();
             }
             let mut recv = std::pin::pin!(hub.recv());
-            assert!(futures::poll!(recv.as_mut()).is_pending());
+            assert!(crate::poll_now!(recv.as_mut()).is_pending());
             sender.send_to(b"handoff", local).await.unwrap();
             let p = timeout(Duration::from_secs(4), recv)
                 .await

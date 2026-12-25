@@ -4,6 +4,7 @@ use super::common::{
 };
 use super::xor::{CtrStream, XorState, new_ctr};
 use crate::common::crypto::blake3;
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use crate::common::errors::{Error, Result};
 use crate::common::net::BoxStream;
 use ml_kem::{Decapsulate, Encapsulate, EncapsulationKey768, Kem, KeyExport, MlKem768};
@@ -11,7 +12,6 @@ use rand::Rng;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, SystemTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use x25519_dalek::{PublicKey, StaticSecret};
 
 enum NfsPKey {
     X25519([u8; 32]),

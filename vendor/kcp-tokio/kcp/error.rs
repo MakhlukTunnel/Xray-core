@@ -4,36 +4,27 @@
 //! config, and session variants needed by the async runtime layer.
 
 use std::fmt;
-use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, KcpError>;
 
 // ── Error types ─────────────────────────────────────────────────────────
 
-#[derive(Error, Debug)]
+#[derive(Debug)]
 pub enum KcpError {
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    Io(std::io::Error),
 
-    #[error("Protocol error: {message}")]
     Protocol { message: String },
 
-    #[error("Connection error: {kind}")]
     Connection { kind: ConnectionError },
 
-    #[error("Operation timed out after {timeout_ms}ms")]
     Timeout { timeout_ms: u64 },
 
-    #[error("Buffer error: {message}")]
     Buffer { message: String },
 
-    #[error("Configuration error: {message}")]
     Config { message: String },
 
-    #[error("Session error: {message}")]
     Session { message: String },
 
-    #[error("Internal error: {message}")]
     Internal { message: String },
 }
 
@@ -47,6 +38,38 @@ pub enum ConnectionError {
     HandshakeFailed,
     Timeout,
     NotConnected,
+}
+
+impl fmt::Display for KcpError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "I/O error: {e}"),
+            Self::Protocol { message } => write!(f, "Protocol error: {message}"),
+            Self::Connection { kind } => write!(f, "Connection error: {kind}"),
+            Self::Timeout { timeout_ms } => {
+                write!(f, "Operation timed out after {timeout_ms}ms")
+            }
+            Self::Buffer { message } => write!(f, "Buffer error: {message}"),
+            Self::Config { message } => write!(f, "Configuration error: {message}"),
+            Self::Session { message } => write!(f, "Session error: {message}"),
+            Self::Internal { message } => write!(f, "Internal error: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for KcpError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for KcpError {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
 }
 
 impl fmt::Display for ConnectionError {

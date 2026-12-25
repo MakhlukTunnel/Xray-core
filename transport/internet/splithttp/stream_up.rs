@@ -13,18 +13,21 @@ pub(super) fn body(cfg: &SplitHttpConfig, marked: bool, stop: CancellationToken)
     let interval =
         (marked && range.to > 0).then(|| Duration::from_secs(range.rand().max(0) as u64));
     let padding = cfg.padding_range();
-    let stream = futures::stream::unfold((stop, interval), move |(stop, interval)| async move {
-        tokio::select! {
-            biased;
-            _ = stop.cancelled() => None,
-            _ = async {
-                match interval {
-                    Some(interval) => tokio::time::sleep(interval).await,
-                    None => std::future::pending().await,
-                }
-            } => Some((Ok::<_, std::io::Error>(Frame::data(Bytes::from("X".repeat(padding.rand() as usize)))), (stop, interval))),
-        }
-    });
+    let stream = crate::common::stream_ext::unfold(
+        (stop, interval),
+        move |(stop, interval)| async move {
+            tokio::select! {
+                biased;
+                _ = stop.cancelled() => None,
+                _ = async {
+                    match interval {
+                        Some(interval) => tokio::time::sleep(interval).await,
+                        None => std::future::pending().await,
+                    }
+                } => Some((Ok::<_, std::io::Error>(Frame::data(Bytes::from("X".repeat(padding.rand() as usize)))), (stop, interval))),
+            }
+        },
+    );
     // No detached periodic task: dropping the HTTP body also drops its timer.
     StreamBody::new(Box::pin(stream)).boxed()
 }

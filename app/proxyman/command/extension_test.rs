@@ -53,7 +53,9 @@ async fn official_go_handler_api_adds_ssh_shadowsocks_trojan_over_slowdns() {
     )
     .unwrap();
     let private = [42; 32];
-    let public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(private));
+    let public = crate::common::crypto::x25519::PublicKey::from(
+        &crate::common::crypto::x25519::StaticSecret::from(private),
+    );
     for protocol in ["shadowsocks", "ssh", "trojan", "socks"] {
         tokio::time::timeout(Duration::from_secs(45),async {
             let config=serde_json::from_value(serde_json::json!({"outbounds":[{"tag":"direct","protocol":"freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8"]}]}}]})).unwrap();

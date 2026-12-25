@@ -357,7 +357,9 @@ mod tests {
         );
     }
     fn client_settings(address: SocketAddr, key: [u8; 32]) -> super::super::config::Settings {
-        let public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(key));
+        let public = crate::common::crypto::x25519::PublicKey::from(
+            &crate::common::crypto::x25519::StaticSecret::from(key),
+        );
         super::super::config::JsonSettings {
             domain: "t.example".into(),
             public_key: public
@@ -442,7 +444,9 @@ mod tests {
         let binary =
             std::env::var_os("XRAY_SLOWDNS_CARRIER_PEER").expect("set XRAY_SLOWDNS_CARRIER_PEER");
         let key = [42; 32];
-        let public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(key));
+        let public = crate::common::crypto::x25519::PublicKey::from(
+            &crate::common::crypto::x25519::StaticSecret::from(key),
+        );
         let public: String = public
             .as_bytes()
             .iter()

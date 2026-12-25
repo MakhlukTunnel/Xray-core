@@ -53,7 +53,6 @@ strip = "symbols"
 aes = { version = "0.9", default-features = false }
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 async-trait = "0.1"
-blake2 = { version = "0.11", default-features = false }
 brotli = { version = "3.5", default-features = false, features = ["std"] }
 bytes = "1.7"
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
@@ -61,14 +60,13 @@ ed25519-dalek = { version = "=3.0.0-pre.7", default-features = false, features =
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 # Certificate compression (RFC 8879) for Firefox uTLS profiles;
 # already in the lockfile transitively.
-futures = { version = "0.3", default-features = false, features = ["std", "async-await", "executor"] }
+# Stream trait only; combinators are own (common/stream_ext.rs).
+futures-core = { version = "0.3", default-features = false }
 h2 = { version = "=0.4.20", default-features = false, features = ["unstable"] }
 h3 = { version = "=0.0.9", default-features = false, features = ["i-implement-a-third-party-backend-and-opt-into-breaking-changes"] }
 h3-quinn = { version = "=0.0.12", default-features = false }
-hkdf = "0.13"
 http = "1"
 hyper = { version = "1.10", default-features = false, features = ["client", "server", "http1", "http2"] }
-hyper-util = { version = "0.1.20", default-features = false, features = ["tokio"] }
 kcp-tokio = { version = "=0.7.0", path = "vendor/kcp-tokio", default-features = false, features = ["tokio"] }
 ml-dsa = { version = "0.1", default-features = false }
 ml-kem = { version = "0.3", features = ["getrandom"] }
@@ -77,43 +75,40 @@ p256 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc"
 # ECH HPKE DHKEM P-384/P-521 (already in the lockfile transitively).
 p384 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
 p521 = { version = "=0.14.0-rc.9", default-features = false, features = ["alloc", "arithmetic"] }
-prost = "0.14"
+prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
 quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 quinn-proto = { version = "=0.11.19", default-features = false }
-rand = { version = "=0.10.4", default-features = false, features = ["std", "std_rng", "sys_rng", "thread_rng"] }
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+rand = { version = "=0.10.4", default-features = false, features = ["thread_rng"] }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 regex = { version = "1.10", default-features = false, features = ["std", "perf", "unicode"] }
 # XMC finalmask RSA-1024 login (password-derived key, PKCS#1 v1.5);
 # already in the tree via russh.
 rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }
-regex-syntax = "0.8"
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode"] }
 russh = { version = "=0.61.1", default-features = false, features = ["ring", "rsa", "flate2"] }
 # russh 0.61.1 uses curve RCs whose field traits precede primefield 0.14.0;
 # primefield 0.14.0-rc.9 arrives transitively via the pinned p256/p384/p521
 # above (lockfile), so no direct primefield pin is needed.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-pki-types = "1.8"
-serde = { version = "1.0", default-features = false, features = ["derive", "std", "alloc"] }
+serde = { version = "1.0", default-features = false, features = ["derive", "std"] }
 serde_json = "1.0"
-sha1 = "0.11"
 sha2 = "0.11"
-sha3 = { version = "0.11", default-features = false }
 smux = { version = "=0.2.0", path = "vendor/smux" }
-socket2 = { version = "=0.5.10", default-features = false, features = ["all"] }
+socket2 = { version = "=0.6.5", default-features = false, features = ["all"] }
 time = { version = "0.3", default-features = false, features = ["std"] }
-tokio = { version = "1.40", default-features = false, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1.40", default-features = false, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
-tokio-util = { version = "0.7", default-features = false, features = ["codec", "io", "rt"] }
+tokio-util = { version = "0.7", default-features = false, features = ["io"] }
 # Already in the tree via h2/quinn/kcp; direct dep for the own
 # fmt/EnvFilter subscriber in app/log/tracing_fmt.rs.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 webpki-roots = "1"
-x25519-dalek = { version = "2.0", default-features = false, features = ["static_secrets", "alloc", "zeroize"] }
 zstd = { version = "=0.14.4", default-features = false }
 # Keep reviewed transport and SSH patches in-tree.
 [patch.crates-io]
 mio = { path = "vendor/mio", version = "=1.2.5" }
-socket2 = { path = "vendor/socket2", version = "=0.5.10" }
+socket2 = { path = "vendor/socket2", version = "=0.6.5" }
 h2 = { path = "vendor/h2", version = "=0.4.20" }
 russh = { path = "vendor/russh/russh", version = "=0.61.1" }
 kcp-core = { path = "vendor/kcp-core", version = "=0.3.0" }
@@ -191,4 +186,4 @@ while_let_loop = "allow"
 zombie_processes = "allow"
 
 [dev-dependencies]
-tokio = { version = "1.40", default-features = false, features = ["test-util"] }
+tokio = { version = "1.40", default-features = false, features = ["process", "test-util"] }

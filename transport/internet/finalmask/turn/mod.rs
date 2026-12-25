@@ -4,12 +4,12 @@
 //! ChannelBind after 4 sends, refresh/permission/channel renewal,
 //! shared allocation per config with idle deallocation.
 
+use crate::common::crypto::hash::Sha1;
 use crate::common::{
     crypto::md5::{Digest as _, Md5},
     errors::{Error, Result},
     hex::crc32,
 };
-use sha1::{Digest as _, Sha1};
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
@@ -289,7 +289,7 @@ fn hmac_sha1(key: &[u8], data: &[u8]) -> [u8; 20] {
     let mut outer = Sha1::new();
     outer.update(block.iter().map(|b| b ^ 0x5c).collect::<Vec<_>>());
     outer.update(inner_digest);
-    outer.finalize().into()
+    outer.finalize()
 }
 
 struct Auth {

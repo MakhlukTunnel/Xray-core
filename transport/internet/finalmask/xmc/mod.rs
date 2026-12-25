@@ -11,12 +11,12 @@
 //! 1-byte padding frame per tick. Server also answers status and
 //! pre-1.7 legacy pings like vanilla.
 
+use crate::common::crypto::hash::Sha1;
 use crate::common::errors::{Error, Result};
 use crate::common::net::{Address, BoxStream, Destination};
 use aes::cipher::{BlockCipherEncrypt, KeyInit as BlockKeyInit};
 use rand::{Rng, RngExt};
-use sha1::{Digest as _, Sha1};
-use sha2::Sha256;
+use sha2::{Digest as _, Sha256};
 use std::collections::{HashMap, VecDeque};
 use std::io::Read as _;
 use std::sync::{Arc, LazyLock, Mutex as StdMutex};
@@ -2175,8 +2175,13 @@ fn parse_ygg_public_key(value: &str) -> Result<rsa::RsaPublicKey> {
 fn verify_ygg_property(key: &rsa::RsaPublicKey, value: &str, signature: &str) -> Result<()> {
     let raw = crate::common::base64::decode(signature.as_bytes())
         .map_err(|e| msg(format!("decode property signature: {e}")))?;
-    let digest = Sha1::digest(value.as_bytes());
-    key.verify(rsa::Pkcs1v15Sign::new::<Sha1>(), &digest, &raw)
+    // DigestInfo prefix for SHA-1 (RFC 8017) with the own SHA-1;
+    // new_unprefixed verifies exactly these bytes.
+    let mut digest_info = vec![
+        0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14,
+    ];
+    digest_info.extend_from_slice(&Sha1::digest(value.as_bytes()));
+    key.verify(rsa::Pkcs1v15Sign::new_unprefixed(), &digest_info, &raw)
         .map_err(|e| msg(format!("verify property signature: {e}")))
 }
 

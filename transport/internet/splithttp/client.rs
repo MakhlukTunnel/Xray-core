@@ -3,6 +3,7 @@ use super::{
     http::{self, Body, Reader},
     request,
 };
+use crate::common::hyper_rt::TokioIo;
 use crate::{
     common::{
         errors::Result,
@@ -13,7 +14,6 @@ use crate::{
     },
 };
 use async_trait::async_trait;
-use hyper_util::rt::TokioIo;
 use std::{
     net::SocketAddr,
     pin::Pin,

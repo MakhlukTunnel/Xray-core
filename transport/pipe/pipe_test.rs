@@ -19,9 +19,9 @@ mod tests {
 
 #[tokio::test]
 async fn state_and_admission_match_actual_go_pipe_fixtures() {
+    use crate::common::stream_ext::FutureExt;
     use crate::common::{buf::Buffer, errors::Error};
     use crate::transport::pipe::{PipeOption, new_pipe};
-    use futures::FutureExt;
     let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../testing/interop/pipe/testdata/xray_pipe.json"
     ))
@@ -142,11 +142,11 @@ async fn zero_limit_and_close_wake_all_blocked_writers_without_lost_signals() {
 
 #[tokio::test(start_paused = true)]
 async fn error_slot_is_bounded_data_precedes_error_and_timeout_reader_preserves_it() {
+    use crate::common::stream_ext::FutureExt;
     use crate::{
         common::{buf::Buffer, errors::Error},
         transport::pipe::new_with_options,
     };
-    use futures::FutureExt;
     let (reader, writer) = new_with_options(vec![]);
     reader.return_an_error(Error::Message("first".into())).await;
     let second = reader.return_an_error(Error::Message("second".into()));

@@ -3,9 +3,9 @@
 
 use crate::common::errors::{Error, Result};
 use crate::common::http_body::{BodyExt, Full};
+use crate::common::hyper_rt::TokioIo;
 use bytes::Bytes;
 use hyper::body::Incoming;
-use hyper_util::rt::TokioIo;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;

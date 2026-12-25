@@ -238,11 +238,11 @@ impl Drop for PipeStream {
 #[cfg(test)]
 mod pipe_tests {
     use super::*;
+    use crate::common::stream_ext::FutureExt;
     use crate::{
         common::buf::Buffer,
         transport::pipe::{PipeOption, new_pipe},
     };
-    use futures::FutureExt;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     fn pair(limit: i32) -> (PipeStream, Reader, Writer) {
         let (incoming, incoming_writer) = new_pipe(PipeOption {

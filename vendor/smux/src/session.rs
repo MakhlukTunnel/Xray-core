@@ -7,8 +7,9 @@ use crate::{
     stream::{Stream, StreamFlow},
 };
 use bytes::Bytes;
-use dashmap::DashMap;
 use futures::{SinkExt, StreamExt};
+use std::collections::HashMap;
+use std::sync::RwLock;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering},
@@ -101,7 +102,7 @@ pub struct Session {
 #[derive(Debug)]
 struct SessionInner {
     /// Active streams mapped by stream ID to their state
-    streams: DashMap<u32, StreamState>,
+    streams: RwLock<HashMap<u32, StreamState>>,
     /// Session configuration
     config: Arc<Config>,
     /// Sender for accepting new streams initiated by peer
@@ -291,7 +292,7 @@ impl Session {
 
         // Create session inner
         let inner = Arc::new(SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::clone(&config),
             incoming_streams_tx,
             incoming_streams_rx,
@@ -390,7 +391,11 @@ impl Session {
         };
 
         // Add to streams map
-        self.inner.streams.insert(stream_id, stream_state);
+        self.inner
+            .streams
+            .write()
+            .unwrap()
+            .insert(stream_id, stream_state);
 
         // Send SYN frame
         let syn_frame = Frame::new_syn(self.inner.config.version, stream_id);
@@ -522,11 +527,12 @@ impl Drop for Session {
 impl SessionInner {
     fn close(&self) {
         self.state.close();
-        for stream in &self.streams {
+        let mut streams = self.streams.write().unwrap();
+        for stream in streams.values() {
             stream.flow.writer.wake();
         }
         // Disconnect/wake pending reads after delivering already queued data.
-        self.streams.clear();
+        streams.clear();
     }
     /// Get the next available stream ID
     fn next_stream_id(&self) -> Result<u32> {
@@ -618,11 +624,11 @@ where
             _ = inner.state.window_updates.notified() => {
                 // A dropped stream still owes its queued data and FIN. Keep its flow
                 // until flushed; sending FIN ahead of queued PSH would truncate data.
-                let finished: Vec<_> = inner.streams.iter().filter_map(|entry| {
+                let finished: Vec<_> = inner.streams.read().unwrap().iter().filter_map(|(id, entry)| {
                     let flow = &entry.flow;
                     (flow.dropped.load(Ordering::Acquire) && !flow.fin_queued.load(Ordering::Acquire)
                         && flow.sent.load(Ordering::Acquire) == flow.flushed.load(Ordering::Acquire))
-                        .then(|| (*entry.key(), flow.clone()))
+                        .then(|| (*id, flow.clone()))
                 }).collect();
                 for (id, flow) in finished {
                     let result = tokio::select! {
@@ -633,13 +639,13 @@ where
                     flow.fin_queued.store(true, Ordering::Release);
                     flow.fin_flushed.store(true, Ordering::Release);
                 }
-                inner.streams.retain(|_, stream| !(stream.flow.dropped.load(Ordering::Acquire) && stream.flow.fin_flushed.load(Ordering::Acquire)));
-                let updates: Vec<Frame> = inner.streams.iter().filter_map(|entry| {
+                inner.streams.write().unwrap().retain(|_, stream| !(stream.flow.dropped.load(Ordering::Acquire) && stream.flow.fin_flushed.load(Ordering::Acquire)));
+                let updates: Vec<Frame> = inner.streams.read().unwrap().iter().filter_map(|(id, entry)| {
                     if inner.config.version != 2 { return None; }
                     let consumed = entry.flow.consumed.load(Ordering::Acquire);
                     let previous = entry.flow.advertised.swap(consumed, Ordering::AcqRel);
                     (consumed != previous).then(|| Frame::new_upd(
-                        2, *entry.key(), consumed, inner.config.max_stream_buffer as u32,
+                        2, *id, consumed, inner.config.max_stream_buffer as u32,
                     ))
                 }).collect();
                 for frame in updates {
@@ -657,7 +663,7 @@ where
                 match result {
                     Ok(frame) => {
                         inner.state.send_capacity.notify_waiters();
-                        let flow = inner.streams.get(&frame.stream_id).map(|s| s.flow.clone());
+                        let flow = inner.streams.read().unwrap().get(&frame.stream_id).map(|s| s.flow.clone());
                         let bytes = if frame.cmd == Command::Psh { frame.data.len() as u32 } else { 0 };
                         let fin = frame.cmd == Command::Fin;
                         let result = tokio::select! {
@@ -715,7 +721,7 @@ async fn handle_syn_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
     inner.validate_peer_stream_id(stream_id)?;
 
     // Check if stream already exists
-    if inner.streams.contains_key(&stream_id) {
+    if inner.streams.read().unwrap().contains_key(&stream_id) {
         return Err(SmuxError::StreamAlreadyExists(stream_id));
     }
 
@@ -738,7 +744,11 @@ async fn handle_syn_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
     };
 
     // Add to streams map
-    inner.streams.insert(stream_id, stream_state);
+    inner
+        .streams
+        .write()
+        .unwrap()
+        .insert(stream_id, stream_state);
 
     // Send to accept channel
     let accepted = tokio::select! {
@@ -747,7 +757,7 @@ async fn handle_syn_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
     };
     if !accepted {
         // Accept channel is closed, remove from streams map
-        inner.streams.remove(&stream_id);
+        inner.streams.write().unwrap().remove(&stream_id);
         return Err(SmuxError::SessionClosed);
     }
 
@@ -759,7 +769,7 @@ async fn handle_fin_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
     let stream_id = frame.stream_id;
 
     // Find the stream and mark it as read-closed
-    if let Some((_, stream_state)) = inner.streams.remove(&stream_id) {
+    if let Some(stream_state) = inner.streams.write().unwrap().remove(&stream_id) {
         // Once removed, neither UPD nor session.close can wake this writer.
         // Publish terminal state before waking it; queued reads still drain.
         stream_state.flow.peer_closed.store(true, Ordering::Release);
@@ -809,15 +819,21 @@ async fn handle_psh_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
     }
 
     // Now process the frame
-    if let Some(stream_state) = inner.streams.get(&stream_id) {
-        match stream_state.data_tx.send_async(frame.data).await {
+    let target = inner
+        .streams
+        .read()
+        .unwrap()
+        .get(&stream_id)
+        .map(|s| (s.data_tx.clone(), s.flow.clone()));
+    if let Some((data_tx, flow)) = target {
+        match data_tx.send_async(frame.data).await {
             Ok(_) => {
                 // Data successfully sent to stream
             }
             Err(_) => {
                 // Stream receiver is closed, return tokens and remove from map
                 inner.state.return_tokens(data_len);
-                stream_state.flow.dropped.store(true, Ordering::Release);
+                flow.dropped.store(true, Ordering::Release);
                 inner.state.request_window_update();
             }
         }
@@ -832,10 +848,16 @@ async fn handle_psh_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()>
 /// Handle UPD frame (flow control update)
 async fn handle_upd_frame(frame: Frame, inner: &Arc<SessionInner>) -> Result<()> {
     if let Command::Upd { consumed, window } = frame.cmd {
-        if let Some(stream) = inner.streams.get(&frame.stream_id) {
-            stream.flow.peer_window.store(window, Ordering::Release);
-            stream.flow.peer_consumed.store(consumed, Ordering::Release);
-            stream.flow.writer.wake();
+        let flow = inner
+            .streams
+            .read()
+            .unwrap()
+            .get(&frame.stream_id)
+            .map(|s| s.flow.clone());
+        if let Some(flow) = flow {
+            flow.peer_window.store(window, Ordering::Release);
+            flow.peer_consumed.store(consumed, Ordering::Release);
+            flow.writer.wake();
         }
     }
     // If stream not found, ignore the frame
@@ -984,7 +1006,7 @@ mod tests {
     #[test]
     fn test_client_stream_id_generation() {
         let inner = SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::new(test_config()),
             incoming_streams_tx: flume::bounded(1).0,
             incoming_streams_rx: flume::bounded(1).1,
@@ -1002,7 +1024,7 @@ mod tests {
     #[test]
     fn test_server_stream_id_generation() {
         let inner = SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::new(test_config()),
             incoming_streams_tx: flume::bounded(1).0,
             incoming_streams_rx: flume::bounded(1).1,
@@ -1020,7 +1042,7 @@ mod tests {
     #[test]
     fn test_stream_id_overflow() {
         let inner = SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::new(test_config()),
             incoming_streams_tx: flume::bounded(1).0,
             incoming_streams_rx: flume::bounded(1).1,
@@ -1035,7 +1057,7 @@ mod tests {
     #[test]
     fn test_peer_stream_id_validation() {
         let client_inner = SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::new(test_config()),
             incoming_streams_tx: flume::bounded(1).0,
             incoming_streams_rx: flume::bounded(1).1,
@@ -1045,7 +1067,7 @@ mod tests {
             state: SessionState::new(1024),
         };
         let server_inner = SessionInner {
-            streams: DashMap::new(),
+            streams: RwLock::new(HashMap::new()),
             config: Arc::new(test_config()),
             incoming_streams_tx: flume::bounded(1).0,
             incoming_streams_rx: flume::bounded(1).1,

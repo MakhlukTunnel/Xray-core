@@ -174,8 +174,8 @@ fn smux_config() -> smux::Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::crypto::x25519::{PublicKey, StaticSecret};
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
-    use x25519_dalek::{PublicKey, StaticSecret};
 
     const PRIVATE: [u8; 32] = [31; 32];
 

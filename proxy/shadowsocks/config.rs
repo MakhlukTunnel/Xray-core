@@ -1,4 +1,5 @@
 //! Account and cipher configuration from Xray-core `proxy/shadowsocks/config.go`.
+use crate::common::crypto::hash::hkdf_sha1;
 use crate::common::crypto::md5::{Digest, Md5};
 use crate::common::errors::{Error, Result};
 use aes_gcm::{
@@ -8,9 +9,7 @@ use aes_gcm::{
 use chacha20poly1305::{
     ChaCha20Poly1305, Key as ChaChaKey, Nonce as ChaChaNonce, XChaCha20Poly1305, XNonce,
 };
-use hkdf::Hkdf;
 use serde::{Deserialize, Serialize};
-use sha1::Sha1;
 const TAG: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum CipherType {
@@ -191,8 +190,7 @@ pub fn evp_bytes_to_key(password: &[u8], length: usize) -> Vec<u8> {
 }
 
 pub fn derive_subkey(key: &[u8], salt: &[u8], output: &mut [u8]) -> Result<()> {
-    Hkdf::<Sha1>::new(Some(salt), key)
-        .expand(b"ss-subkey", output)
+    hkdf_sha1(Some(salt), key, b"ss-subkey", output)
         .map_err(|error| Error::Crypto(format!("HKDF subkey derivation failed: {error}")))?;
     Ok(())
 }

@@ -41,6 +41,8 @@ version = "1.7"
 
 [dependencies.tracing]
 version = "0.1"
+default-features = false
+features = ["std"]
 optional = true
 
 # Keep this vendored crate outside the application workspace.

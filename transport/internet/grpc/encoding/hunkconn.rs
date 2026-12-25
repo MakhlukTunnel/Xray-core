@@ -1,8 +1,6 @@
 use super::encoding::{MAX_MESSAGE_SIZE, decode_hunk_message, encode_hunk_frame};
 use super::remoteaddr::{GrpcPeerContext, local_addr_from_context, remote_addr_from_context};
 use bytes::{Bytes, BytesMut};
-use futures::channel::mpsc;
-use futures::{Sink, StreamExt};
 use std::collections::VecDeque;
 use std::future::Future;
 use std::io;
@@ -10,6 +8,7 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::sync::mpsc;
 
 /// Counterpart of Go `encoding.NewHunkConn`: the connection's
 /// remote/local addresses are resolved from the stream context at
@@ -70,11 +69,21 @@ pub enum GrpcStreamSide {
 /// DATA is polled while a decoded payload is still unread.
 enum WriteMsg {
     Data(Bytes),
-    Close,
 }
 
 pub struct GrpcHunkStream {
-    write_tx: mpsc::Sender<WriteMsg>,
+    write_tx: Option<mpsc::Sender<WriteMsg>>,
+    /// In-flight channel reservation for `pending_write`
+    /// backpressure (tokio mpsc has no poll_ready Sink surface).
+    write_reserve: Option<
+        Pin<
+            Box<
+                dyn Future<Output = Result<mpsc::OwnedPermit<WriteMsg>, mpsc::error::SendError<()>>>
+                    + Send
+                    + Sync,
+            >,
+        >,
+    >,
     recv: Option<h2::RecvStream>,
     /// Client side only: response headers not yet received.
     /// grpc-go's server sends headers lazily (on first Send), and
@@ -106,7 +115,8 @@ impl GrpcHunkStream {
         side: GrpcStreamSide,
     ) -> Self {
         Self {
-            write_tx: spawn_writer(send, side),
+            write_tx: Some(spawn_writer(send, side)),
+            write_reserve: None,
             recv: Some(recv),
             pending_response: None,
             multi,
@@ -127,7 +137,8 @@ impl GrpcHunkStream {
         multi: bool,
     ) -> Self {
         Self {
-            write_tx: spawn_writer(send, GrpcStreamSide::Client),
+            write_tx: Some(spawn_writer(send, GrpcStreamSide::Client)),
+            write_reserve: None,
             recv: None,
             pending_response: Some(response),
             multi,
@@ -146,23 +157,31 @@ impl GrpcHunkStream {
         if self.pending_write.is_none() {
             return Poll::Ready(Ok(()));
         }
-        match Pin::new(&mut self.write_tx).poll_ready(cx) {
-            Poll::Ready(Ok(())) => {}
-            Poll::Ready(Err(_)) => {
+        if self.write_reserve.is_none() {
+            let Some(tx) = self.write_tx.as_ref() else {
                 return Poll::Ready(Err(io::Error::new(
                     io::ErrorKind::BrokenPipe,
                     "gRPC stream closed",
                 )));
-            }
-            Poll::Pending => return Poll::Pending,
+            };
+            self.write_reserve = Some(Box::pin(tx.clone().reserve_owned()));
         }
-        let frame = self.pending_write.take().expect("pending");
-        match Pin::new(&mut self.write_tx).start_send(WriteMsg::Data(frame)) {
-            Ok(()) => Poll::Ready(Ok(())),
-            Err(_) => Poll::Ready(Err(io::Error::new(
-                io::ErrorKind::BrokenPipe,
-                "gRPC stream closed",
-            ))),
+        let reserve = self.write_reserve.as_mut().expect("reserve set");
+        match reserve.as_mut().poll(cx) {
+            Poll::Ready(Ok(permit)) => {
+                self.write_reserve = None;
+                let frame = self.pending_write.take().expect("pending");
+                permit.send(WriteMsg::Data(frame));
+                Poll::Ready(Ok(()))
+            }
+            Poll::Ready(Err(_)) => {
+                self.write_reserve = None;
+                Poll::Ready(Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "gRPC stream closed",
+                )))
+            }
+            Poll::Pending => Poll::Pending,
         }
     }
 
@@ -360,15 +379,9 @@ impl AsyncWrite for GrpcHunkStream {
             Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
             Poll::Pending => return Poll::Pending,
         }
-        match Pin::new(&mut self.write_tx).poll_ready(cx) {
-            Poll::Ready(Ok(())) => {}
-            Poll::Ready(Err(_)) => {
-                self.write_closed = true;
-                return Poll::Ready(Ok(()));
-            }
-            Poll::Pending => return Poll::Pending,
-        }
-        let _ = Pin::new(&mut self.write_tx).start_send(WriteMsg::Close);
+        // Dropping the sender half-closes after the writer drains
+        // queued frames, same as an explicit Close message.
+        self.write_tx = None;
         self.write_closed = true;
         Poll::Ready(Ok(()))
     }
@@ -381,12 +394,12 @@ impl AsyncWrite for GrpcHunkStream {
 fn spawn_writer(mut send: h2::SendStream<Bytes>, side: GrpcStreamSide) -> mpsc::Sender<WriteMsg> {
     let (tx, mut rx) = mpsc::channel::<WriteMsg>(4);
     tokio::spawn(async move {
-        while let Some(msg) = rx.next().await {
+        while let Some(msg) = rx.recv().await {
             match msg {
                 WriteMsg::Data(mut frame) => {
                     while !frame.is_empty() {
                         send.reserve_capacity(frame.len());
-                        let capacity = futures::future::poll_fn(|cx| send.poll_capacity(cx)).await;
+                        let capacity = std::future::poll_fn(|cx| send.poll_capacity(cx)).await;
                         match capacity {
                             Some(Ok(capacity)) if capacity > 0 => {
                                 let size = capacity.min(frame.len());
@@ -399,7 +412,6 @@ fn spawn_writer(mut send: h2::SendStream<Bytes>, side: GrpcStreamSide) -> mpsc::
                         }
                     }
                 }
-                WriteMsg::Close => break,
             }
         }
         match side {

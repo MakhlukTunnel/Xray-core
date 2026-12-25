@@ -64,7 +64,9 @@ async fn run_matrix(go: bool) {
         }
     });
     let private = [42; 32];
-    let public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(private));
+    let public = crate::common::crypto::x25519::PublicKey::from(
+        &crate::common::crypto::x25519::StaticSecret::from(private),
+    );
     let public: String = public
         .as_bytes()
         .iter()

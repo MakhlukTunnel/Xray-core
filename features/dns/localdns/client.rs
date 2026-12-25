@@ -430,7 +430,7 @@ impl ControlledResolver {
         if let Some(local) = bind {
             socket.bind(&local_addr(local, server).into())?;
         }
-        socket.set_nodelay(true)?;
+        socket.set_tcp_nodelay(true)?;
         let socket = tokio::net::TcpSocket::from_std_stream(socket.into());
         let timeout = timeout.unwrap_or(DIAL_TIMEOUT).min(DIAL_TIMEOUT);
         tokio::time::timeout(timeout, socket.connect(server)).await?

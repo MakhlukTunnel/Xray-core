@@ -80,7 +80,7 @@ async fn websocket_raw_request_ordinary_skips_preludes_then_validates_accept_key
                 })
                 .unwrap();
             use crate::common::base64::Engine;
-            use sha1::{Digest, Sha1};
+            use crate::common::crypto::hash::Sha1;
             let key = if valid {
                 crate::common::base64::engine::general_purpose::STANDARD.encode(Sha1::digest(
                     format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes(),

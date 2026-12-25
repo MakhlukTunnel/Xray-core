@@ -26,19 +26,15 @@ pub fn generate_chacha20poly1305_key(b: &[u8]) -> [u8; 32] {
 }
 
 pub struct ShakeSizeParser {
-    reader: sha3::Shake128Reader,
+    reader: crate::common::crypto::hash::Shake128,
 }
 impl ShakeSizeParser {
     pub fn new(nonce: &[u8]) -> Self {
-        use sha3::digest::{ExtendableOutput, Update};
-        let mut shake = sha3::Shake128::default();
+        let mut shake = crate::common::crypto::hash::Shake128::new();
         shake.update(nonce);
-        Self {
-            reader: shake.finalize_xof(),
-        }
+        Self { reader: shake }
     }
     fn next_mask(&mut self) -> u16 {
-        use sha3::digest::XofReader;
         let mut bytes = [0; 2];
         self.reader.read(&mut bytes);
         u16::from_be_bytes(bytes)

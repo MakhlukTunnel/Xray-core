@@ -1,16 +1,18 @@
---- a/Cargo.toml
-+++ b/Cargo.toml
-@@ -88,6 +88,7 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2006-07-24 01:21:28.000000000 +0000
++++ b/Cargo.toml	2026-12-25 13:21:37.618940119 +0000
+@@ -95,6 +95,7 @@
  
  [target."cfg(windows)".dependencies.windows-sys]
- version = "0.52"
+ version = ">=0.60, <0.62"
 +default-features = false
  features = [
      "Win32_Foundation",
      "Win32_Networking_WinSock",
---- a/src/socket.rs
-+++ b/src/socket.rs
-@@ -656,6 +656,20 @@
+diff -ruN a/src/socket.rs b/src/socket.rs
+--- a/src/socket.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/socket.rs	2026-12-25 13:21:18.002058624 +0000
+@@ -637,6 +637,20 @@
          sys::recvmsg(self.as_raw(), msg, flags)
      }
  
@@ -31,13 +33,10 @@
      /// Sends data on the socket to a connected peer.
      ///
      /// This is typically used on TCP sockets or datagram sockets which have
-@@ -1080,6 +1094,22 @@
-                 sys::SOL_SOCKET,
-                 sys::SO_REUSEADDR,
-                 reuse as c_int,
-+            )
-+        }
-+    }
+@@ -1132,6 +1146,22 @@
+             )
+         }
+     }
 +
 +    /// Set value for the `SO_EXCLUSIVEADDRUSE` option on this socket.
 +    ///
@@ -51,17 +50,21 @@
 +                sys::SOL_SOCKET,
 +                sys::SO_EXCLUSIVEADDRUSE,
 +                exclusive as c_int,
-             )
-         }
-     }
---- a/src/sys/unix.rs
-+++ b/src/sys/unix.rs
-@@ -1153,6 +1153,39 @@
++            )
++        }
++    }
+ 
+     /// Get the value of the `SO_SNDBUF` option on this socket.
+     ///
+diff -ruN a/src/sys/unix.rs b/src/sys/unix.rs
+--- a/src/sys/unix.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/sys/unix.rs	2026-12-25 13:21:37.619818688 +0000
+@@ -1159,6 +1159,39 @@
  }
  
- #[cfg(not(target_os = "redox"))]
+ #[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
 +pub(crate) fn recv_from_with_control(
-+    fd: Socket,
++    fd: RawSocket,
 +    payload: &mut [u8],
 +    control: &mut [u8],
 +) -> io::Result<(usize, usize, c_int, SockAddr)> {
@@ -92,17 +95,14 @@
 +    Ok((n, msg.control_len(), msg.inner.msg_flags, addr))
 +}
 +
-+#[cfg(not(target_os = "redox"))]
++#[cfg(not(any(target_os = "redox", target_os = "wasi", target_os = "horizon")))]
  pub(crate) fn recvmsg(
-     fd: Socket,
+     fd: RawSocket,
      msg: &mut MsgHdrMut<'_, '_, '_>,
-@@ -1783,6 +1816,48 @@
-                 0 => None,
-                 p => Some(Protocol(p)),
-             })
-+        }
-+    }
-+
+@@ -1734,6 +1767,48 @@
+         }
+     }
+ 
 +    /// Read a TCP socket's original destination before Linux NAT redirection.
 +    #[cfg(all(feature = "all", target_os = "linux"))]
 +    pub fn original_destination(&self, ipv6: bool) -> io::Result<SockAddr> {
@@ -142,17 +142,21 @@
 +                libc::IPV6_RECVORIGDSTADDR,
 +                enabled as c_int,
 +            )
-         }
-     }
- 
---- a/src/sys/windows.rs
-+++ b/src/sys/windows.rs
-@@ -83,6 +83,8 @@
++        }
++    }
++
+     /// Gets the value for the `SO_MARK` option on this socket.
+     ///
+     /// This value gets the socket mark field for each packet sent through
+diff -ruN a/src/sys/windows.rs b/src/sys/windows.rs
+--- a/src/sys/windows.rs	2006-07-24 01:21:28.000000000 +0000
++++ b/src/sys/windows.rs	2026-12-25 13:21:37.619228041 +0000
+@@ -93,6 +93,8 @@
  };
  pub(crate) const IPPROTO_IP: c_int = windows_sys::Win32::Networking::WinSock::IPPROTO_IP as c_int;
  pub(crate) const SOL_SOCKET: c_int = windows_sys::Win32::Networking::WinSock::SOL_SOCKET as c_int;
 +/// `SO_EXCLUSIVEADDRUSE` is defined by Winsock as `~SO_REUSEADDR`.
 +pub(crate) const SO_EXCLUSIVEADDRUSE: c_int = !SO_REUSEADDR;
  
- /// Type used in set/getsockopt to retrieve the `TCP_NODELAY` option.
- ///
+ // This is so we can special case MaybeUninit::assume_init for Bool.
+ // See Bool for why.

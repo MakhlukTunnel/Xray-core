@@ -1,7 +1,7 @@
 use super::*;
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use std::time::Duration;
 use tokio::time::timeout;
-use x25519_dalek::{PublicKey, StaticSecret};
 
 const SECRET: [u8; 32] = [9; 32];
 const DEADLINE: Duration = Duration::from_secs(10);

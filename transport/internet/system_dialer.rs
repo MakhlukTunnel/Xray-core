@@ -323,7 +323,7 @@ fn prepare_udp_socket(
 }
 
 async fn connect_socket(socket: socket2::Socket, target: SocketAddr) -> Result<TcpStream> {
-    socket.set_nodelay(true)?;
+    socket.set_tcp_nodelay(true)?;
     let socket = tokio::net::TcpSocket::from_std_stream(socket.into());
     let stream = tokio::time::timeout(std::time::Duration::from_secs(16), socket.connect(target))
         .await

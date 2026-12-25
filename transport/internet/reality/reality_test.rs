@@ -7,8 +7,8 @@ mod tests {
         post_handshake_lens, proxy_protocol_header, rand_between, resolve_reality_dest,
         seal_session_id, spider_href_paths,
     };
+    use crate::common::crypto::x25519::{PublicKey, StaticSecret};
     use rand::Rng;
-    use x25519_dalek::{PublicKey, StaticSecret};
 
     #[test]
     fn test_reality_ecdh_hkdf_session_id_roundtrip() {
@@ -663,10 +663,8 @@ mod tests {
                 rcgen::CertificateParams::new(vec!["www.example.com".to_string()]).unwrap();
             let cert = params.self_signed(&key_a).unwrap();
             let mut cert_der = cert.der().to_vec();
-            use hkdf::hmac::{Hmac, KeyInit, Mac};
-            let mut mac = <Hmac<sha2::Sha512> as KeyInit>::new_from_slice(&auth_key).unwrap();
-            mac.update(key_a.public_key_raw());
-            let signature = mac.finalize().into_bytes();
+            let signature =
+                crate::common::crypto::hash::hmac_sha512(&auth_key, key_a.public_key_raw());
             let len = cert_der.len();
             cert_der[len - 64..].copy_from_slice(&signature);
             // Serve it with key B: CertificateVerify will not

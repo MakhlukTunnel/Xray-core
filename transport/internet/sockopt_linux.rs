@@ -83,7 +83,7 @@ pub fn apply_outbound_socket_options(
     socket: &socket2::Socket,
     opts: &SocketOptions,
 ) -> Result<()> {
-    let _ = socket.set_nodelay(true);
+    let _ = socket.set_tcp_nodelay(true);
     if opts.mark != 0 {
         let _ = socket.set_mark(opts.mark);
     }

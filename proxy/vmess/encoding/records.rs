@@ -1,10 +1,9 @@
 //! VMess body records (Xray's chunk masking, global padding and AEAD).
+use crate::common::crypto::hash::Shake128;
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes128Gcm, Nonce};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
 use rand::Rng;
-use sha3::digest::{ExtendableOutput, Update, XofReader};
-use sha3::{Shake128, Shake128Reader};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 const MAX_PAYLOAD: usize = 8192 - 2 - 16 - 63;
@@ -77,7 +76,7 @@ pub(crate) struct Records {
     body: AeadCipher,
     iv: [u8; 12],
     counter: u16,
-    mask: Option<Shake128Reader>,
+    mask: Option<Shake128>,
     padding: bool,
 }
 impl Records {
@@ -92,9 +91,9 @@ impl Records {
         let mut nonce = [0u8; 12];
         nonce.copy_from_slice(&iv[..12]);
         let mask = if option & 0x04 != 0 {
-            let mut shake = Shake128::default();
+            let mut shake = Shake128::new();
             shake.update(iv);
-            Some(shake.finalize_xof())
+            Some(shake)
         } else {
             None
         };

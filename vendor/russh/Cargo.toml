@@ -11,7 +11,7 @@ bytes = "1.7"
 digest = "0.11.0-rc.5"
 delegate = "0.13"
 env_logger = "0.11"
-futures = "0.3"
+futures = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.13"
 log = "0.4.11"
 rand = { version = "0.10", default-features = false, features = ["thread_rng"] }

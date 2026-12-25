@@ -1078,12 +1078,14 @@ async fn tcp_dns_uses_one_deadline_across_response_length_and_body() {
         async fn connect(&self, _: &SessionContext) -> Result<BoxStream> {
             let header = vec![0, 12];
             let response = vec![0; 12];
-            let chunks =
-                futures::stream::unfold(vec![response, header], |mut remaining| async move {
+            let chunks = crate::common::stream_ext::unfold(
+                vec![response, header],
+                |mut remaining| async move {
                     let next = remaining.pop()?;
                     tokio::time::sleep(Duration::from_millis(70)).await;
                     Some((Ok::<_, std::io::Error>(bytes::Bytes::from(next)), remaining))
-                });
+                },
+            );
             let reader = tokio_util::io::StreamReader::new(Box::pin(chunks));
             Ok(Box::pin(CncConnection::new(
                 reader,

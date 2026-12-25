@@ -1,6 +1,6 @@
 use crate::common::http_body::{BodyExt, Empty, Full, StreamBody, combinators::BoxBody};
+use crate::common::stream_ext::TryStreamExt;
 use bytes::Bytes;
-use futures::TryStreamExt;
 use hyper::body::{Frame, Incoming};
 use std::{io, pin::Pin};
 use tokio::io::AsyncRead;

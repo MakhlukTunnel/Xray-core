@@ -32,7 +32,7 @@ impl CapsuleSendStream for H2SendStream {
             let mut remaining = data;
             while !remaining.is_empty() {
                 self.0.reserve_capacity(remaining.len());
-                let capacity = futures::future::poll_fn(|cx| self.0.poll_capacity(cx))
+                let capacity = std::future::poll_fn(|cx| self.0.poll_capacity(cx))
                     .await
                     .ok_or_else(|| Error::Message("connect-ip: http2 stream closed".into()))?
                     .map_err(|e| Error::Message(e.to_string()))?;

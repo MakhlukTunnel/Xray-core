@@ -856,7 +856,7 @@ async fn json_builder_applies_dns_settings_and_selected_user_level_idle_policy()
 
 #[tokio::test]
 async fn udp_return_obeys_incoming_zero_buffer_policy_and_close_unblocks_write() {
-    use futures::FutureExt;
+    use crate::common::stream_ext::FutureExt;
     let settings: crate::infra::conf::dns_proxy::DnsProxyConfig =
         serde_json::from_value(serde_json::json!({"rules":[{"action":"return","rCode":5}]}))
             .unwrap();

@@ -10,11 +10,12 @@
 //! those two patterns of `Noise_{NK,NN}_25519_ChaChaPoly_BLAKE2s`
 //! (Noise Protocol Framework: SymmetricState/CipherState, HMAC-BLAKE2s
 //! HKDF, ChaChaPoly nonce = 32 zero bits || little-endian counter)
-//! directly on x25519-dalek, chacha20poly1305 and blake2, replacing
+//! directly on x25519-dalek, chacha20poly1305 and the own BLAKE2s, replacing
 //! the snow crate; wire bytes are pinned by known-answer tests
 //! captured from snow and by the Go baseline interop test.
 
-use blake2::{Blake2s256, Digest};
+use crate::common::crypto::hash::Blake2s256;
+use crate::common::crypto::x25519::{PublicKey, StaticSecret};
 use chacha20poly1305::{
     ChaCha20Poly1305, Nonce,
     aead::{AeadInOut, KeyInit, Tag},
@@ -33,7 +34,6 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_util::sync::CancellationToken;
-use x25519_dalek::{PublicKey, StaticSecret};
 
 const PROLOGUE: &[u8] = b"dnstt 2020-04-13";
 /// The largest plaintext one Noise message carries, as the server's pump
@@ -55,7 +55,7 @@ fn hash_parts(parts: &[&[u8]]) -> [u8; 32] {
     for part in parts {
         hasher.update(part);
     }
-    hasher.finalize().into()
+    hasher.finalize()
 }
 
 /// HMAC-BLAKE2s (block length 64); Noise keys here are always 32 bytes.

@@ -608,7 +608,7 @@ async fn send_grpc_message(
     let mut frame = frame.freeze();
     while !frame.is_empty() {
         stream.reserve_capacity(frame.len());
-        let capacity = futures::future::poll_fn(|cx| stream.poll_capacity(cx)).await;
+        let capacity = std::future::poll_fn(|cx| stream.poll_capacity(cx)).await;
         let Some(Ok(capacity)) = capacity else {
             return Err(Status::new(1, "stream cancelled"));
         };
@@ -789,7 +789,7 @@ async fn serve(
             use crate::app::router::command::command::RoutingStatsEvent;
             loop {
                 let event = tokio::select! {
-                    _ = futures::future::poll_fn(|cx| stream.poll_reset(cx)) => return,
+                    _ = std::future::poll_fn(|cx| stream.poll_reset(cx)) => return,
                     event = subscriber.recv() => event,
                 };
                 let event = match event {

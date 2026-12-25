@@ -750,8 +750,8 @@ async fn readers_wait_for_start_rollback_and_close() {
             fail: false,
             resume: Default::default(),
         });
-        let mut add = manager.add_handler(handler.clone());
-        assert!(futures::poll!(&mut add).is_pending());
+        let mut add = std::pin::pin!(manager.add_handler(handler.clone()));
+        assert!(crate::poll_now!(add.as_mut()).is_pending());
         drop(add);
         assert_eq!(handler.shutdowns.load(Ordering::SeqCst), 1);
         assert!(manager.list_handlers().await.is_empty());
@@ -763,26 +763,26 @@ async fn readers_wait_for_start_rollback_and_close() {
             fail,
             resume: Default::default(),
         });
-        let mut add = manager.add_handler(handler.clone());
-        assert!(futures::poll!(&mut add).is_pending());
-        let mut list = manager.list_handlers();
-        let mut get = manager.get_handler("pending");
-        assert!(futures::poll!(&mut list).is_pending());
-        assert!(futures::poll!(&mut get).is_pending());
+        let mut add = std::pin::pin!(manager.add_handler(handler.clone()));
+        assert!(crate::poll_now!(add.as_mut()).is_pending());
+        let mut list = std::pin::pin!(manager.list_handlers());
+        let mut get = std::pin::pin!(manager.get_handler("pending"));
+        assert!(crate::poll_now!(list.as_mut()).is_pending());
+        assert!(crate::poll_now!(get.as_mut()).is_pending());
         handler.resume.notify_one();
         if fail {
-            assert!(futures::poll!(&mut add).is_pending());
-            assert!(futures::poll!(&mut list).is_pending());
+            assert!(crate::poll_now!(add.as_mut()).is_pending());
+            assert!(crate::poll_now!(list.as_mut()).is_pending());
             handler.resume.notify_one();
         }
         assert_eq!(add.await.is_err(), fail);
         assert_eq!(list.await.is_empty(), fail);
         assert_eq!(get.await.is_err(), fail);
         if !fail {
-            let mut remove = manager.remove_handler("pending");
-            assert!(futures::poll!(&mut remove).is_pending());
-            let mut list = manager.list_handlers();
-            assert!(futures::poll!(&mut list).is_pending());
+            let mut remove = std::pin::pin!(manager.remove_handler("pending"));
+            assert!(crate::poll_now!(remove.as_mut()).is_pending());
+            let mut list = std::pin::pin!(manager.list_handlers());
+            assert!(crate::poll_now!(list.as_mut()).is_pending());
             handler.resume.notify_one();
             remove.await.unwrap();
             assert!(list.await.is_empty());
