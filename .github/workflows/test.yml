@@ -11,10 +11,10 @@ name: Tests and Checkings
     # ran these tests on main.
     tags-ignore: ["v*"]
     # Docs-only changes do not need a 3-OS test matrix.
-    paths-ignore: ["**/*.md", "docs/**", "md/**"]
+    paths-ignore: ["**/*.md", "docs/**", "md/**", "examples/**"]
   pull_request:
     types: [opened, synchronize, reopened]
-    paths-ignore: ["**/*.md", "docs/**", "md/**"]
+    paths-ignore: ["**/*.md", "docs/**", "md/**", "examples/**"]
 
 # A newer push supersedes the previous run on the same ref.
 concurrency:
