@@ -1,29 +1,55 @@
-# Configuration matrix examples
+<div align="center">
 
-313 client+server JSON pairs (626 files) covering the
-supported protocol x transport x security matrix, carriers
-(SOCKS/HTTP/SSH/SlowDNS/HTTP Custom), other protocols,
-finalmask layers, top-level features, and settings variants.
-Every file passes `xray run -test -c <file>` with the project
-binary (validated locally and on the VPS; see
-`md/SYSTEM_STATUS.md`). Regenerate with `python3 generate.py`.
+# Configuration Matrix
 
-Before use, replace the example values everywhere:
+### Every supported combination. One client + server pair each.
 
-- `203.0.113.10` (TEST-NET-3) with your server address,
-  `example.com` with your domain.
-- The example UUID, `example-password-change-me`, and the
-  embedded self-signed TLS certificate/key + pinned SHA-256
-  (clients pin it via `pinnedPeerCertSha256`; use a real
-  certificate and update or remove the pin).
-- The REALITY key pair and shortId (`xray x25519`), the SSH
-  host key, and the SlowDNS X25519 key pair.
+**313 pairs · 626 JSON files · all validated with `xray test`**
 
-Clients expose a SOCKS5 inbound on `127.0.0.1:10808` (except
-`tun-inbound` and `mixed-inbound`). Servers listen on 443
-(8388 shadowsocks, 1080 socks, 8080 http, 2222 ssh, 5353
-slowdns, 10086 dokodemo) and exit via freedom with the
-firewall allow rule.
+[Project README](../../README.md) · [Examples](../) ·
+[Releases](https://github.com/MakhlukTunnel/Xray-core/releases)
+
+</div>
+
+Complete, ready-to-adapt examples for Xray-core (Rust) **26.12.22**:
+protocol × transport × security, carriers (SOCKS/HTTP/SSH/SlowDNS/
+HTTP Custom), Shadowsocks 2022, WireGuard, XDrive, finalmask
+(incl. Sudoku/XICMP/XMC/TURN), top-level features, and settings
+variants. Invalid combinations are listed at the end with reasons —
+nothing is faked.
+
+## Quick start
+
+```sh
+xray test -c vless-tcp-reality/server.json   # validate
+xray run  -c vless-tcp-reality/server.json   # server
+xray run  -c vless-tcp-reality/client.json   # client (SOCKS5 :10808)
+```
+
+Regenerate everything (pairs + this README): `python3 generate.py`.
+
+## Before you use a pair
+
+Replace the example values everywhere:
+
+| Example value | Replace with |
+|---|---|
+| `203.0.113.10`, `example.com` | your server address / domain |
+| example UUID, `example-password-change-me` | your own credentials |
+| embedded self-signed TLS cert/key + pin | a real certificate; update or drop `pinnedPeerCertSha256` |
+| REALITY key pair + shortId | your own (`xray x25519`) |
+| SSH host key, SlowDNS key pair | your own (SlowDNS keys are optional — no key = Noise NN) |
+
+Clients expose SOCKS5 on `127.0.0.1:10808` (except `tun-inbound`
+and `mixed-inbound`). Servers listen on 443 (8388 shadowsocks,
+1080 socks, 8080 http, 2222 ssh, 5353 slowdns, 10086 dokodemo)
+and exit via freedom with the firewall allow rule.
+
+> [!NOTE]
+> SSH, SlowDNS, HTTP Custom, UDPGW, dns-router and OneRing are
+> xray-rs extensions. Everything else tracks official Xray-core
+> 26.12.22. HTTP Custom works inbound + outbound for every stream
+> protocol, with accurate client IP from trusted proxy headers.
 
 ## Protocol x transport x security (61 pairs)
 
@@ -388,11 +414,7 @@ firewall allow rule.
 | ssh xhttp/kcp outbound | SSH outbound supports tcp/ws/httpupgrade/grpc/httpcustom/slowdns only |
 | slowdns + tls/reality/ws/grpc/finalmask | SlowDNS includes Noise security and cannot combine with another transport/security layer |
 | shadowsocks method none/plain | unknown cipher method in infra/conf (only AEAD methods build) |
-| wireguard / shadowsocks-2022 / xdrive | excluded from the parity goal |
 | hysteria/masque without security tls | both require "security": "tls"; config build rejects anything else |
-| finalmask sudoku | Unsupported (project exclusion) |
-| finalmask xicmp | Unsupported (project exclusion) |
-| finalmask xmc | Unsupported (project exclusion) |
 | finalmask fragment/noise/proxy-protocol on udp, salamander/xdns/realm/udphop on tcp | layer/direction mismatch rejected at config build |
 | finalmask tcp header-custom under grpc | config builds, but handshake stalls even Go-client -> Go-server upstream (verified increment 203); use fragment/proxy-protocol under grpc |
 | top-level reverse portals/bridges (legacy) | legacy reverse removed upstream; use VLESS reverse user reverse.tag (feature-reverse-portal-bridge) |
