@@ -750,7 +750,7 @@ async fn readers_wait_for_start_rollback_and_close() {
             fail: false,
             resume: Default::default(),
         });
-        let mut add = std::pin::pin!(manager.add_handler(handler.clone()));
+        let mut add = Box::pin(manager.add_handler(handler.clone()));
         assert!(crate::poll_now!(add.as_mut()).is_pending());
         drop(add);
         assert_eq!(handler.shutdowns.load(Ordering::SeqCst), 1);
@@ -763,7 +763,7 @@ async fn readers_wait_for_start_rollback_and_close() {
             fail,
             resume: Default::default(),
         });
-        let mut add = std::pin::pin!(manager.add_handler(handler.clone()));
+        let mut add = Box::pin(manager.add_handler(handler.clone()));
         assert!(crate::poll_now!(add.as_mut()).is_pending());
         let mut list = std::pin::pin!(manager.list_handlers());
         let mut get = std::pin::pin!(manager.get_handler("pending"));

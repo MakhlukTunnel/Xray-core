@@ -97,9 +97,9 @@ impl Sha1 {
 
     pub fn finalize(mut self) -> [u8; 20] {
         let bit_len = self.total_len.wrapping_mul(8);
-        self.update(&[0x80]);
+        self.update([0x80]);
         while self.buffer_len != 56 {
-            self.update(&[0]);
+            self.update([0]);
         }
         // Append length without counting it in total_len again: feed
         // the final block manually.
