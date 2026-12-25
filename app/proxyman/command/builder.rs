@@ -1685,12 +1685,15 @@ pub fn inbound(config: InboundHandlerConfig) -> Result<(Vec<SocketAddr>, Arc<dyn
                 return Err(unsupported("httpcustom on a datagram-only inbound"));
             }
             settings.validate_inbound()?;
-            handler = Arc::new(
-                StreamInboundHandler::new(handler, None, false, None, None).with_httpcustom_hub(
-                    settings.response.clone().unwrap_or_default().into_bytes(),
-                    proxy.type_name() != crate::proxy::ssh::config::INBOUND_TYPE_URL,
-                ),
-            );
+            let mut hub_handler = StreamInboundHandler::new(handler, None, false, None, None);
+            if let Some(options) = &socket_options {
+                // Before the hub, so it captures trustedXForwardedFor.
+                hub_handler = hub_handler.with_socket_options(options.clone());
+            }
+            handler = Arc::new(hub_handler.with_httpcustom_hub(
+                settings.response.clone().unwrap_or_default().into_bytes(),
+                proxy.type_name() != crate::proxy::ssh::config::INBOUND_TYPE_URL,
+            ));
         }
         if let Some(header) = tcp_header {
             if !handler.supports_stream() {

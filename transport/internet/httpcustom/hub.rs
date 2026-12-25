@@ -1,20 +1,24 @@
-//! HTTP Custom inbound hub: per-connection classification and
-//! response layer in front of the SSH server, ported from
-//! rust_proxy `src/core/prelude` + `src/core/handshake`
-//! (read-only baseline). Only active on `network: "httpcustom"`
-//! SSH inbounds; tcp/raw and slowdns never enter this layer.
-//! The outbound counterpart is `super::dialer`.
+//! HTTP Custom inbound hub: per-connection prelude
+//! classification and response layer in front of any stream
+//! protocol, ported from rust_proxy `src/core/prelude` +
+//! `src/core/handshake` (read-only baseline). Only active on
+//! `network: "httpcustom"` inbounds. The outbound counterpart
+//! is `super::dialer`.
 //!
-//! Classification: SSH direct, HTTP CONNECT, TLS SNI, legacy
-//! HTTP Upgrade, WebSocket RFC 6455, HTTP proxy/rawRequest,
-//! SOCKS5, PROXY protocol, other. Bounds: 16 KiB prelude,
-//! 30 s handshake timeout, 1 s server-first grace, at most 4
-//! rawRequest preludes. Responses are byte-identical to
-//! rust_proxy; held prefix bytes replay byte-for-byte into the
-//! SSH relay except the consumed WebSocket header, and SSH
-//! then runs over the RFC 6455 framed adapter. The peer
-//! identity from PROXY protocol (or client-IP headers) is
-//! preserved as the session peer.
+//! Official Xray layering: TLS/REALITY terminates in the
+//! generic security layer before this hub, and PROXY protocol
+//! is consumed by the listener (`acceptProxyProtocol`)
+//! outermost, so the hub itself only sees the plain prelude:
+//! SSH direct, HTTP CONNECT, legacy HTTP Upgrade, WebSocket
+//! RFC 6455, HTTP proxy/rawRequest, SOCKS5, other. Bounds:
+//! 16 KiB prelude, 30 s handshake timeout, 1 s server-first
+//! grace, at most 4 rawRequest preludes. Responses are
+//! byte-identical to rust_proxy; held prefix bytes replay
+//! byte-for-byte into the protocol relay except the consumed
+//! WebSocket header, and the protocol then runs over the
+//! RFC 6455 framed adapter. The session peer is the listener
+//! remote address (already PROXY-resolved), refined by
+//! `x-forwarded-for` under the shared trust model.
 
 use crate::common::base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha1::{Digest, Sha1};
@@ -184,160 +188,12 @@ mod http {
     }
 }
 
-mod proxy {
-    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-    pub(crate) const V2_SIGNATURE: &[u8] = b"\r\n\r\n\0\r\nQUIT\n";
-    pub(crate) fn parse(buffer: &[u8]) -> Result<(&[u8], Option<SocketAddr>), &'static str> {
-        if buffer.starts_with(V2_SIGNATURE) {
-            let fixed = buffer.get(..16).ok_or("PROXY: incomplete v2 header")?;
-            let end = 16 + u16::from_be_bytes([fixed[14], fixed[15]]) as usize;
-            let data = buffer
-                .get(16..end)
-                .ok_or("PROXY: incomplete v2 addresses")?;
-            if fixed[12] >> 4 != 2 {
-                return Err("PROXY: invalid version");
-            }
-            let address = match fixed[12] & 15 {
-                0 => None,
-                1 => match fixed[13] {
-                    0x11 => {
-                        let a = data.get(..12).ok_or("PROXY: incomplete IPv4 addresses")?;
-                        Some(SocketAddr::new(
-                            IpAddr::V4(Ipv4Addr::new(a[0], a[1], a[2], a[3])),
-                            u16::from_be_bytes([a[8], a[9]]),
-                        ))
-                    }
-                    0x21 => {
-                        let a = data.get(..36).ok_or("PROXY: incomplete IPv6 addresses")?;
-                        let ip = Ipv6Addr::from(
-                            <[u8; 16]>::try_from(&a[..16]).map_err(|_| "PROXY: invalid IPv6")?,
-                        );
-                        Some(SocketAddr::new(
-                            IpAddr::V6(ip),
-                            u16::from_be_bytes([a[32], a[33]]),
-                        ))
-                    }
-                    _ => None,
-                },
-                _ => return Err("PROXY: invalid command"),
-            };
-            return Ok((&buffer[end..], address));
-        }
-        if buffer.starts_with(b"PROXY TCP4 ")
-            || buffer.starts_with(b"PROXY TCP6 ")
-            || buffer.starts_with(b"PROXY UNKNOWN")
-        {
-            let end = buffer
-                .windows(2)
-                .position(|w| w == b"\r\n")
-                .ok_or("PROXY: incomplete v1 header")?;
-            let text =
-                std::str::from_utf8(&buffer[..end]).map_err(|_| "PROXY: invalid v1 header")?;
-            let mut parts = text.split_ascii_whitespace();
-            parts.next();
-            let family = parts.next().ok_or("PROXY: missing family")?;
-            if family == "UNKNOWN" {
-                return Ok((&buffer[end + 2..], None));
-            }
-            let ip: IpAddr = parts
-                .next()
-                .ok_or("PROXY: missing source")?
-                .parse()
-                .map_err(|_| "PROXY: invalid source")?;
-            let destination: IpAddr = parts
-                .next()
-                .ok_or("PROXY: missing destination")?
-                .parse()
-                .map_err(|_| "PROXY: invalid destination")?;
-            let port = parts
-                .next()
-                .ok_or("PROXY: missing source port")?
-                .parse()
-                .map_err(|_| "PROXY: invalid source port")?;
-            let _: u16 = parts
-                .next()
-                .ok_or("PROXY: missing destination port")?
-                .parse()
-                .map_err(|_| "PROXY: invalid destination port")?;
-            if parts.next().is_some()
-                || (family == "TCP4") != ip.is_ipv4()
-                || ip.is_ipv4() != destination.is_ipv4()
-            {
-                return Err("PROXY: invalid v1 address family");
-            }
-            return Ok((&buffer[end + 2..], Some(SocketAddr::new(ip, port))));
-        }
-        Ok((buffer, None))
-    }
-}
-
-mod tls {
-    struct Cursor<'a>(&'a [u8]);
-    impl<'a> Cursor<'a> {
-        fn take(&mut self, count: usize) -> Option<&'a [u8]> {
-            let (field, remaining) = self.0.split_at_checked(count)?;
-            self.0 = remaining;
-            Some(field)
-        }
-        fn byte(&mut self) -> Option<u8> {
-            Some(self.take(1)?[0])
-        }
-        fn u16(&mut self) -> Option<usize> {
-            let b = self.take(2)?;
-            Some(u16::from_be_bytes([b[0], b[1]]) as usize)
-        }
-        fn vector8(&mut self) -> Option<&'a [u8]> {
-            let n = self.byte()? as usize;
-            self.take(n)
-        }
-        fn vector16(&mut self) -> Option<&'a [u8]> {
-            let n = self.u16()?;
-            self.take(n)
-        }
-    }
-    pub(crate) fn server_name(buffer: &[u8]) -> Option<&str> {
-        if !buffer.starts_with(&[0x16, 0x03]) {
-            return None;
-        }
-        let record_len = u16::from_be_bytes([*buffer.get(3)?, *buffer.get(4)?]) as usize;
-        let mut record = Cursor(buffer.get(5..5 + record_len)?);
-        if record.byte()? != 1 {
-            return None;
-        }
-        let n = record.take(3)?;
-        let length = ((n[0] as usize) << 16) | ((n[1] as usize) << 8) | n[2] as usize;
-        let mut hello = Cursor(record.take(length)?);
-        hello.take(2 + 32)?; // legacy_version plus random
-        hello.vector8()?; // session ID
-        hello.vector16()?; // cipher suites
-        hello.vector8()?; // compression methods
-        let mut extensions = Cursor(hello.vector16()?);
-        while !extensions.0.is_empty() {
-            let kind = extensions.u16()?;
-            let value = extensions.vector16()?;
-            if kind != 0 {
-                continue;
-            }
-            let mut names = Cursor(Cursor(value).vector16()?);
-            while !names.0.is_empty() {
-                let kind = names.byte()?;
-                let name = names.vector16()?;
-                if kind == 0 && !name.is_empty() {
-                    return std::str::from_utf8(name).ok();
-                }
-            }
-        }
-        None
-    }
-}
-
 const DEFAULT_UPGRADE_RESPONSE: &[u8] =
     b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ConnectionType {
     HttpConnect,
-    TlsSni,
     /// Legacy HTTP Upgrade tunnel; no RFC 6455 frame decoding.
     HttpUpgrade,
     /// RFC 6455 WebSocket stream carrying SSH bytes.
@@ -351,7 +207,6 @@ impl ConnectionType {
     pub(crate) fn as_str(&self) -> &'static str {
         match self {
             Self::HttpConnect => "http-connect",
-            Self::TlsSni => "tls-sni",
             Self::HttpUpgrade => "http-upgrade",
             Self::WebSocket => "websocket",
             Self::SshDirect => "ssh-direct",
@@ -395,11 +250,11 @@ impl Handshake {
         if buffer.is_empty() {
             return Err("Empty buffer");
         }
-        let (payload, proxy_addr) = proxy::parse(buffer)?;
+        let payload = buffer;
         let mut parsed = ParsedRequest {
             method: None,
             path: None,
-            addr: proxy_addr.unwrap_or(peer),
+            addr: peer,
             connection_type: ConnectionType::Other,
             websocket: None,
         };
@@ -446,10 +301,9 @@ impl Handshake {
                 digest_input.push_str(key);
                 digest_input.push_str("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
                 let accept = STANDARD.encode(Sha1::digest(digest_input.as_bytes()));
-                let payload_offset = buffer.len() - payload.len();
                 parsed.websocket = Some(WebSocketHandshake {
                     accept,
-                    header_end: payload_offset + request.end,
+                    header_end: request.end,
                 });
                 parsed.connection_type = ConnectionType::WebSocket;
             } else {
@@ -467,24 +321,18 @@ impl Handshake {
             // believed only from a loopback peer or with a
             // trustedXForwardedFor marker (shared
             // parse_x_forwarded_for). A global listen gets it
-            // from PROXY protocol, which already won above.
-            if proxy_addr.is_none() {
-                parsed.addr = crate::common::protocol::http::headers::parse_x_forwarded_for(
-                    &request.headers,
-                    trusted,
-                    peer,
-                );
-            }
+            // from PROXY protocol at the listener, before here.
+            parsed.addr = crate::common::protocol::http::headers::parse_x_forwarded_for(
+                &request.headers,
+                trusted,
+                peer,
+            );
         } else if payload.starts_with(b"SSH-") {
             parsed.method = Some("SSH".into());
             parsed.connection_type = ConnectionType::SshDirect;
         } else if payload.first() == Some(&0x05) {
             parsed.method = Some("SOCKS5".into());
             parsed.connection_type = ConnectionType::Socks5;
-        } else if payload.starts_with(&[0x16, 0x03]) {
-            parsed.method = Some("SNI".into());
-            parsed.path = Self::parse_sni(payload);
-            parsed.connection_type = ConnectionType::TlsSni;
         }
         Ok(parsed)
     }
@@ -495,21 +343,10 @@ impl Handshake {
         http::header_end(buffer)
     }
     pub(crate) fn http_request_end(buffer: &[u8]) -> Option<usize> {
-        let (payload, _) = proxy::parse(buffer).ok()?;
-        let offset = buffer.len().checked_sub(payload.len())?;
-        http::header_end(payload).map(|end| offset + end)
-    }
-    pub(crate) fn proxy_address(buffer: &[u8]) -> Option<SocketAddr> {
-        proxy::parse(buffer).ok()?.1
+        http::header_end(buffer)
     }
     pub(crate) fn is_raw_request_prelude(buffer: &[u8]) -> bool {
-        let Ok((payload, _)) = proxy::parse(buffer) else {
-            return false;
-        };
-        http::parse(payload).is_ok_and(|request| !request.has_body && !request.websocket_upgrade)
-    }
-    pub(crate) fn parse_sni(buffer: &[u8]) -> Option<String> {
-        tls::server_name(buffer).map(str::to_owned)
+        http::parse(buffer).is_ok_and(|request| !request.has_body && !request.websocket_upgrade)
     }
 }
 
@@ -655,7 +492,6 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
     trusted: &[String],
 ) -> io::Result<Accepted> {
     let (mut request, mut prefix) = read(stream, peer, trusted).await?;
-    let proxied_peer = Handshake::proxy_address(&prefix);
     let mut previous = Vec::new();
     let mut preludes = 0;
     loop {
@@ -717,7 +553,7 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
         }
         previous.extend_from_slice(&prefix);
         preludes += 1;
-        let (mut next_request, next_prefix) =
+        let (next_request, next_prefix) =
             tokio::time::timeout(HANDSHAKE_TIMEOUT, read_next(stream, pending, peer, trusted))
                 .await
                 .map_err(|_| {
@@ -729,9 +565,6 @@ async fn accept_inner<S: AsyncRead + AsyncWrite + Unpin>(
                 request,
                 prefix: previous,
             });
-        }
-        if let Some(proxied_peer) = proxied_peer {
-            next_request.addr = proxied_peer;
         }
         request = next_request;
         prefix = next_prefix;
@@ -823,88 +656,24 @@ async fn read_inner<S: AsyncRead + Unpin>(
         ));
     }
     let mut prefix = Vec::from(&chunk[..first]);
-    let mut payload = 0;
-    // PROXY metadata precedes the protocol preface; do not mistake its CRLF for HTTP.
-    if prefix[0] == b'\r' {
-        while prefix.len() < proxy::V2_SIGNATURE.len() && proxy::V2_SIGNATURE.starts_with(&prefix) {
-            append(stream, &mut prefix, &mut chunk).await?;
-        }
-        if prefix.starts_with(proxy::V2_SIGNATURE) {
-            while prefix.len() < 16 {
-                append(stream, &mut prefix, &mut chunk).await?;
-            }
-            payload = 16 + u16::from_be_bytes([prefix[14], prefix[15]]) as usize;
-            if payload >= MAX_PRELUDE_BYTES {
-                return Err(invalid("PROXY prelude exceeds 16 KiB"));
-            }
-            while prefix.len() < payload {
-                append(stream, &mut prefix, &mut chunk).await?;
-            }
-        }
-    }
     let mut line_end = None;
-    let mut scan = payload;
+    let mut scan = 0;
     loop {
-        if prefix.len() == payload {
-            match tokio::time::timeout(SERVER_FIRST_GRACE, append(stream, &mut prefix, &mut chunk))
-                .await
-            {
-                Ok(result) => result?,
-                Err(_) => {
-                    let mut parsed =
-                        Handshake::parse_request(&prefix, peer, trusted).map_err(invalid)?;
-                    parsed.method = Some("SSH".into());
-                    parsed.connection_type = ConnectionType::SshDirect;
-                    return Ok((parsed, prefix));
-                }
-            }
-        }
-        let bytes = &prefix[payload..];
-        if bytes.first() == Some(&0x05) {
-            break;
-        }
-        if bytes.first() == Some(&0x16) {
-            if bytes.len() < 2 {
-                append(stream, &mut prefix, &mut chunk).await?;
-                continue;
-            }
-            if bytes[1] == 0x03 {
-                while prefix.len() < payload + 5 {
-                    append(stream, &mut prefix, &mut chunk).await?;
-                }
-                let end = payload
-                    + 5
-                    + u16::from_be_bytes([prefix[payload + 3], prefix[payload + 4]]) as usize;
-                if end > MAX_PRELUDE_BYTES {
-                    return Err(invalid("TLS prelude exceeds 16 KiB"));
-                }
-                while prefix.len() < end {
-                    append(stream, &mut prefix, &mut chunk).await?;
-                }
-            }
+        if prefix.first() == Some(&0x05) {
             break;
         }
         if line_end.is_none() {
             if let Some(index) = prefix[scan..].iter().position(|b| *b == b'\n') {
                 let end = scan + index + 1;
-                let line = &prefix[payload..end];
-                if line.starts_with(b"PROXY TCP4 ")
-                    || line.starts_with(b"PROXY TCP6 ")
-                    || line.starts_with(b"PROXY UNKNOWN")
-                {
-                    payload = end;
-                    scan = end;
-                    continue;
-                }
-                line_end = Some(end);
-                if Handshake::request_line(line).is_none() {
+                if Handshake::request_line(&prefix[..end]).is_none() {
                     break;
                 }
+                line_end = Some(end);
                 // Search the header from its request line, then only the new suffix.
-                scan = end.saturating_sub(3).max(payload);
+                scan = end.saturating_sub(3);
             } else {
                 // Binary/opaque transports should not wait for an HTTP newline.
-                if bytes
+                if prefix
                     .iter()
                     .any(|b| !b.is_ascii_graphic() && !matches!(b, b' ' | b'\t' | b'\r'))
                 {
@@ -918,7 +687,7 @@ async fn read_inner<S: AsyncRead + Unpin>(
         if Handshake::header_end(&prefix[scan..]).is_some() {
             break;
         }
-        scan = prefix.len().saturating_sub(3).max(payload);
+        scan = prefix.len().saturating_sub(3);
         append(stream, &mut prefix, &mut chunk).await?;
     }
     let parsed = Handshake::parse_request(&prefix, peer, trusted).map_err(invalid)?;
@@ -1577,7 +1346,7 @@ mod tests {
     }
 
     #[test]
-    fn classification_matches_rust_proxy() {
+    fn classification_prelude_types() {
         for (input, expected) in [
             // (bytes, type)
             (&b"SSH-2.0-client\r\n"[..], ConnectionType::SshDirect),
@@ -1594,22 +1363,25 @@ mod tests {
                 ConnectionType::HttpUpgrade,
             ),
             (b"\x05\x01\x00", ConnectionType::Socks5),
-            (b"\x16\x03\x01\x00\x00", ConnectionType::TlsSni),
+            // TLS terminates in the security layer before the hub;
+            // raw ClientHello bytes here are just opaque other.
+            (b"\x16\x03\x01\x00\x00", ConnectionType::Other),
             (b"hello\r\n", ConnectionType::Other),
         ] {
             let parsed = Handshake::parse_request(input, peer(), &[]).unwrap();
             assert_eq!(parsed.connection_type, expected, "{input:?}");
         }
+        // PROXY protocol is consumed by the listener
+        // (acceptProxyProtocol), never by the hub: a stray
+        // PROXY line is opaque other and the peer stands.
         let proxied = Handshake::parse_request(
             b"PROXY TCP4 203.0.113.7 127.0.0.1 12345 2222\r\nSSH-2.0-x\r\n",
             peer(),
             &[],
         )
         .unwrap();
-        assert_eq!(
-            proxied.addr,
-            "203.0.113.7:12345".parse::<SocketAddr>().unwrap()
-        );
+        assert_eq!(proxied.connection_type, ConnectionType::Other);
+        assert_eq!(proxied.addr, peer());
     }
 
     #[test]

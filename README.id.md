@@ -58,7 +58,7 @@ yang aman:
 | **Protokol** | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | **Transport** | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), **httpcustom** (semua protokol stream) |
 | **Security** | TLS fingerprint uTLS (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
-| **Ekstensi** | SSH client+server, carrier SlowDNS, HTTP Custom dialer+hub, UDPGW, dns-router, OneRing TLS |
+| **Ekstensi** | SSH client+server, carrier SlowDNS, transport HTTP Custom, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
 | **Config** | Kompatibilitas JSON penuh — 313 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
@@ -82,7 +82,7 @@ HTTP Custom, SlowDNS.
 
 ### HTTP Custom — rawRequest untuk semua protokol stream
 
-Transport dialer+hub generik: payload raw HTTP bertemplate
+Transport generik: payload raw HTTP bertemplate
 (`[split]`, `[split_delay=N]`, marker host/path, …) di depan
 **protokol stream apa pun** — VLESS, VMess, Trojan, Shadowsocks,
 SOCKS, HTTP, SSH — inbound dan outbound, dengan `config.proto`

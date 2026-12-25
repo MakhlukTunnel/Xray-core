@@ -1,7 +1,9 @@
-//! MT-Box HTTP Custom carrier, split like the other transports:
+//! HTTP Custom carrier, split like the other transports:
 //! `dialer` is the outbound payload/response layer, `hub` is the
-//! inbound per-connection classification/response layer. Settings
-//! and validation live here; both sides then carry raw SSH bytes.
+//! inbound prelude classification/response layer. Settings and
+//! validation live here; both sides then carry the stream
+//! protocol's raw bytes. TLS and PROXY protocol stay in their
+//! generic layers (security / listener), not here.
 use crate::common::errors::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fmt;

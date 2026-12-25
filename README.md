@@ -57,7 +57,7 @@ wire protocols — and reimplements them in safe Rust:
 | **Protocols** | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | **Transports** | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), **httpcustom** (all stream protocols) |
 | **Security** | TLS with uTLS fingerprints (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
-| **Extensions** | SSH client+server, SlowDNS carrier, HTTP Custom dialer+hub, UDPGW, dns-router, OneRing TLS |
+| **Extensions** | SSH client+server, SlowDNS carrier, HTTP Custom transport, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
 | **Config** | Full JSON compatibility — 313 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
@@ -81,7 +81,7 @@ SlowDNS.
 
 ### HTTP Custom — rawRequest for every stream protocol
 
-A generic dialer+hub transport: templated raw HTTP payloads
+A generic transport: templated raw HTTP payloads
 (`[split]`, `[split_delay=N]`, host/path markers, …) in front of
 **any** stream protocol — VLESS, VMess, Trojan, Shadowsocks, SOCKS,
 HTTP, SSH — inbound and outbound, with its own `config.proto`.

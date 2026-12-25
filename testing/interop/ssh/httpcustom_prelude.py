@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """SSH httpcustom prelude probe (increment 219).
 
-Starts xray-rs with three SSH inbounds (tcp, httpcustom,
-httpcustom with custom response) and checks every prelude
-connection type against the rust_proxy baseline bytes:
-SSH direct (real OpenSSH), HTTP CONNECT, rawRequest single
-and chained (limit 4), legacy upgrade, WebSocket RFC 6455
-framed SSH, SOCKS5, PROXY protocol peer identity, invalid
-data -> 400, custom response, xray-rs httpcustom client with
-readResponse end-to-end, and tcp port unchanged (no HTTP
-response, OpenSSH direct).
+Starts xray-rs with SSH inbounds (tcp, httpcustom,
+httpcustom with custom response, httpcustom behind PROXY
+protocol) and checks every prelude connection type against
+the rust_proxy baseline bytes: SSH direct (real OpenSSH),
+HTTP CONNECT, rawRequest single and chained (limit 4),
+legacy upgrade, WebSocket RFC 6455 framed SSH, SOCKS5,
+invalid data -> 400, custom response, xray-rs httpcustom
+client with readResponse end-to-end, and tcp port unchanged
+(no HTTP response, OpenSSH direct). PROXY protocol is the
+listener layer (sockopt acceptProxyProtocol, official Xray
+design), not part of the httpcustom hub.
 
 Usage: XRAY_RS_BIN=/path/to/xray python3 httpcustom_prelude.py
 """
@@ -115,7 +117,7 @@ SSH_SETTINGS = {
 }
 
 
-def server_config(tcp_port, custom_port, custom_resp_port):
+def server_config(tcp_port, custom_port, custom_resp_port, proxy_port):
     return {
         "log": {"loglevel": "warning"},
         "inbounds": [
@@ -134,6 +136,18 @@ def server_config(tcp_port, custom_port, custom_resp_port):
                 "protocol": "ssh",
                 "settings": SSH_SETTINGS,
                 "streamSettings": {"network": "httpcustom", "security": "none"},
+            },
+            {
+                "tag": "ssh-httpcustom-proxy",
+                "listen": "127.0.0.1",
+                "port": proxy_port,
+                "protocol": "ssh",
+                "settings": SSH_SETTINGS,
+                "streamSettings": {
+                    "network": "httpcustom",
+                    "security": "none",
+                    "sockopt": {"acceptProxyProtocol": True},
+                },
             },
             {
                 "tag": "ssh-httpcustom-resp",
@@ -182,7 +196,8 @@ def openssh(port, echo_port, extra=None):
     ]
     if extra:
         cmd += extra
-    cmd.append("alice@127.0.0.1")
+    # SSH login username is the client email (free-form label).
+    cmd += ["-l", "alice@example.com", "127.0.0.1"]
     # password via SSH_ASKPASS
     fd, askpass = tempfile.mkstemp()
     with os.fdopen(fd, "w") as f:
@@ -226,11 +241,11 @@ def ws_frame(payload, opcode=2, mask=b"\x01\x02\x03\x04"):
 
 
 def main():
-    tcp_port, custom_port, resp_port = free_port(), free_port(), free_port()
+    tcp_port, custom_port, resp_port, proxy_port = (free_port() for _ in range(4))
     echo_port = echo_server()
-    server = run_binary(server_config(tcp_port, custom_port, resp_port))
+    server = run_binary(server_config(tcp_port, custom_port, resp_port, proxy_port))
     try:
-        for port in (tcp_port, custom_port, resp_port):
+        for port in (tcp_port, custom_port, resp_port, proxy_port):
             assert wait_port(port), port
 
         # tcp/raw unchanged: banner immediately, no HTTP.
@@ -360,8 +375,9 @@ def main():
             check("socks5 no http response", data.startswith(b"SSH-"),
                   repr(data[:40]))
 
-        # PROXY protocol v1: peer identity preserved, SSH banner.
-        with socket.create_connection(("127.0.0.1", custom_port), timeout=5) as s:
+        # PROXY protocol v1 at the listener (acceptProxyProtocol):
+        # peer identity preserved, then httpcustom SSH banner.
+        with socket.create_connection(("127.0.0.1", proxy_port), timeout=5) as s:
             s.sendall(b"PROXY TCP4 203.0.113.7 127.0.0.1 12345 2222\r\n"
                       b"SSH-2.0-probe\r\n")
             data = recv_until(s, b"\r\n")
@@ -371,7 +387,7 @@ def main():
         v2 = (b"\r\n\r\n\x00\r\nQUIT\n" + bytes([0x21, 0x11]) + struct.pack(">H", 12)
               + socket.inet_aton("203.0.113.8") + socket.inet_aton("127.0.0.1")
               + struct.pack(">HH", 12346, 2222))
-        with socket.create_connection(("127.0.0.1", custom_port), timeout=5) as s:
+        with socket.create_connection(("127.0.0.1", proxy_port), timeout=5) as s:
             s.sendall(v2 + b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n")
             data = recv_until(s, b"SSH-")
             check("proxy v2 connect",
