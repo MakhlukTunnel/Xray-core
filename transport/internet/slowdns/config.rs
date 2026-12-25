@@ -68,6 +68,8 @@ pub struct Settings {
     pub qtype_auto: bool,
     pub udp_limit: u16,
     pub resolver_name: Option<String>,
+    pub parallel_polls: usize,
+    pub kcp_window: u32,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -99,6 +101,10 @@ pub struct JsonSettings {
     pub max_streams_per_session: Option<usize>,
     #[serde(default)]
     pub outbound_queue_bytes: Option<usize>,
+    #[serde(default)]
+    pub parallel_polls: Option<usize>,
+    #[serde(default)]
+    pub kcp_window: Option<u32>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -159,6 +165,8 @@ impl JsonSettings {
             max_streams: number(self.max_streams)?,
             max_streams_per_session: number(self.max_streams_per_session)?,
             outbound_queue_bytes: number(self.outbound_queue_bytes)?,
+            parallel_polls: number(self.parallel_polls)?,
+            kcp_window: self.kcp_window.unwrap_or(0),
             ..Default::default()
         })
     }
@@ -168,6 +176,7 @@ impl JsonSettings {
             || self.port.is_some()
             || self.qtype.is_some()
             || self.resolver_name.is_some()
+            || self.parallel_polls.is_some()
         {
             return Err(Error::Config(
                 "SlowDNS inbound cannot use client resolver/publicKey/qtype settings".into(),
@@ -219,6 +228,7 @@ impl JsonSettings {
             max_streams: self.max_streams.unwrap_or(256),
             max_streams_per_session: self.max_streams_per_session.unwrap_or(64),
             outbound_queue_bytes: self.outbound_queue_bytes.unwrap_or(4 * 1024 * 1024),
+            kcp_window: validate_kcp_window(self.kcp_window, 1024)?,
         };
         settings.validate()?;
         Ok(settings)
@@ -298,6 +308,10 @@ impl JsonSettings {
             .filter(|s| !s.is_empty())
             .map(|s| validate_domain(s).map(|_| s.trim_end_matches('.').to_ascii_lowercase()))
             .transpose()?;
+        let parallel_polls = self.parallel_polls.unwrap_or(8);
+        if !(1..=32).contains(&parallel_polls) {
+            return Err(Error::Config("SlowDNS parallelPolls must be 1..=32".into()));
+        }
         Ok(Settings {
             domain,
             public_key: key,
@@ -307,8 +321,18 @@ impl JsonSettings {
             qtype_auto,
             udp_limit,
             resolver_name,
+            parallel_polls,
+            kcp_window: validate_kcp_window(self.kcp_window, 1024)?,
         })
     }
+}
+
+fn validate_kcp_window(value: Option<u32>, default: u32) -> Result<u32> {
+    let window = value.unwrap_or(default);
+    if !(32..=8192).contains(&window) {
+        return Err(Error::Config("SlowDNS kcpWindow must be 32..=8192".into()));
+    }
+    Ok(window)
 }
 
 impl super::config_pb::Config {
@@ -365,6 +389,17 @@ impl super::config_pb::Config {
             max_streams: count(self.max_streams),
             max_streams_per_session: count(self.max_streams_per_session),
             outbound_queue_bytes: count(self.outbound_queue_bytes),
+            parallel_polls: if inbound {
+                if self.parallel_polls != 0 {
+                    return Err(Error::Unsupported(
+                        "SlowDNS inbound protobuf parallelPolls".into(),
+                    ));
+                }
+                None
+            } else {
+                count(self.parallel_polls)
+            },
+            kcp_window: (self.kcp_window != 0).then_some(self.kcp_window),
             ..Default::default()
         };
         Ok(settings)
@@ -522,6 +557,8 @@ mod tests {
         assert_eq!(s.domain, "t.example.com");
         assert_eq!(s.qtype, 16);
         assert_eq!(s.udp_limit, 1232);
+        assert_eq!(s.parallel_polls, 8);
+        assert_eq!(s.kcp_window, 1024);
         assert_eq!(s.resolvers.len(), 3);
         assert_eq!(s.resolvers[1].transport, ResolverTransport::Tls);
         assert_eq!(s.resolvers[2].path, "/dns-query");
@@ -553,6 +590,35 @@ mod tests {
     }
 
     #[test]
+    fn tuning_ranges_are_validated() {
+        let base = JsonSettings {
+            domain: "t.example".into(),
+            resolver: ResolverInput::One("127.0.0.1".into()),
+            ..Default::default()
+        };
+        for (polls, window) in [
+            (Some(0), None),
+            (Some(33), None),
+            (None, Some(31)),
+            (None, Some(8193)),
+        ] {
+            let mut config = base.clone();
+            config.parallel_polls = polls;
+            config.kcp_window = window;
+            assert!(config.build().is_err());
+        }
+        let mut inbound = JsonSettings {
+            domain: "t.example".into(),
+            parallel_polls: Some(4),
+            ..Default::default()
+        };
+        assert!(inbound.build_server().is_err());
+        inbound.parallel_polls = None;
+        inbound.kcp_window = Some(31);
+        assert!(inbound.build_server().is_err());
+    }
+
+    #[test]
     fn auto_qtype_tries_the_dnstt_supported_order() {
         let mut config = JsonSettings {
             domain: "t.example".into(),
@@ -578,6 +644,8 @@ mod tests {
             public_key: KEY.into(),
             resolver: ResolverInput::One("udp://127.0.0.1:5353".into()),
             qtype: Some("TXT".into()),
+            parallel_polls: Some(8),
+            kcp_window: Some(2048),
             ..Default::default()
         };
         let proto = source.build_protobuf(false).unwrap();
@@ -614,6 +682,7 @@ mod tests {
             max_streams: Some(16),
             max_streams_per_session: Some(4),
             outbound_queue_bytes: Some(8192),
+            kcp_window: Some(512),
             ..Default::default()
         };
         let proto = inbound.build_protobuf(true).unwrap();
@@ -626,6 +695,7 @@ mod tests {
         assert_eq!(settings.max_streams, 16);
         assert_eq!(settings.max_streams_per_session, 4);
         assert_eq!(settings.outbound_queue_bytes, 8192);
+        assert_eq!(settings.kcp_window, 512);
         assert!(proto.build_client().is_err());
         assert!(source.build_protobuf(true).is_err());
     }

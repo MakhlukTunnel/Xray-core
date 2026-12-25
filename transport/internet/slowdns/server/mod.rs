@@ -26,6 +26,7 @@ pub struct Settings {
     pub max_streams: usize,
     pub max_streams_per_session: usize,
     pub outbound_queue_bytes: usize,
+    pub kcp_window: u32,
 }
 impl Settings {
     pub fn validate(&self) -> io::Result<()> {
@@ -41,6 +42,7 @@ impl Settings {
             || self.max_streams_per_session == 0
             || self.outbound_queue_bytes < 4096
             || self.outbound_queue_bytes > 64 * 1024 * 1024
+            || !(32..=8192).contains(&self.kcp_window)
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -140,7 +142,7 @@ async fn run(
     let base = KcpConfig::new()
         .mtu((capacities[&16] - 2) as u32)
         .stream_mode(true)
-        .window_size(1024, 1024)
+        .window_size(settings.kcp_window, settings.kcp_window)
         .keep_alive(None)
         .nodelay_config(NodeDelayConfig::custom(true, 10, 2, true));
     let mut base = base;
@@ -306,6 +308,7 @@ mod tests {
             max_streams: 16,
             max_streams_per_session: 4,
             outbound_queue_bytes: 4 * 1024 * 1024,
+            kcp_window: 1024,
         }
     }
     fn client_settings(address: SocketAddr, key: [u8; 32]) -> super::super::config::Settings {
@@ -411,6 +414,7 @@ mod tests {
                 max_streams: 16,
                 max_streams_per_session: 4,
                 outbound_queue_bytes: 4 * 1024 * 1024,
+                kcp_window: 1024,
             };
             let mut listener = Listener::bind("127.0.0.1:0".parse().unwrap(), settings)
                 .await

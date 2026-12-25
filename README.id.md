@@ -106,7 +106,9 @@ Membawa protokol stream lewat UDP DNS + KCP + Noise + smux.
 Tanpa key berarti Noise **NN** (terenkripsi, tanpa autentikasi
 server); key diisi kembali ke **NK** terautentikasi. EDNS
 adaptif menerima EDNS kecil/tidak ada dan membatasi tiap
-respons sesuai yang diiklankan resolver.
+respons sesuai yang diiklankan resolver. Tuning throughput:
+`parallelPolls` (client, default 8) menjaga beberapa poll DNS
+outstanding, `kcpWindow` mengatur window KCP di kedua sisi.
 
 ### OneRing TLS
 

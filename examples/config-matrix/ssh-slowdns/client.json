@@ -40,7 +40,9 @@
           "publicKey": "a37cbb3c8e1dd213c75be7a2ec269fcb690a1c5a32c993a92a89a05afb33ca6a",
           "resolver": "udp://203.0.113.10:5353",
           "qtype": "TXT",
-          "udpLimit": 1232
+          "udpLimit": 1232,
+          "parallelPolls": 8,
+          "kcpWindow": 2048
         }
       }
     },

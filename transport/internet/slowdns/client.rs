@@ -40,7 +40,7 @@ struct DnsPacketConn {
     cancel: CancellationToken,
     outgoing: mpsc::Sender<Vec<u8>>,
     incoming: AsyncMutex<mpsc::Receiver<Vec<u8>>>,
-    tasks: [JoinHandle<()>; 2],
+    tasks: Vec<JoinHandle<()>>,
 }
 
 impl DnsPacketConn {
@@ -49,6 +49,7 @@ impl DnsPacketConn {
         domain: Vec<Vec<u8>>,
         qtype: u16,
         udp_limit: u16,
+        parallel_polls: usize,
         parent: &CancellationToken,
     ) -> io::Result<Arc<Self>> {
         let bind = crate::transport::internet::system_dialer::gateway_bind_addr(resolver);
@@ -64,17 +65,28 @@ impl DnsPacketConn {
         let (incoming_tx, incoming_rx) = mpsc::channel(RECEIVE_QUEUE);
         let poll = Arc::new(Notify::new());
 
-        let send_task = tokio::spawn(send_loop(
-            socket.clone(),
-            domain.clone(),
-            qtype,
-            udp_limit,
-            pending_ids.clone(),
-            outgoing_rx,
-            poll.clone(),
-            cancel.clone(),
-        ));
-        let recv_task = tokio::spawn(receive_loop(
+        // Parallel poll workers share one client id and one outgoing
+        // queue: downstream capacity scales with outstanding queries
+        // without splitting the KCP session across client ids.
+        let client_id = rand::random();
+        let outgoing_rx = Arc::new(AsyncMutex::new(outgoing_rx));
+        let mut tasks: Vec<JoinHandle<()>> = (0..parallel_polls.max(1))
+            .map(|worker| {
+                tokio::spawn(send_loop(
+                    socket.clone(),
+                    domain.clone(),
+                    qtype,
+                    udp_limit,
+                    client_id,
+                    pending_ids.clone(),
+                    outgoing_rx.clone(),
+                    poll.clone(),
+                    cancel.clone(),
+                    worker,
+                ))
+            })
+            .collect();
+        tasks.push(tokio::spawn(receive_loop(
             socket.clone(),
             domain,
             qtype,
@@ -82,7 +94,7 @@ impl DnsPacketConn {
             incoming_tx,
             poll,
             cancel.clone(),
-        ));
+        )));
 
         Ok(Arc::new(Self {
             socket,
@@ -91,7 +103,7 @@ impl DnsPacketConn {
             cancel,
             outgoing: outgoing_tx,
             incoming: AsyncMutex::new(incoming_rx),
-            tasks: [send_task, recv_task],
+            tasks,
         }))
     }
 
@@ -278,6 +290,7 @@ impl Client {
                         labels.clone(),
                         *qtype,
                         self.settings.udp_limit,
+                        self.settings.parallel_polls,
                         &self.stopped,
                     )
                     .await
@@ -294,6 +307,7 @@ impl Client {
                         mtu as u32,
                         HANDSHAKE_TIMEOUT,
                         self.settings.public_key.as_ref(),
+                        self.settings.kcp_window,
                     )
                     .await
                     {
@@ -410,19 +424,31 @@ async fn send_loop(
     domain: Vec<Vec<u8>>,
     qtype: u16,
     udp_limit: u16,
+    client_id: [u8; 8],
     pending_ids: Arc<Mutex<HashSet<u16>>>,
-    mut outgoing: mpsc::Receiver<Vec<u8>>,
+    outgoing: Arc<AsyncMutex<mpsc::Receiver<Vec<u8>>>>,
     poll: Arc<Notify>,
     cancel: CancellationToken,
+    worker: usize,
 ) {
-    let mut encoder = QueryEncoder::new(rand::random(), &domain);
+    let mut encoder = QueryEncoder::new(client_id, &domain);
     let mut delay = INITIAL_POLL;
-    let mut deadline = Instant::now();
+    // Stagger workers so parallel polls spread over the interval
+    // instead of bursting in lockstep.
+    let mut deadline = Instant::now() + INITIAL_POLL * worker as u32 / 4;
     loop {
+        // One worker holds the queue lock waiting for data; the rest
+        // still wake on poll notifications and their own deadlines.
         let packet = tokio::select! {
             biased;
             _ = cancel.cancelled() => return,
-            packet = outgoing.recv() => match packet { Some(packet) => Some(packet), None => return },
+            mut outgoing = outgoing.lock() => tokio::select! {
+                biased;
+                _ = cancel.cancelled() => return,
+                packet = outgoing.recv() => match packet { Some(packet) => Some(packet), None => return },
+                _ = poll.notified() => Some(Vec::new()),
+                _ = tokio::time::sleep_until(deadline) => None,
+            },
             _ = poll.notified() => Some(Vec::new()),
             _ = tokio::time::sleep_until(deadline) => None,
         };

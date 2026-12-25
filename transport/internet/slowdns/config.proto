@@ -17,4 +17,6 @@ message Config {
   uint32 inbound_queue_bytes = 13;
   uint32 outbound_queue_bytes = 14;
   uint32 smux_send_buffer = 15;
+  uint32 parallel_polls = 16;
+  uint32 kcp_window = 17;
 }

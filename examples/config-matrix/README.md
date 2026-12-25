@@ -413,6 +413,7 @@ and exit via freedom with the firewall allow rule.
 | shadowsocks / kcp / reality | REALITY only supports tcp/xhttp/grpc transports |
 | ssh ws/httpupgrade + tcp header http / httpcustom / slowdns | two HTTP preludes / carriers at once; rejected clearly |
 | ssh xhttp/kcp outbound | SSH outbound supports tcp/ws/httpupgrade/grpc/httpcustom/slowdns only |
+| slowdns parallelPolls outside 1..32 / kcpWindow outside 32..8192 / parallelPolls on inbound | rejected clearly; parallelPolls is client-only |
 | slowdns + tls/reality/ws/grpc/finalmask | SlowDNS includes Noise security and cannot combine with another transport/security layer |
 | shadowsocks method none/plain | unknown cipher method in infra/conf (only AEAD methods build) |
 | hysteria/masque without security tls | both require "security": "tls"; config build rejects anything else |

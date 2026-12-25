@@ -31,4 +31,8 @@ pub struct Config {
     pub outbound_queue_bytes: u32,
     #[prost(uint32, tag = "15")]
     pub smux_send_buffer: u32,
+    #[prost(uint32, tag = "16")]
+    pub parallel_polls: u32,
+    #[prost(uint32, tag = "17")]
+    pub kcp_window: u32,
 }

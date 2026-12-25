@@ -9,8 +9,6 @@ use kcp_tokio::{KcpConfig, config::NodeDelayConfig, stream::KcpStream, transport
 use std::{io, time::Duration};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-const KCP_WINDOW: u32 = 4096;
-
 /// One authenticated and multiplexed SlowDNS carrier session.
 pub struct Session {
     smux: smux::Session,
@@ -24,6 +22,7 @@ impl Session {
         mtu: u32,
         handshake_timeout: Duration,
         server_public_key: Option<&[u8; 32]>,
+        kcp_window: u32,
     ) -> io::Result<Self>
     where
         T: Transport + Send + Sync + 'static,
@@ -43,7 +42,14 @@ impl Session {
         }
         tokio::time::timeout(
             handshake_timeout,
-            Self::connect_client_inner(transport, peer, mtu, handshake_timeout, server_public_key),
+            Self::connect_client_inner(
+                transport,
+                peer,
+                mtu,
+                handshake_timeout,
+                server_public_key,
+                kcp_window,
+            ),
         )
         .await
         .map_err(|_| {
@@ -60,15 +66,19 @@ impl Session {
         mtu: u32,
         handshake_timeout: Duration,
         server_public_key: Option<&[u8; 32]>,
+        kcp_window: u32,
     ) -> io::Result<Self>
     where
         T: Transport + Send + Sync + 'static,
         T::Addr: Send + Sync + 'static,
     {
-        let kcp =
-            KcpStream::connect_with_transport(transport, peer, kcp_config(mtu, handshake_timeout))
-                .await
-                .map_err(|error| io::Error::other(format!("SlowDNS KCP: {error}")))?;
+        let kcp = KcpStream::connect_with_transport(
+            transport,
+            peer,
+            kcp_config(mtu, handshake_timeout, kcp_window),
+        )
+        .await
+        .map_err(|error| io::Error::other(format!("SlowDNS KCP: {error}")))?;
         let noise = super::noise::client(kcp, server_public_key).await?;
         let smux = smux::Session::client(noise, smux_config())
             .await
@@ -138,11 +148,11 @@ impl Session {
     }
 }
 
-fn kcp_config(mtu: u32, timeout: Duration) -> KcpConfig {
+fn kcp_config(mtu: u32, timeout: Duration, window: u32) -> KcpConfig {
     KcpConfig::new()
         .mtu(mtu)
         .stream_mode(true)
-        .window_size(KCP_WINDOW, KCP_WINDOW)
+        .window_size(window, window)
         .nodelay_config(NodeDelayConfig::custom(true, 10, 2, true))
         .keep_alive(None)
         .connect_timeout(timeout)

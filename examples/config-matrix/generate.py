@@ -234,10 +234,11 @@ for name, desc, css, sss in [
 
 SLOWDNS_CLIENT = {"network": "slowdns", "security": "none",
                   "slowdnsSettings": {"domain": "t.example.com", "publicKey": SLOWDNS_PUB,
-                                      "resolver": "udp://203.0.113.10:5353", "qtype": "TXT", "udpLimit": 1232}}
+                                      "resolver": "udp://203.0.113.10:5353", "qtype": "TXT", "udpLimit": 1232,
+                                      "parallelPolls": 8, "kcpWindow": 2048}}
 SLOWDNS_SERVER = {"network": "slowdns", "security": "none",
                   "slowdnsSettings": {"domain": "t.example.com", "privateKey": SLOWDNS_PRIV,
-                                      "mtu": 1232, "maxSessions": 64, "maxStreams": 256}}
+                                      "mtu": 1232, "maxSessions": 64, "maxStreams": 256, "kcpWindow": 2048}}
 for proto in ["ssh", "socks", "http", "vmess", "vless", "trojan", "shadowsocks"]:
     if proto == "ssh":
         cset, sset, port = SSH_CLIENT, SSH_SERVER, 2222
@@ -317,6 +318,7 @@ for proto in ["ssh", "vless"]:
     pair("carriers", f"{proto}-slowdns-nokey",
          f"{proto} over SlowDNS without keys (default Noise NN, no server authentication)",
          client([out, freedom()]), server([inbound]))
+INVALID.append(("slowdns parallelPolls outside 1..32 / kcpWindow outside 32..8192 / parallelPolls on inbound", "rejected clearly; parallelPolls is client-only"))
 INVALID.append(("slowdns + tls/reality/ws/grpc/finalmask", "SlowDNS includes Noise security and cannot combine with another transport/security layer"))
 
 # --- 3. other protocols -------------------------------------------------
