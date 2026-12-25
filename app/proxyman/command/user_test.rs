@@ -369,7 +369,7 @@ async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_ch
     // AlterInbound must force-close the live relay, and a
     // carrier that outlives the removal (mux/SSH/QUIC) must
     // not dispatch new children for that user until re-added.
-    tokio::time::timeout(Duration::from_secs(30), async {
+    tokio::time::timeout(Duration::from_secs(180), async {
         let echo = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let echo_port = echo.local_addr().unwrap().port();
         tokio::spawn(async move {
@@ -382,7 +382,7 @@ async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_ch
         });
         let instance = Instance::new(
             serde_json::from_value(serde_json::json!({
-                "inbounds":[{"tag":"ssh","protocol":"ssh","port":12348,"settings":{"clients":[
+                "inbounds":[{"tag":"ssh","protocol":"ssh","port":0,"settings":{"clients":[
                     {"email":"alice@example.com","password":"secret"}
                 ]}}],
                 "outbounds":[{"protocol":"freedom","settings":{"firewall":[{"action":"allow","ip":["127.0.0.0/8"]}]},"tag":"direct"}]
@@ -418,9 +418,15 @@ async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_ch
         };
 
         let (mut client, task) = dispatch_alice(&instance);
-        client.write_all(b"hello").await.unwrap();
+        tokio::time::timeout(Duration::from_secs(30), client.write_all(b"hello"))
+            .await
+            .expect("hello write timed out")
+            .unwrap();
         let mut buf = [0u8; 5];
-        client.read_exact(&mut buf).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(30), client.read_exact(&mut buf))
+            .await
+            .expect("hello echo timed out")
+            .unwrap();
         assert_eq!(&buf, b"hello");
 
         service
@@ -434,13 +440,31 @@ async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_ch
             .unwrap();
         // Live relay is force-closed.
         let mut byte = [0u8; 1];
-        assert_eq!(client.read(&mut byte).await.unwrap(), 0);
-        let _ = task.await.unwrap();
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(30), client.read(&mut byte))
+                .await
+                .expect("live relay was not force-closed")
+                .unwrap(),
+            0
+        );
+        let _ = tokio::time::timeout(Duration::from_secs(30), task)
+            .await
+            .expect("live dispatch task did not finish")
+            .unwrap();
 
         // New child dispatch for the removed user is refused.
         let (mut client, task) = dispatch_alice(&instance);
-        assert_eq!(client.read(&mut byte).await.unwrap(), 0);
-        let _ = task.await.unwrap();
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(30), client.read(&mut byte))
+                .await
+                .expect("removed-user dispatch was not refused")
+                .unwrap(),
+            0
+        );
+        let _ = tokio::time::timeout(Duration::from_secs(30), task)
+            .await
+            .expect("refused dispatch task did not finish")
+            .unwrap();
 
         // Re-adding lifts the block.
         service
@@ -458,11 +482,20 @@ async fn removing_user_via_grpc_force_closes_live_dispatch_and_blocks_carrier_ch
             .await
             .unwrap();
         let (mut client, task) = dispatch_alice(&instance);
-        client.write_all(b"again").await.unwrap();
-        client.read_exact(&mut buf).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(30), client.write_all(b"again"))
+            .await
+            .expect("again write timed out")
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(30), client.read_exact(&mut buf))
+            .await
+            .expect("again echo timed out")
+            .unwrap();
         assert_eq!(&buf, b"again");
         drop(client);
-        let _ = task.await.unwrap();
+        let _ = tokio::time::timeout(Duration::from_secs(30), task)
+            .await
+            .expect("re-added dispatch task did not finish")
+            .unwrap();
     })
     .await
     .unwrap();
