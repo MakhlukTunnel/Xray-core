@@ -4,9 +4,9 @@
 
 ### Every supported combination. One client + server pair each.
 
-**312 pairs · 624 JSON files · all validated with `xray test`**
+**313 pairs · 626 JSON files · all validated with `xray test`**
 
-[Project README](../../README.md) · [Examples](../) ·
+[Project README](../../README.md) ·
 [Releases](https://github.com/MakhlukTunnel/Xray-core/releases)
 
 </div>
@@ -45,13 +45,69 @@ and `mixed-inbound`). Servers listen on 443 (8388 shadowsocks,
 1080 socks, 8080 http, 2222 ssh, 5353 slowdns, 10086 dokodemo)
 and exit via freedom with the firewall allow rule.
 
-> [!NOTE]
-> SSH, SlowDNS, HTTP Custom, UDPGW, dns-router and OneRing are
-> xray-rs extensions. Everything else tracks official Xray-core
-> 26.12.22. HTTP Custom works inbound + outbound for every stream
-> protocol, with accurate client IP: PROXY protocol on a global
-> listen, CF-Connecting-IP only from a Cloudflare peer,
-> X-Forwarded-For only from a loopback peer.
+## Extensions
+
+Things upstream Xray does not have, built on the same config/API
+concepts so they feel native:
+
+### SSH — email + password, managed like any Xray account
+
+A modular SSH client and server. Accounts are plain
+`xray.common.protocol.User` entries — **email + password only**, no
+public/private key fields — managed through the standard gRPC
+usermanage API. Removing a user via gRPC **force-closes their live
+connections across every protocol**, no restart needed. Email is a free-form label, never format-validated — same for
+VLESS/VMess client `id`, which may be any password-like string
+(hashed deterministically when not a UUID). Optional
+`sshId` sets the RFC 4253 identification string. Transports:
+TCP (incl. HTTP header), WebSocket, HTTPUpgrade, gRPC, HTTP Custom,
+SlowDNS.
+
+### HTTP Custom — rawRequest for every stream protocol
+
+A generic transport: templated raw HTTP payloads
+(`[split]`, `[split_delay=N]`, host/path markers, …) in front of
+**any** stream protocol — VLESS, VMess, Trojan, Shadowsocks, SOCKS,
+HTTP, SSH — inbound and outbound, with its own `config.proto`.
+
+### Accurate client IP behind CDN / reverse proxy
+
+Simple by design: a **global/public listen** gets the accurate
+client address from the **PROXY protocol** header at the listener
+layer (`acceptProxyProtocol`, e.g. HAProxy `send-proxy`) for every
+stream protocol. Behind the **Cloudflare CDN**, `cf-connecting-ip`
+is trusted **only** from a peer in Cloudflare's published ranges.
+A **localhost listen** behind nginx recovers it on WS,
+HTTPUpgrade, XHTTP, gRPC, and HTTP Custom from `x-forwarded-for`
+— trusted **only** from a loopback peer, so direct clients
+cannot spoof either header.
+
+### SlowDNS — DNS tunnel carrier, key optional
+
+Carries stream protocols over UDP DNS + KCP + Noise + smux.
+No key configured means Noise **NN** (encrypted, no server
+authentication); setting keys returns to authenticated **NK**.
+Adaptive EDNS accepts small or missing EDNS and caps each response
+to what the resolver advertised; downstream size probing starts at
+the 512-byte budget and grows the KCP MTU only after larger
+responses are proven to arrive, so mixed-EDNS provider resolvers
+(e.g. XL TXT) do not stall. 17 qtypes are supported including
+`SVCB` (64) — for provider resolvers that drop TXT answers
+entirely (observed on XL, where SVCB passes); `qtype: "auto"`
+tries TXT, then SVCB, then the rest. Throughput tuning:
+`parallelPolls` (client, default 2) keeps several DNS polls
+outstanding, `kcpWindow` sizes the KCP window on either side.
+
+### OneRing TLS
+
+`serverName: "onering:REAL:BUG"` puts `REAL` in the SNI and `BUG`
+in a private TLS extension, for the generic TLS client across
+TCP/WS/HTTPUpgrade/XHTTP.
+
+> Three deliberate deviations from upstream, by maintainer
+> decision: VLESS/Trojan without TLS are accepted,
+> `allowInsecure=true` is accepted (CertificateVerify is still
+> genuinely verified), and SlowDNS defaults to no key.
 
 ## Protocol x transport x security (61 pairs)
 
@@ -119,7 +175,7 @@ and exit via freedom with the firewall allow rule.
 | shadowsocks / kcp / tls | [`shadowsocks-kcp-tls/client.json`](shadowsocks-kcp-tls/client.json) | [`shadowsocks-kcp-tls/server.json`](shadowsocks-kcp-tls/server.json) |
 | VMess security none | [`vmess-security-none/client.json`](vmess-security-none/client.json) | [`vmess-security-none/server.json`](vmess-security-none/server.json) |
 
-## SOCKS/HTTP/SSH carriers and SlowDNS (36 pairs)
+## SOCKS/HTTP/SSH carriers and SlowDNS (37 pairs)
 
 | Combination | Client | Server |
 | --- | --- | --- |
@@ -157,6 +213,7 @@ and exit via freedom with the firewall allow rule.
 | SSH / grpc / tls | [`ssh-grpc-tls/client.json`](ssh-grpc-tls/client.json) | [`ssh-grpc-tls/server.json`](ssh-grpc-tls/server.json) |
 | ssh over SlowDNS without keys (default Noise NN, no server authentication) | [`ssh-slowdns-nokey/client.json`](ssh-slowdns-nokey/client.json) | [`ssh-slowdns-nokey/server.json`](ssh-slowdns-nokey/server.json) |
 | vless over SlowDNS without keys (default Noise NN, no server authentication) | [`vless-slowdns-nokey/client.json`](vless-slowdns-nokey/client.json) | [`vless-slowdns-nokey/server.json`](vless-slowdns-nokey/server.json) |
+| vless over SlowDNS qtype SVCB (64) without keys (Noise NN; for resolvers that drop TXT answers) | [`vless-slowdns-svcb/client.json`](vless-slowdns-svcb/client.json) | [`vless-slowdns-svcb/server.json`](vless-slowdns-svcb/server.json) |
 | SSH HTTP Custom prelude inbound with custom response (xray-rs extension) | [`ssh-httpcustom-response/client.json`](ssh-httpcustom-response/client.json) | [`ssh-httpcustom-response/server.json`](ssh-httpcustom-response/server.json) |
 | SSH email + password auth + hostKey pinning (xray-rs extension) | [`ssh-password-auth/client.json`](ssh-password-auth/client.json) | [`ssh-password-auth/server.json`](ssh-password-auth/server.json) |
 

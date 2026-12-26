@@ -380,7 +380,13 @@ impl UdpMaskLayer {
     #[allow(dead_code)]
     fn handles_listen(&self) -> bool {
         #[cfg(not(feature = "client-only"))]
-        matches!(self, Self::Xicmp(_))
+        {
+            matches!(self, Self::Xicmp(_))
+        }
+        #[cfg(feature = "client-only")]
+        {
+            false
+        }
     }
 }
 

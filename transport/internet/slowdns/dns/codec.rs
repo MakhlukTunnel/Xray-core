@@ -15,6 +15,7 @@ pub const QTYPE_NAPTR: u16 = 35;
 pub const QTYPE_DNAME: u16 = 39;
 pub const QTYPE_RRSIG: u16 = 46;
 pub const QTYPE_DNSKEY: u16 = 48;
+pub const QTYPE_SVCB: u16 = 64;
 pub const QTYPE_SPF: u16 = 99;
 pub const QTYPE_URI: u16 = 256;
 pub const QTYPE_CAA: u16 = 257;
@@ -38,6 +39,7 @@ pub fn supported_qtype(qtype: u16) -> bool {
             | QTYPE_CAA
             | QTYPE_RRSIG
             | QTYPE_DNSKEY
+            | QTYPE_SVCB
     )
 }
 
@@ -151,6 +153,9 @@ fn rdata_len(qtype: u16, payload_len: usize) -> Option<usize> {
         QTYPE_HINFO if payload_len <= 510 => payload_len.checked_add(2),
         // Priority and weight, then the target.
         QTYPE_URI => payload_len.checked_add(4),
+        // SVCB: priority(2) + root target(1) + SvcParam key 0xff00(2)
+        // + value length(2), then the raw bundle.
+        QTYPE_SVCB if payload_len <= u16::MAX as usize => payload_len.checked_add(7),
         _ => None,
     }
 }
@@ -187,6 +192,16 @@ pub fn encode_downstream_into(qtype: u16, payload: &[u8], out: &mut Vec<u8>) -> 
         // Priority 1 and weight 1, then the target.
         QTYPE_URI => {
             out.extend_from_slice(&[0, 1, 0, 1]);
+            out.extend_from_slice(payload);
+        }
+        // SVCB ServiceMode: priority 1, root target, private-use
+        // SvcParamKey 0xff00 carrying the raw bundle. This is the
+        // framing provider resolvers that drop TXT answers (XL)
+        // pass through for qtype 64.
+        QTYPE_SVCB => {
+            let len = u16::try_from(payload.len()).ok()?;
+            out.extend_from_slice(&[0, 1, 0, 0xff, 0x00]);
+            out.extend_from_slice(&len.to_be_bytes());
             out.extend_from_slice(payload);
         }
         // DNSKEY: flags=256 (ZONE), protocol=3, algorithm=0 (placeholder), lalu key
@@ -365,6 +380,35 @@ fn decode_rdata<'a>(
             rdata.get(2 + tag_len..)?.to_vec()
         }
         QTYPE_URI => rdata.get(4..)?.to_vec(),
+        QTYPE_SVCB => {
+            // Priority(2), then an uncompressed target name, then
+            // SvcParams; the bundle rides in private-use key 0xff00.
+            // Other keys are skipped so a resolver that rewrites or
+            // adds params does not break decoding.
+            let mut at = 2usize;
+            loop {
+                let size = usize::from(*rdata.get(at)?);
+                if size & 0xc0 != 0 {
+                    return None;
+                }
+                at = at.checked_add(1 + size)?;
+                if size == 0 {
+                    break;
+                }
+                if at > rdata.len() {
+                    return None;
+                }
+            }
+            loop {
+                let key = read_u16(rdata, at)?;
+                let size = usize::from(read_u16(rdata, at + 2)?);
+                let value = rdata.get(at + 4..at + 4 + size)?;
+                if key == 0xff00 {
+                    break value.to_vec();
+                }
+                at = at.checked_add(4 + size)?;
+            }
+        }
         QTYPE_HINFO => {
             let first = usize::from(*rdata.first()?);
             let first_end = 1 + first;
@@ -496,6 +540,22 @@ mod tests {
     }
 
     #[test]
+    fn svcb_header_and_capacity_match_provider_framing() {
+        // Priority 1, root target, SvcParam 0xff00 + uint16 length.
+        assert_eq!(
+            encode_downstream(QTYPE_SVCB, b"hi").unwrap(),
+            vec![0, 1, 0, 0xff, 0x00, 0, 2, b'h', b'i']
+        );
+        assert_eq!(
+            encode_downstream(QTYPE_SVCB, b"").unwrap(),
+            vec![0, 1, 0, 0xff, 0x00, 0, 0]
+        );
+        // 512-byte budget: 211 framed bytes (KCP MTU 209); 1232: 931 (MTU 929).
+        assert_eq!(compute_capacity(QTYPE_SVCB, 512), 211);
+        assert_eq!(compute_capacity(QTYPE_SVCB, 1232), 931);
+    }
+
+    #[test]
     fn carrier_capacities_match_modified_go_wire_budget() {
         for (qtype, expected) in [
             (QTYPE_TXT, 934),
@@ -514,6 +574,7 @@ mod tests {
             (QTYPE_URI, 934),
             (QTYPE_DNSKEY, 934),
             (QTYPE_RRSIG, 919),
+            (QTYPE_SVCB, 931),
         ] {
             assert_eq!(compute_capacity(qtype, 1232), expected);
             let fixed = 12 + 255 + 4 + 2 + 10 + 11;
@@ -580,6 +641,7 @@ mod tests {
             QTYPE_SPF,
             QTYPE_URI,
             QTYPE_CAA,
+            QTYPE_SVCB,
         ] {
             assert!(supported_qtype(qtype), "qtype {qtype} should be supported");
         }
@@ -617,6 +679,7 @@ mod scratch_tests {
                 QTYPE_URI,
                 QTYPE_DNSKEY,
                 QTYPE_RRSIG,
+                QTYPE_SVCB,
             ] {
                 let mut expected = Vec::new();
                 let valid = match qtype {
@@ -663,6 +726,12 @@ mod scratch_tests {
                             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                         ]);
+                        expected.extend_from_slice(&payload);
+                        true
+                    }
+                    QTYPE_SVCB => {
+                        expected.extend_from_slice(&[0, 1, 0, 0xff, 0x00]);
+                        expected.extend_from_slice(&(payload.len() as u16).to_be_bytes());
                         expected.extend_from_slice(&payload);
                         true
                     }

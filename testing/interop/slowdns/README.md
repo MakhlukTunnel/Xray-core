@@ -18,7 +18,7 @@ are all the original Go implementation. No protocol code is copied or mocked.
 The builder records all non-test SlowDNS Go sources' SHA-256 hashes and the Git
 revision when the baseline has Git metadata. It uses `go build -mod=readonly`.
 
-The Rust test drives all 16 supported QTYPEs, three concurrent smux streams per
+The Rust test drives all 16 QTYPEs the Go peer supports (SVCB/64 is xray-rs-only, proven rust-to-rust by `listener_svcb_qtype_bulk_echo`), three concurrent smux streams per
 carrier and 224 KiB in each direction per stream, checking exact payload bytes.
 It also verifies shutdown of an active stream and refusal to open new streams.
 This proves UDP carrier interoperability, not the outbound proxy handshakes,

@@ -432,6 +432,9 @@ async fn send_loop(
     worker: usize,
 ) {
     let mut encoder = QueryEncoder::new(client_id, &domain);
+    // StdRng is Send; ThreadRng held across awaits is not.
+    let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(rand::random());
+    let mut next_id = rand::random::<u16>().wrapping_add(worker as u16 * 8192);
     let mut delay = INITIAL_POLL;
     // Stagger workers so parallel polls spread over the interval
     // instead of bursting in lockstep.
@@ -467,7 +470,9 @@ async fn send_loop(
             }
         };
         deadline = Instant::now() + delay;
-        let mut id = rand::random::<u16>();
+        // Sequential ids from a random per-worker start: unique via
+        // the pending set, no RNG draw per query.
+        let mut id = next_id;
         {
             let mut pending = pending_ids.lock().unwrap();
             for _ in 0..u16::MAX {
@@ -477,36 +482,38 @@ async fn send_loop(
                 id = id.wrapping_add(1);
             }
         }
-        let query = {
-            let mut rng = rand::rng();
-            match encoder.encode(
+        next_id = id.wrapping_add(1);
+        let encoded = encoder
+            .encode(
                 id,
                 qtype,
                 packet.as_deref().unwrap_or_default(),
                 padding,
                 udp_limit,
                 &mut rng,
-            ) {
-                Ok(query) => query.to_vec(),
-                Err(error) => {
-                    pending_ids.lock().unwrap().remove(&id);
-                    crate::common::errors::log_debug(format!(
-                        "SlowDNS query encoding failed: {error}"
-                    ));
-                    continue;
+            )
+            .map(|query| query.len());
+        let sent = match encoded {
+            // Send straight from the encoder buffer, no copy.
+            Ok(_) => {
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => return,
+                    result = socket.send(encoder.wire()) => result.is_ok(),
                 }
+            }
+            Err(error) => {
+                crate::common::errors::log_debug_fmt(format_args!(
+                    "SlowDNS query encoding failed: {error}"
+                ));
+                pending_ids.lock().unwrap().remove(&id);
+                continue;
             }
         };
-        tokio::select! {
-            biased;
-            _ = cancel.cancelled() => return,
-            result = socket.send(&query) => {
-                if result.is_err() {
-                    pending_ids.lock().unwrap().remove(&id);
-                    cancel.cancel();
-                    return;
-                }
-            }
+        if !sent {
+            pending_ids.lock().unwrap().remove(&id);
+            cancel.cancel();
+            return;
         }
     }
 }
@@ -543,10 +550,16 @@ async fn receive_loop(
         let Some(packets) = codec::decode_downstream(&wire[..length], qtype, &domain) else {
             continue;
         };
+        let had_data = !packets.is_empty();
         for packet in packets {
             if incoming.send(packet).await.is_err() {
                 return;
             }
+        }
+        // One replacement poll per response datagram, not per KCP
+        // packet inside it: per-packet notify amplified query rate
+        // (and server CPU) by the bundle size.
+        if had_data {
             poll.notify_one();
         }
     }

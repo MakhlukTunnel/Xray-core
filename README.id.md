@@ -15,8 +15,8 @@
 
 [English](README.md) · [Bahasa Indonesia](README.id.md) ·
 [Releases](https://github.com/MakhlukTunnel/Xray-core/releases) ·
-[Matrix config](examples/config-matrix/) ·
-[Contoh](examples/)
+[Instalasi](#instalasi) ·
+[Matrix config](examples/config-matrix/)
 
 </div>
 
@@ -47,9 +47,9 @@ yang aman:
 | 🧬 **Target parity 1:1** | 1.097/1.097 jalur wajib; perilaku diprobe lawan Go v26.12.22 |
 | 🔐 **Security modern** | REALITY + ML-DSA-65, ECH client/server, fingerprint uTLS (JA3 identik), enkripsi VLESS ML-KEM-768 |
 | 🧩 **Semua di core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
-| 🚀 **Ekstensi** | SSH, SlowDNS, HTTP Custom semua protokol stream, OneRing TLS |
+| 🚀 **[Ekstensi](examples/config-matrix/#extensions)** | SSH, SlowDNS, HTTP Custom semua protokol stream, OneRing TLS |
 | 🎯 **IP client akurat** | PROXY protocol di listen global, `x-forwarded-for` di belakang proxy localhost |
-| 📚 **312 pasangan contoh** | [Matrix config](examples/config-matrix/) lengkap protokol × transport × security (624 JSON) |
+| 📚 **313 pasangan contoh** | [Matrix config](examples/config-matrix/) lengkap protokol × transport × security (626 JSON) |
 
 ## Fitur
 
@@ -58,71 +58,9 @@ yang aman:
 | **Protokol** | VLESS (+ XTLS Vision, enkripsi ML-KEM-768), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | **Transport** | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), **httpcustom** (semua protokol stream) |
 | **Security** | TLS fingerprint uTLS (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + semua varian versi, random/randomized), REALITY (verifikasi ML-DSA-65, spider crawl, dest unix/abstract), ECH (client + server keys, ambil config via DNS/DoH) |
-| **Ekstensi** | SSH client+server, carrier SlowDNS, transport HTTP Custom, UDPGW, dns-router, OneRing TLS |
+| **[Ekstensi](examples/config-matrix/#extensions)** | SSH client+server, carrier SlowDNS, transport HTTP Custom, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancer (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, API gRPC (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, config protobuf + `convert` |
-| **Config** | Kompatibilitas JSON penuh — 312 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
-
-## Ekstensi
-
-Hal yang tidak ada di Xray upstream, dibangun di atas konsep
-config/API yang sama supaya terasa native:
-
-### SSH — email + password, dikelola seperti akun Xray biasa
-
-Client dan server SSH modular. Akunnya entri
-`xray.common.protocol.User` biasa — **email + password saja**,
-tanpa field public/private key — dikelola lewat API usermanage
-gRPC standar. User yang dihapus via gRPC **koneksi live-nya
-dipaksa putus di semua protokol**, tanpa restart. Email label
-bebas tanpa validasi format; `id` VLESS/VMess juga bebas seperti
-password (di-hash deterministik bila bukan UUID). `sshId`
-opsional mengatur identification string RFC 4253. Transport:
-TCP (termasuk header HTTP), WebSocket, HTTPUpgrade, gRPC,
-HTTP Custom, SlowDNS.
-
-### HTTP Custom — rawRequest untuk semua protokol stream
-
-Transport generik: payload raw HTTP bertemplate
-(`[split]`, `[split_delay=N]`, marker host/path, …) di depan
-**protokol stream apa pun** — VLESS, VMess, Trojan, Shadowsocks,
-SOCKS, HTTP, SSH — inbound dan outbound, dengan `config.proto`
-sendiri.
-
-### IP client akurat di belakang CDN / reverse proxy
-
-Simple: **listen global/publik** mendapat alamat client akurat
-dari header **PROXY protocol** di layer listener
-(`acceptProxyProtocol`, misalnya HAProxy `send-proxy`) untuk semua
-protokol stream. Di belakang **CDN Cloudflare**,
-`cf-connecting-ip` dipercaya **hanya** dari peer di range resmi
-Cloudflare. **Listen localhost** di belakang nginx mengambilnya
-di WS, HTTPUpgrade, XHTTP, gRPC, dan HTTP Custom dari
-`x-forwarded-for` — dipercaya **hanya** dari peer loopback, jadi
-client langsung tidak bisa memalsukan kedua header itu.
-
-### SlowDNS — carrier tunnel DNS, key optional
-
-Membawa protokol stream lewat UDP DNS + KCP + Noise + smux.
-Tanpa key berarti Noise **NN** (terenkripsi, tanpa autentikasi
-server); key diisi kembali ke **NK** terautentikasi. EDNS
-adaptif menerima EDNS kecil/tidak ada dan membatasi tiap
-respons sesuai yang diiklankan resolver; probing ukuran
-downstream mulai dari budget 512 dan MTU KCP hanya naik sesudah
-respons lebih besar terbukti sampai, jadi resolver provider
-campuran EDNS (mis. TXT XL) tidak stall. Tuning throughput:
-`parallelPolls` (client, default 8) menjaga beberapa poll DNS
-outstanding, `kcpWindow` mengatur window KCP di kedua sisi.
-
-### OneRing TLS
-
-`serverName: "onering:REAL:BUG"` menaruh `REAL` di SNI dan
-`BUG` di ekstensi TLS privat, untuk TLS client generik di
-TCP/WS/HTTPUpgrade/XHTTP.
-
-> Tiga deviasi sadar dari upstream atas keputusan maintainer:
-> VLESS/Trojan tanpa TLS diterima, `allowInsecure=true`
-> diterima (CertificateVerify tetap diverifikasi asli), dan
-> SlowDNS default tanpa key.
+| **Config** | Kompatibilitas JSON penuh — 313 pasangan contoh client+server di [`examples/config-matrix/`](examples/config-matrix/) |
 
 ## Status parity — jujur
 
@@ -155,11 +93,28 @@ masing-masing dengan file hash `.dgst`:
 | Windows | x86_64, arm64 | CRT statis, tanpa VCRedist |
 | macOS | arm64, x86_64 | Deployment target 11.0 / 10.13 |
 
-```sh
-# Docker (diterbitkan ke GHCR saat release)
-docker pull ghcr.io/makhluktunnel/xray-core:latest
+## Instalasi
 
-# Atau build dari source
+**Linux (systemd)** — satu baris, layout sama seperti
+[XTLS/Xray-install](https://github.com/XTLS/Xray-install):
+
+```sh
+bash -c "$(curl -L https://github.com/MakhlukTunnel/Xray-core/raw/main/install/install-release.sh)" @ install
+```
+
+Opsi (`--version`, `--local`, `--proxy`, `--logrotate`, `remove`,
+`check`, banyak instance, ...) didokumentasikan di
+[`install/`](install/README.id.md).
+
+**Docker**
+
+```sh
+docker pull ghcr.io/makhluktunnel/xray-core:latest
+```
+
+**Cargo (dari source)**
+
+```sh
 cargo install --git https://github.com/MakhlukTunnel/Xray-core -j 3
 ```
 
@@ -177,11 +132,10 @@ cargo build --release -j 3
 ```
 
 Contoh lengkap yang bisa langsung jalan ada di
-[`examples/client.json`](examples/client.json) dan
-[`examples/server.json`](examples/server.json)
-(lihat [`examples/README.md`](examples/README.md)), dan
-[matrix config](examples/config-matrix/) mencakup semua
-kombinasi valid protokol × transport × security.
+[matrix config](examples/config-matrix/): satu pasangan client +
+server untuk setiap kombinasi valid protokol × transport ×
+security, plus carrier, layer finalmask, fitur top-level, dan
+varian settings.
 
 <details>
 <summary><b>Client minimal — inbound SOCKS → outbound VLESS + REALITY</b></summary>

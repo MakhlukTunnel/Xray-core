@@ -117,6 +117,11 @@ impl QueryEncoder {
         self.wire.extend_from_slice(&[0; 6]);
         Ok(&self.wire)
     }
+
+    /// Last encoded query, for sending without copying it out.
+    pub fn wire(&self) -> &[u8] {
+        &self.wire
+    }
 }
 
 #[cfg(test)]

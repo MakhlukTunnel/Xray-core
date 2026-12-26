@@ -149,13 +149,13 @@ async fn run(
         output,
         settings.outbound_queue_bytes,
     ));
-    // Start every session at the 512-byte-budget MTU (TXT: 215).
+    // Start every session at the 512-byte-budget MTU (TXT: 215, SVCB: 209).
     // Provider resolvers mix EDNS 512/1232 and some paths drop
     // larger responses; the MTU grows per session only after a
     // larger response is proven to arrive (see state::SizeState).
     let initial_budget = settings.udp_limit.min(512);
     let capacities: HashMap<_, _> = [
-        16, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48,
+        16, 64, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48,
     ]
     .into_iter()
     .map(|q| (q, dns::compute_capacity(q, initial_budget)))
@@ -365,6 +365,13 @@ mod tests {
         );
     }
     fn client_settings(address: SocketAddr, key: [u8; 32]) -> super::super::config::Settings {
+        client_settings_qtype(address, key, "TXT")
+    }
+    fn client_settings_qtype(
+        address: SocketAddr,
+        key: [u8; 32],
+        qtype: &str,
+    ) -> super::super::config::Settings {
         let public = crate::common::crypto::x25519::PublicKey::from(
             &crate::common::crypto::x25519::StaticSecret::from(key),
         );
@@ -376,7 +383,7 @@ mod tests {
                 .map(|b| format!("{b:02x}"))
                 .collect(),
             resolver: super::super::config::ResolverInput::One(format!("udp://{address}")),
-            qtype: Some("TXT".into()),
+            qtype: Some(qtype.into()),
             ..Default::default()
         }
         .build()
@@ -445,6 +452,48 @@ mod tests {
         })
         .await
         .expect("UDP port leaked after close");
+    }
+    #[tokio::test]
+    async fn listener_svcb_qtype_bulk_echo() {
+        // SVCB (64) is the qtype provider resolvers that drop TXT
+        // answers (XL) pass; prove the full carrier both ways with
+        // bulk data so downstream MTU probing/grow runs over SVCB.
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut listener = Listener::bind("127.0.0.1:0".parse().unwrap(), settings())
+            .await
+            .unwrap();
+        let address = listener.local_addr();
+        let client =
+            super::super::client::Client::new(client_settings_qtype(address, [42; 32], "SVCB"));
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let payload: Vec<u8> = (0..256 * 1024u32).map(|i| (i % 251) as u8).collect();
+            let client_payload = payload.clone();
+            let task_client = client.clone();
+            let client_task = tokio::spawn(async move {
+                let mut stream = task_client.open_stream().await.unwrap();
+                // smux SYN is buffered until a write wakes the carrier.
+                stream.write_all(&client_payload[..1]).await.unwrap();
+                let total = client_payload.len();
+                let (mut read, mut write) = tokio::io::split(stream);
+                let writer = tokio::spawn(async move {
+                    write.write_all(&client_payload[1..]).await.unwrap();
+                });
+                let mut echoed = vec![0u8; total];
+                read.read_exact(&mut echoed).await.unwrap();
+                writer.await.unwrap();
+                echoed
+            });
+            let mut accepted = listener.accept().await.unwrap();
+            let mut received = vec![0u8; payload.len()];
+            accepted.read_exact(&mut received).await.unwrap();
+            assert_eq!(received, payload);
+            accepted.write_all(&payload).await.unwrap();
+            assert_eq!(client_task.await.unwrap(), payload);
+            listener.close().await.unwrap();
+        })
+        .await
+        .expect("SVCB carrier timed out");
+        client.shutdown();
     }
     #[tokio::test]
     #[ignore = "requires XRAY_SLOWDNS_CARRIER_PEER built from Go baseline"]

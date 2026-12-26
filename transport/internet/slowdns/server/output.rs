@@ -25,29 +25,38 @@ pub(super) async fn route_outbound(
     clients: Arc<ClientRegistry>,
     notify: Arc<Notify>,
 ) {
-    while let Some(packet) = receiver.recv().await {
+    let mut batch: Vec<OutboundPacket> = Vec::with_capacity(64);
+    while receiver.recv_many(&mut batch, 64).await > 0 {
+        // One queue lock and one wakeup per burst instead of per
+        // packet; KCP flushes emit segments in bursts.
         let mut map = clients.queues.lock().await;
-        // Cleanup removes last_seen before taking the queue lock. A late actor
-        // cannot recreate a queue after its client's lifecycle has ended.
-        if !clients.contains(&packet.client_id) {
-            let _ = packet.ack.send(Err(io::Error::new(
-                io::ErrorKind::BrokenPipe,
-                "DNS client already closed",
-            )));
-            continue;
+        let mut queued_any = false;
+        for packet in batch.drain(..) {
+            // Cleanup removes last_seen before taking the queue lock. A late actor
+            // cannot recreate a queue after its client's lifecycle has ended.
+            if !clients.contains(&packet.client_id) {
+                let _ = packet.ack.send(Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "DNS client already closed",
+                )));
+                continue;
+            }
+            let queue = map.entry(packet.client_id).or_default();
+            if queue.len() < MAX_QUEUED_PACKETS_PER_CLIENT {
+                let len = packet.packet.len();
+                queue.push_back(packet.packet);
+                queued_any = true;
+                let _ = packet.ack.send(Ok(len));
+            } else {
+                let _ = packet.ack.send(Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "per-client DNS output queue full",
+                )));
+            }
         }
-        let queue = map.entry(packet.client_id).or_default();
-        if queue.len() < MAX_QUEUED_PACKETS_PER_CLIENT {
-            let len = packet.packet.len();
-            queue.push_back(packet.packet);
-            drop(map);
+        drop(map);
+        if queued_any {
             notify.notify_waiters();
-            let _ = packet.ack.send(Ok(len));
-        } else {
-            let _ = packet.ack.send(Err(io::Error::new(
-                io::ErrorKind::WouldBlock,
-                "per-client DNS output queue full",
-            )));
         }
     }
 }
@@ -71,6 +80,7 @@ pub(super) async fn dns_send_loop(
     let mut payload = Vec::with_capacity(udp_limit);
     let mut rdata = Vec::with_capacity(udp_limit);
     let mut wire = Vec::with_capacity(udp_limit);
+    let mut push_sns: Vec<u32> = Vec::new();
     loop {
         let record = if let Some(record) = next_record.take() {
             record
@@ -82,7 +92,7 @@ pub(super) async fn dns_send_loop(
         };
 
         payload.clear();
-        let mut push_sns: Vec<u32> = Vec::new();
+        push_sns.clear();
         let mut capped_limit = udp_limit;
         if record.response.rcode == RCODE_NOERROR
             && record.response.extended_rcode == 0
@@ -101,71 +111,47 @@ pub(super) async fn dns_send_loop(
             let capacity = compute_capacity(record.response.query.qtype(), limit);
             let deadline = tokio::time::Instant::now() + RESPONSE_DELAY;
             loop {
-                // Register the notification before checking the queue to avoid
-                // losing a wake-up between the check and select!.
-                let notified = notify.notified();
-                let packet = {
+                // Drain every immediately-queued packet that fits
+                // under one queue lock; the previous per-packet
+                // lock/pop/push_front cycle ran per KCP segment.
+                {
                     let mut map = queues.lock().await;
-                    map.get_mut(&client_id).and_then(|q| q.pop_front())
-                };
-
-                if let Some(packet) = packet {
-                    let framed_len = packet.len() + 2;
-                    if framed_len > capacity || payload.len() + framed_len > capacity {
-                        let mut map = queues.lock().await;
-                        map.entry(client_id).or_default().push_front(packet);
-                        if framed_len > capacity {
-                            crate::common::errors::log_debug(format!(
-                                "SlowDNS client {} KCP packet {} framed bytes exceeds QTYPE {} capacity {}; check first-carrier MTU",
-                                client_id,
-                                framed_len,
-                                record.response.query.qtype(),
-                                capacity
-                            ));
-                        } else {
-                            crate::common::errors::log_debug(format!(
-                                "SlowDNS client {} QTYPE {} response full: used {}, next {}, capacity {}; packet retained for next response",
-                                client_id,
-                                record.response.query.qtype(),
-                                payload.len(),
-                                framed_len,
-                                capacity
-                            ));
+                    if let Some(queue) = map.get_mut(&client_id) {
+                        while let Some(packet) = queue.front() {
+                            let framed_len = packet.len() + 2;
+                            if framed_len > capacity || payload.len() + framed_len > capacity {
+                                break;
+                            }
+                            let packet = queue.pop_front().unwrap();
+                            if packet.len() > u16::MAX as usize {
+                                continue;
+                            }
+                            // Record PUSH segment numbers so the
+                            // client's KCP una can prove this
+                            // response size arrived.
+                            let mut offset = 0;
+                            while offset + 24 <= packet.len() {
+                                let seg_len = u32::from_le_bytes(
+                                    packet[offset + 20..offset + 24].try_into().unwrap(),
+                                ) as usize;
+                                if packet[offset + 4] == 81 {
+                                    push_sns.push(u32::from_le_bytes(
+                                        packet[offset + 12..offset + 16].try_into().unwrap(),
+                                    ));
+                                }
+                                offset += 24 + seg_len;
+                            }
+                            payload.extend_from_slice(&(packet.len() as u16).to_be_bytes());
+                            payload.extend_from_slice(&packet);
                         }
-                        break;
                     }
-                    if packet.len() > u16::MAX as usize {
-                        crate::common::errors::log_warning(format!(
-                            "SlowDNS dropped oversized KCP packet: {} bytes",
-                            packet.len()
-                        ));
-                        continue;
-                    }
-                    // Record PUSH segment numbers so the client's
-                    // KCP una can prove this response size arrived.
-                    let mut offset = 0;
-                    while offset + 24 <= packet.len() {
-                        let seg_len = u32::from_le_bytes(
-                            packet[offset + 20..offset + 24].try_into().unwrap(),
-                        ) as usize;
-                        if packet[offset + 4] == 81 {
-                            push_sns.push(u32::from_le_bytes(
-                                packet[offset + 12..offset + 16].try_into().unwrap(),
-                            ));
-                        }
-                        offset += 24 + seg_len;
-                    }
-                    payload.extend_from_slice(&(packet.len() as u16).to_be_bytes());
-                    payload.extend_from_slice(&packet);
-                    // As in the Go implementation, after the first packet we
-                    // only bundle packets that are already immediately queued.
-                    continue;
                 }
-
                 if !payload.is_empty() || tokio::time::Instant::now() >= deadline {
                     break;
                 }
-
+                // Register the notification before waiting to avoid
+                // losing a wake-up between the check and select!.
+                let notified = notify.notified();
                 // While waiting for the first downstream packet, an incoming
                 // DNS poll from the same or another client forces this query
                 // to be answered empty instead of blocking the whole response
@@ -201,13 +187,13 @@ pub(super) async fn dns_send_loop(
                 // A resolver-specific send error must not permanently stop
                 // all downstream traffic. This matches Go sendLoop's policy.
                 if let Err(error) = socket.send_to(&wire, record.addr).await {
-                    crate::common::errors::log_warning(format!(
+                    crate::common::errors::log_warning_fmt(format_args!(
                         "SlowDNS DNS send to {}: {}",
                         record.addr, error
                     ));
                 }
             }
-            Err(e) => crate::common::errors::log_debug(format!(
+            Err(e) => crate::common::errors::log_debug_fmt(format_args!(
                 "Drop SlowDNS response to {}: {}",
                 record.addr, e
             )),

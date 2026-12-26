@@ -18,6 +18,7 @@ const QTYPE_NAMES: &[(&str, u16)] = &[
     ("dname", 39),
     ("rrsig", 46),
     ("dnskey", 48),
+    ("svcb", 64),
     ("spf", 99),
     ("uri", 256),
     ("caa", 257),
@@ -308,7 +309,7 @@ impl JsonSettings {
             .filter(|s| !s.is_empty())
             .map(|s| validate_domain(s).map(|_| s.trim_end_matches('.').to_ascii_lowercase()))
             .transpose()?;
-        let parallel_polls = self.parallel_polls.unwrap_or(8);
+        let parallel_polls = self.parallel_polls.unwrap_or(2);
         if !(1..=32).contains(&parallel_polls) {
             return Err(Error::Config("SlowDNS parallelPolls must be 1..=32".into()));
         }
@@ -435,8 +436,11 @@ impl Settings {
     /// Record types attempted in dnstt-compatible auto mode order.
     pub fn qtype_candidates(&self) -> Vec<u16> {
         if self.qtype_auto {
-            const QTYPE_NUMBERS: [u16; 16] = [
-                16, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48,
+            // TXT first (dnstt order), SVCB second: provider
+            // resolvers that drop TXT answers (XL) pass qtype 64,
+            // and its capacity is near TXT's.
+            const QTYPE_NUMBERS: [u16; 17] = [
+                16, 64, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48,
             ];
             QTYPE_NUMBERS.to_vec()
         } else {
@@ -557,7 +561,7 @@ mod tests {
         assert_eq!(s.domain, "t.example.com");
         assert_eq!(s.qtype, 16);
         assert_eq!(s.udp_limit, 1232);
-        assert_eq!(s.parallel_polls, 8);
+        assert_eq!(s.parallel_polls, 2);
         assert_eq!(s.kcp_window, 1024);
         assert_eq!(s.resolvers.len(), 3);
         assert_eq!(s.resolvers[1].transport, ResolverTransport::Tls);
@@ -630,11 +634,15 @@ mod tests {
         assert_eq!(
             settings.qtype_candidates(),
             vec![
-                16, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48
+                16, 64, 10, 2, 5, 15, 33, 6, 12, 39, 99, 257, 13, 256, 35, 46, 48
             ]
         );
         config.qtype = Some("ns".into());
         assert_eq!(config.build().unwrap().qtype_candidates(), vec![2]);
+        config.qtype = Some("SVCB".into());
+        let settings = config.build().unwrap();
+        assert_eq!(settings.qtype, 64);
+        assert_eq!(settings.qtype_candidates(), vec![64]);
     }
 
     #[test]
@@ -650,6 +658,16 @@ mod tests {
         };
         let proto = source.build_protobuf(false).unwrap();
         assert_eq!(proto.build_client().unwrap(), source.build().unwrap());
+        let mut svcb = source.clone();
+        svcb.qtype = Some("SVCB".into());
+        assert_eq!(
+            svcb.build_protobuf(false)
+                .unwrap()
+                .build_client()
+                .unwrap()
+                .qtype,
+            64
+        );
         let mut implicit_auto = source.clone();
         implicit_auto.qtype = None;
         assert!(

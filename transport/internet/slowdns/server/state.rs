@@ -91,12 +91,21 @@ impl SizeState {
         if wire_len > self.proven {
             self.probe_size = wire_len;
             self.probe_at = Some(Instant::now());
-        }
-        for sn in push_sns {
-            self.segs.push_back((*sn, wire_len));
-            if self.segs.len() > 64 {
-                self.segs.pop_front();
+            for sn in push_sns {
+                self.segs.push_back((*sn, wire_len));
+                if self.segs.len() > 64 {
+                    self.segs.pop_front();
+                }
             }
+        } else if !self.segs.is_empty() {
+            // A segment retransmitted inside a proven-size response
+            // can be acked by that small copy, so its earlier probe
+            // record no longer proves the large response arrived.
+            // Keeping it would falsely grow the MTU past what the
+            // path carries, and the resulting large segments could
+            // never fit a proven-size response again (XL TXT stall:
+            // empty answers forever).
+            self.segs.retain(|(sn, _)| !push_sns.contains(sn));
         }
     }
     /// Returns the new proven budget when `una` proves a probe arrived.
@@ -152,6 +161,9 @@ impl ClientRegistry {
         let Some(client) = clients.get_mut(id) else {
             return;
         };
+        if client.size.segs.is_empty() {
+            return;
+        }
         let mut grew = None;
         for packet in packets {
             if packet.len() >= 24 {
@@ -166,7 +178,7 @@ impl ClientRegistry {
                 .saturating_sub(2)
                 .max(80) as u32;
             handle.set_mtu(mtu);
-            crate::common::errors::log_debug(format!(
+            crate::common::errors::log_debug_fmt(format_args!(
                 "SlowDNS client {id} response size proven {proven}, KCP MTU grown to {mtu}"
             ));
         }
@@ -194,6 +206,17 @@ impl ClientRegistry {
         qtype: u16,
         limit: usize,
     ) -> bool {
+        // Fast path: known client only refreshes resolver/seen under
+        // the std lock; the async lifecycle gate is only needed to
+        // admit a new client without racing retire/expire.
+        {
+            let mut clients = self.clients.lock().unwrap();
+            if let Some(client) = clients.get_mut(&id) {
+                client.resolver = Some(resolver);
+                client.seen = Instant::now();
+                return true;
+            }
+        }
         let _gate = self.lifecycle.lock().await;
         let mut clients = self.clients.lock().unwrap();
         if let Some(client) = clients.get_mut(&id) {
@@ -306,6 +329,12 @@ mod tests {
         xl.note_sent(872, &[1]);
         assert_eq!(xl.cap(1232), 512);
         assert_eq!(xl.cap(512), 512);
+        // The probe response is dropped on the XL path and the same
+        // segment is retransmitted inside a 512 response; its ack
+        // must not prove the 872 response arrived.
+        xl.note_sent(512, &[1]);
+        assert_eq!(xl.check_una(2), None);
+        assert_eq!(xl.proven, 512);
     }
     #[tokio::test(start_paused = true)]
     async fn reconnect_qtype_limits_and_expiry_share_one_client_lifecycle() {

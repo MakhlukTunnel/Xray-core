@@ -15,8 +15,8 @@
 
 [English](README.md) · [Bahasa Indonesia](README.id.md) ·
 [Releases](https://github.com/MakhlukTunnel/Xray-core/releases) ·
-[Config matrix](examples/config-matrix/) ·
-[Examples](examples/)
+[Installation](#installation) ·
+[Config matrix](examples/config-matrix/)
 
 </div>
 
@@ -46,9 +46,9 @@ wire protocols — and reimplements them in safe Rust:
 | 🧬 **1:1 parity target** | 1,097/1,097 required paths; behavior probed against Go v26.12.22 |
 | 🔐 **Modern security** | REALITY + ML-DSA-65, ECH client/server, uTLS fingerprints (JA3-identical), VLESS ML-KEM-768 encryption |
 | 🧩 **Everything in core** | Shadowsocks 2022, WireGuard, XDrive, finalmask Sudoku/XICMP/XMC/TURN |
-| 🚀 **Extensions** | SSH, SlowDNS, HTTP Custom for every stream protocol, OneRing TLS |
+| 🚀 **[Extensions](examples/config-matrix/#extensions)** | SSH, SlowDNS, HTTP Custom for every stream protocol, OneRing TLS |
 | 🎯 **Accurate client IP** | PROXY protocol on global listen, `x-forwarded-for` behind localhost proxy |
-| 📚 **312 example pairs** | Complete protocol × transport × security [config matrix](examples/config-matrix/) (624 JSON) |
+| 📚 **313 example pairs** | Complete protocol × transport × security [config matrix](examples/config-matrix/) (626 JSON) |
 
 ## Features
 
@@ -57,70 +57,9 @@ wire protocols — and reimplements them in safe Rust:
 | **Protocols** | VLESS (+ XTLS Vision, ML-KEM-768 encryption), VMess, Trojan, Shadowsocks (AEAD + 2022), WireGuard, XDrive, SOCKS5, HTTP, dokodemo-door/tproxy, TUN, mixed, loopback, blackhole, freedom, DNS |
 | **Transports** | RAW/TCP, UDP, WebSocket, HTTPUpgrade, XHTTP (H1/H2/H3), gRPC, KCP/mKCP, Hysteria2, MASQUE (CONNECT-IP), finalmask (header/custom, xdns, noise, salamander, gecko, drop, realm, udphop, sudoku, xicmp, xmc, turn), **httpcustom** (all stream protocols) |
 | **Security** | TLS with uTLS fingerprints (Chrome/Firefox/Safari/Edge/Android/iOS/360/QQ + all version variants, random/randomized), REALITY (ML-DSA-65 verify, spider crawl, unix/abstract dest), ECH (client + server keys, DNS/DoH config fetch) |
-| **Extensions** | SSH client+server, SlowDNS carrier, HTTP Custom transport, UDPGW, dns-router, OneRing TLS |
+| **[Extensions](examples/config-matrix/#extensions)** | SSH client+server, SlowDNS carrier, HTTP Custom transport, UDPGW, dns-router, OneRing TLS |
 | **Core** | Routing + balancers (leastping/leastload), observatory + burst observatory, DNS/FakeDNS/Lua, geodata, stats, policy, gRPC API (Handler/Stats/Routing/Observatory/Logger + reflection), metrics, protobuf config + `convert` |
-| **Config** | Full JSON compatibility — 312 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
-
-## Extensions
-
-Things upstream Xray does not have, built on the same config/API
-concepts so they feel native:
-
-### SSH — email + password, managed like any Xray account
-
-A modular SSH client and server. Accounts are plain
-`xray.common.protocol.User` entries — **email + password only**, no
-public/private key fields — managed through the standard gRPC
-usermanage API. Removing a user via gRPC **force-closes their live
-connections across every protocol**, no restart needed. Email is a free-form label, never format-validated — same for
-VLESS/VMess client `id`, which may be any password-like string
-(hashed deterministically when not a UUID). Optional
-`sshId` sets the RFC 4253 identification string. Transports:
-TCP (incl. HTTP header), WebSocket, HTTPUpgrade, gRPC, HTTP Custom,
-SlowDNS.
-
-### HTTP Custom — rawRequest for every stream protocol
-
-A generic transport: templated raw HTTP payloads
-(`[split]`, `[split_delay=N]`, host/path markers, …) in front of
-**any** stream protocol — VLESS, VMess, Trojan, Shadowsocks, SOCKS,
-HTTP, SSH — inbound and outbound, with its own `config.proto`.
-
-### Accurate client IP behind CDN / reverse proxy
-
-Simple by design: a **global/public listen** gets the accurate
-client address from the **PROXY protocol** header at the listener
-layer (`acceptProxyProtocol`, e.g. HAProxy `send-proxy`) for every
-stream protocol. Behind the **Cloudflare CDN**, `cf-connecting-ip`
-is trusted **only** from a peer in Cloudflare's published ranges.
-A **localhost listen** behind nginx recovers it on WS,
-HTTPUpgrade, XHTTP, gRPC, and HTTP Custom from `x-forwarded-for`
-— trusted **only** from a loopback peer, so direct clients
-cannot spoof either header.
-
-### SlowDNS — DNS tunnel carrier, key optional
-
-Carries stream protocols over UDP DNS + KCP + Noise + smux.
-No key configured means Noise **NN** (encrypted, no server
-authentication); setting keys returns to authenticated **NK**.
-Adaptive EDNS accepts small or missing EDNS and caps each response
-to what the resolver advertised; downstream size probing starts at
-the 512-byte budget and grows the KCP MTU only after larger
-responses are proven to arrive, so mixed-EDNS provider resolvers
-(e.g. XL TXT) do not stall. Throughput tuning:
-`parallelPolls` (client, default 8) keeps several DNS polls
-outstanding, `kcpWindow` sizes the KCP window on either side.
-
-### OneRing TLS
-
-`serverName: "onering:REAL:BUG"` puts `REAL` in the SNI and `BUG`
-in a private TLS extension, for the generic TLS client across
-TCP/WS/HTTPUpgrade/XHTTP.
-
-> Three deliberate deviations from upstream, by maintainer
-> decision: VLESS/Trojan without TLS are accepted,
-> `allowInsecure=true` is accepted (CertificateVerify is still
-> genuinely verified), and SlowDNS defaults to no key.
+| **Config** | Full JSON compatibility — 313 client+server example pairs in [`examples/config-matrix/`](examples/config-matrix/) |
 
 ## Parity status — honestly
 
@@ -153,11 +92,28 @@ each with a `.dgst` hash file:
 | Windows | x86_64, arm64 | Static CRT, no VCRedist needed |
 | macOS | arm64, x86_64 | Deployment target 11.0 / 10.13 |
 
-```sh
-# Docker (published to GHCR on release)
-docker pull ghcr.io/makhluktunnel/xray-core:latest
+## Installation
 
-# Or build from source
+**Linux (systemd)** — one line, same layout as
+[XTLS/Xray-install](https://github.com/XTLS/Xray-install):
+
+```sh
+bash -c "$(curl -L https://github.com/MakhlukTunnel/Xray-core/raw/main/install/install-release.sh)" @ install
+```
+
+Options (`--version`, `--local`, `--proxy`, `--logrotate`,
+`remove`, `check`, multi-instance, ...) are documented in
+[`install/`](install/).
+
+**Docker**
+
+```sh
+docker pull ghcr.io/makhluktunnel/xray-core:latest
+```
+
+**Cargo (from source)**
+
+```sh
 cargo install --git https://github.com/MakhlukTunnel/Xray-core -j 3
 ```
 
@@ -174,12 +130,11 @@ cargo build --release -j 3
 ./target/release/xray run -c config.json         # run
 ```
 
-Complete, runnable examples live in
-[`examples/client.json`](examples/client.json) and
-[`examples/server.json`](examples/server.json)
-(see [`examples/README.md`](examples/README.md)), and the
-[config matrix](examples/config-matrix/) covers every valid
-protocol × transport × security combination.
+Complete, runnable examples live in the
+[config matrix](examples/config-matrix/): one client + server pair
+for every valid protocol × transport × security combination, plus
+carriers, finalmask layers, top-level features and settings
+variants.
 
 <details>
 <summary><b>Minimal client — SOCKS inbound → VLESS + REALITY outbound</b></summary>
