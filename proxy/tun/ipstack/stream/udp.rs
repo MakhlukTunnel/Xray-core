@@ -371,20 +371,25 @@ mod tests {
     #[tokio::test]
     async fn cancelled_packet_reads_do_not_extend_idle_timeout() {
         let mut stream = stream(vec![1]);
-        stream.timeout_interval = Duration::from_millis(60);
+        // Wide margins: on a loaded Windows runner each 10ms timeout can
+        // overshoot past a 60ms idle deadline, failing the loop assertion
+        // even though the timeout fired correctly.
+        stream.timeout_interval = Duration::from_millis(1000);
         let connection = stream.into_packet_conn();
         assert_eq!(connection.recv().await.unwrap(), vec![1]);
         for _ in 0..3 {
             assert!(
-                tokio::time::timeout(Duration::from_millis(10), connection.recv())
+                tokio::time::timeout(Duration::from_millis(50), connection.recv())
                     .await
                     .is_err()
             );
         }
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        // Deadline is 1000ms from the last packet; if cancelled reads had
+        // extended it, it would not fire until ~1150ms.
         assert!(matches!(
-            connection.recv().await,
-            Err(crate::common::errors::Error::Timeout)
+            tokio::time::timeout(Duration::from_millis(100), connection.recv()).await,
+            Ok(Err(crate::common::errors::Error::Timeout))
         ));
     }
 }
